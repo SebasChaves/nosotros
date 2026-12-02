@@ -1713,12 +1713,14 @@ svg.pi { overflow: visible; }
 .badge-ic.small-ic.pi-badge { width: 32px; height: 32px; border-radius: 10px; }
 .badge-ic.small-ic.pi-badge svg.pi { width: 19px; height: 19px; }
 .menu-preview svg.pi { width: 20px; height: 20px; color: var(--sec); --pi-fill: var(--sec); --pi-acc: var(--sec); }
-/* 1.26.2: emojis de la interfaz → iconos (decorador de icons.js) */
-.label > svg.pi.lbl { width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; }
+/* 1.26.2–1.26.3: emojis de la interfaz → iconos (decorador de icons.js). .em = icono dentro de un texto (del tamaño de la letra) */
+svg.pi.em { width: 1.15em; height: 1.15em; vertical-align: -.22em; display: inline-block; margin: 0 .08em; color: var(--sec); --pi-fill: var(--sec); --pi-acc: var(--sec); }
+svg.pi.em.lbl { margin: 0 6px 0 0; width: 15px; height: 15px; vertical-align: -3px; }
 .badge-ic.pi-badge.row-ic { width: 30px; height: 30px; border-radius: 9px; box-shadow: none; }
 .badge-ic.pi-badge.row-ic svg.pi { width: 18px; height: 18px; }
-.result-row > .e:has(.row-ic) { display: grid; place-items: center; }
-.pet-act > span svg.pi.sm { width: 24px; height: 24px; vertical-align: 0; }
-.pet-needs .pn > span svg.pi.sm { width: 17px; height: 17px; }
-.btn > svg.pi.sm, button.link > svg.pi.sm { width: 17px; height: 17px; margin-right: 5px; vertical-align: -3px; }
-.btn:not(.ghost) > svg.pi.sm { color: currentColor; --pi-fill: currentColor; --pi-acc: currentColor; }
+.result-row > .e:has(.row-ic), .pm > .e:has(.row-ic) { display: grid; place-items: center; }
+.pet-act > span svg.pi.em { width: 24px; height: 24px; vertical-align: 0; margin: 0; }
+.pet-needs .pn > span svg.pi.em { width: 17px; height: 17px; }
+h1 svg.pi.em, h2 svg.pi.em { vertical-align: -.15em; }
+.btn:not(.ghost) svg.pi.em, .grad svg.pi.em, .pill.hot svg.pi.em { color: currentColor; --pi-fill: currentColor; --pi-acc: currentColor; }
+.rg-cell > span svg.pi.em { width: 18px; height: 18px; margin: 0; }

@@ -61,6 +61,22 @@ export const PICONS = {
   egg: [['m', 'M12 3c3.5 0 6 5.5 6 10a6 6 0 0 1-12 0c0-4.5 2.5-10 6-10Z'], ['a', C(10, 12, 1.2) + C(14.2, 15, 1.4)]],
   smile: [['m', C(12, 12, 9)], ['d', 'M8.5 14.3a4.5 4.5 0 0 0 7 0M9 9.6h.01M15 9.6h.01']],
   bolt: [['m', 'M13.5 2 5 13.5h6L10 22l9-12h-6Z']],
+  // 1.26.3
+  target: [['m', C(12, 12, 9)], ['d', C(12, 12, 5.4) + 'M12 12 19 5M16.5 4.5 19 5l.5 2.5'], ['a', C(12, 12, 2.2)]],
+  box: [['m', 'M3.5 8 12 4l8.5 4v9L12 21l-8.5-4Z'], ['d', 'M3.5 8 12 12l8.5-4M12 12v9'], ['a', 'M7.6 5.9l8.6 4.1v2.8l-1.8.8v-2.6L5.8 6.8Z']],
+  phone: [['m', 'M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5Z'], ['d', 'M10.5 5h3M11.5 18.5h1'], ['a', H(12, 10.4, 1.3)]],
+  clock: [['m', C(12, 12, 9)], ['d', 'M12 7v5l3.2 2']],
+  cake: [['m', 'M4.5 12h15v8.5h-15Z'], ['a', 'M4.5 12h15v3c-1.9 1.2-3.8 1.2-5 0-1.2 1.2-3.8 1.2-5 0-1.2 1.2-3.1 1.2-5 0Z'], ['d', 'M8 12V8.6M12 12V8.6M16 12V8.6'], ['a', 'M8 7c-.9-.9 0-2.1 0-2.7.9.8 1.3 1.7 0 2.7ZM12 7c-.9-.9 0-2.1 0-2.7.9.8 1.3 1.7 0 2.7ZM16 7c-.9-.9 0-2.1 0-2.7.9.8 1.3 1.7 0 2.7Z']],
+  shirt: [['m', 'M8.5 3.5 4 6l1.8 4 2.2-1v11.5h8V9l2.2 1L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0Z'], ['a', H(12, 12, 1.2)]],
+  sprout: [['d', 'M12 21v-9'], ['m', 'M12 12C12 7.5 9 5 4.5 5c0 4.5 3 7 7.5 7ZM12 10c0-3.5 2.5-6 7-6 0 3.8-2.6 6-7 6Z'], ['a', 'M8 19h8l-1 2.5H9Z']],
+  crown: [['m', 'M3.5 8l4.2 3.5L12 5l4.3 6.5L20.5 8l-1.8 10.5H5.3Z'], ['a', C(12, 14.4, 1.4)]],
+  flask: [['m', 'M10.5 3.5h3V9l5.5 9.5a1.5 1.5 0 0 1-1.3 2.5H6.3A1.5 1.5 0 0 1 5 18.5L10.5 9Z'], ['a', 'M7.2 15h9.6l2.2 3.5a1.5 1.5 0 0 1-1.3 2.5H6.3A1.5 1.5 0 0 1 5 18.5Z'], ['d', 'M9 3.5h6']],
+  repeat: [['d', 'M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3']],
+  link: [['d', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1']],
+  eye: [['m', 'M2.5 12C5 7.5 8.3 5.5 12 5.5s7 2 9.5 6.5C19 16.5 15.7 18.5 12 18.5S5 16.5 2.5 12Z'], ['a', C(12, 12, 3.2)]],
+  pencil: [['m', 'M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 3L8 18.5Z'], ['a', 'M4 20l1-4.5 3.5 3.5Z'], ['d', 'M14 6.5l3 3']],
+  sun: [['m', C(12, 12, 4.5)], ['d', 'M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6']],
+  moon: [['m', 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z'], ['a', STAR(17, 6, .5)]],
   swords: [['m', 'M3.5 3.5 6 3l8 8-1.5 1.5-8-8ZM20.5 3.5 18 3l-8 8 1.5 1.5 8-8Z'], ['d', 'M12.5 12.5 16 16M11.5 12.5 8 16M7 14.4l2.6 2.6M17 14.4 14.4 17'], ['a', C(5, 19, 1.5) + C(19, 19, 1.5)]],
 };
 
@@ -70,7 +86,9 @@ const COLOR = { heart: '#FF5C8A', dice: '#9B6BF2', photo: '#3CA3F5', gift: '#FF8
   bell: '#F2A900', pot: '#FF8A3D', map: '#2EB872', music: '#E2559F', paw: '#FF8A3D', medal: '#F2A900', flame: '#FF6F61', user: '#E2559F', brain: '#9B6BF2',
   list: '#22B5A8', spark: '#F2A900', arrow: '#3CA3F5', bus: '#F2A900', fruit: '#2EB872', admin: '#7A869A', coin: '#F2A900', toque: '#FF5C8A', letter: '#FF5C8A',
   chat: '#3CA3F5', star: '#F2A900', chart: '#3CA3F5', bag: '#FF8A3D', piggy: '#FF5C8A', crystal: '#9B6BF2', bulb: '#F2A900', food: '#FF8A3D', house: '#2EB872',
-  party: '#E2559F', gamepad: '#9B6BF2', lock: '#7A869A', check: '#2EB872', ticket: '#E2559F', egg: '#F2A900', smile: '#F2A900', bolt: '#F2A900', swords: '#FF6F61' };
+  party: '#E2559F', gamepad: '#9B6BF2', lock: '#7A869A', check: '#2EB872', ticket: '#E2559F', egg: '#F2A900', smile: '#F2A900', bolt: '#F2A900', swords: '#FF6F61',
+  target: '#FF6F61', box: '#FF8A3D', phone: '#3CA3F5', clock: '#9B6BF2', cake: '#E2559F', shirt: '#E2559F', sprout: '#2EB872', crown: '#F2A900', flask: '#22B5A8', repeat: '#3CA3F5',
+  link: '#3CA3F5', eye: '#9B6BF2', pencil: '#FF8A3D', sun: '#F2A900', moon: '#9B6BF2' };
 export const picolor = n => COLOR[n] || '#FF5C8A';
 // Los símbolos son de línea (currentColor); los rellenos salen de variables CSS, así el mismo dibujo sirve en blanco
 // sobre el cuadrito de color (Más) y de color en la barra o dentro de un texto (ver «iconos propios» en styles.css).
@@ -80,43 +98,73 @@ export const hasPicon = n => !!PICONS[n];
 export const picon = (name, cls = 'pi') => `<svg class="${cls}" style="--sec:${picolor(name)}" aria-hidden="true"><use href="#${PICONS[name] ? 'p' : 'i'}-${name}"/></svg>`;
 // Cuadrito de color con el dibujo en blanco (mosaicos de Más, editor del menú)
 export const pbadge = (name, cls = '') => `<span class="badge-ic pi-badge ${cls}" style="--sec:${picolor(name)}">${picon(name, 'ic pi')}</span>`;
-/* ---------- Decorador (1.26.2): los emojis de la interfaz pasan a iconos propios ----------
-   En vez de tocar cada pantalla, un observador cambia el emoji del principio de: los títulos de las tarjetas (.label),
-   las filas de avisos y listas (.result-row > .e) y las barras y botones de la mascota. Solo los emojis de esta tabla;
-   lo que escriben ustedes (ánimos, reacciones, el emoji de un regalito) va en otros lugares y no se toca.
-   Para que algo no se decore: data-pi="no" en el elemento. */
-export const EMOJI_ICON = { '📸': 'photo', '📷': 'photo', '🎁': 'gift', '💌': 'letter', '📮': 'letter', '⭐': 'star', '🌟': 'star', '🗓': 'cal', '📅': 'cal', '📆': 'cal',
-  '📊': 'chart', '📈': 'chart', '🎒': 'bag', '🧳': 'bag', '🔔': 'bell', '📖': 'book', '📝': 'book', '📒': 'book', '🐷': 'piggy', '💸': 'wallet', '💰': 'wallet', '🔮': 'crystal',
-  '🪙': 'coin', '🎄': 'tree', '🛒': 'cart', '🛍': 'cart', '💡': 'bulb', '🗺': 'map', '📌': 'map', '📍': 'map', '🧭': 'map', '🍿': 'film', '🎬': 'film', '🍖': 'food',
-  '🍽': 'fork', '🏖': 'beach', '🏠': 'house', '🏡': 'house', '🏹': 'arrow', '🎉': 'party', '🎈': 'party', '🎮': 'gamepad', '💬': 'chat', '🔒': 'lock', '✨': 'spark',
-  '🏅': 'medal', '🏆': 'trophy', '✅': 'check', '🎟': 'ticket', '🔥': 'flame', '🐾': 'paw', '🍓': 'crave', '🎵': 'music', '🎶': 'music', '⚽': 'ball', '🥚': 'egg',
-  '🐣': 'egg', '✈': 'plane', '🙂': 'smile', '⚡': 'bolt', '⚔': 'swords', '💓': 'toque', '🚏': 'bus', '🍍': 'fruit', '💕': 'heart', '💞': 'heart', '❤': 'heart', '🍳': 'pot' };
-const FIRST = /^\s*(\p{Extended_Pictographic})️?\s*/u;
-const SEL = '.label, .result-row > .e, .pm > .e, .pet-act > span, .pet-needs .pn > span, .btn, button.link';
+/* ---------- Decorador (1.26.2, toda la app desde 1.26.3): los emojis de la interfaz pasan a iconos propios ----------
+   Un observador revisa todo lo que se pinta y cambia por su icono cada emoji de la tabla EMOJI_ICON, esté donde esté
+   (títulos, hojas, botones, chips, pastillas, avisos, mensajes, la guía…), también en medio de una frase.
+   No se toca lo que es de ustedes (SKIP): lo que escriben (notas, chat de las historias, respuestas, diario, recados,
+   casillas del calendario) y donde el emoji ES lo que eligieron (ánimos, Toque, reacciones, despensa, álbum, emojis
+   de cada regalito o antojo). Tampoco los campos de texto. Para que algo no se decore: data-pi="no".
+   Formas especiales: emoji solo en una fila de aviso o misión → cuadrito de color; título con icono de línea viejo → el nuevo. */
+export const EMOJI_ICON = { '📸': 'photo', '📷': 'photo', '🎁': 'gift', '🎀': 'gift', '💌': 'letter', '📮': 'letter', '✉': 'letter', '⭐': 'star', '🌟': 'star', '🗓': 'cal', '📅': 'cal', '📆': 'cal',
+  '📊': 'chart', '📈': 'chart', '🎒': 'bag', '🧳': 'bag', '🔔': 'bell', '🚨': 'bell', '📣': 'bell', '📖': 'book', '📝': 'book', '📒': 'book', '🗒': 'book', '🐷': 'piggy', '🏦': 'piggy',
+  '💸': 'wallet', '💰': 'wallet', '💳': 'wallet', '🧾': 'wallet', '🔮': 'crystal', '🪙': 'coin', '🎄': 'tree', '🛒': 'cart', '🛍': 'cart', '💡': 'bulb', '🗺': 'map', '📌': 'map',
+  '📍': 'map', '🧭': 'map', '🍿': 'film', '🎬': 'film', '🍖': 'food', '🍕': 'food', '🍽': 'fork', '🏖': 'beach', '🏠': 'house', '🏡': 'house', '🏹': 'arrow', '🎉': 'party',
+  '🎊': 'party', '🎮': 'gamepad', '💬': 'chat', '🔒': 'lock', '🔐': 'lock', '✨': 'spark', '🏅': 'medal', '🏆': 'trophy', '✅': 'check', '💯': 'check', '🤝': 'check',
+  '🎟': 'ticket', '🔥': 'flame', '🐾': 'paw', '🍓': 'crave', '🎵': 'music', '🎶': 'music', '⚽': 'ball', '🥚': 'egg', '🐣': 'egg', '✈': 'plane', '🛫': 'plane', '🙂': 'smile',
+  '⚡': 'bolt', '⚔': 'swords', '💓': 'toque', '🚏': 'bus', '🍍': 'fruit', '🍳': 'pot', '🎲': 'dice', '🎯': 'target', '📦': 'box', '🗂': 'box', '📱': 'phone', '⏱': 'clock',
+  '⏳': 'clock', '⌛': 'clock', '⏰': 'clock', '🎂': 'cake', '👗': 'shirt', '👕': 'shirt', '🌱': 'sprout', '👑': 'crown', '🧪': 'flask', '🔁': 'repeat', '🔀': 'repeat', '🔄': 'repeat',
+  '📋': 'list', '🖼': 'photo', '🔗': 'link', '👀': 'eye', '✏': 'pencil', '🤲': 'paw', '🤔': 'bulb', '🌦': 'sun', '🌤': 'sun', '☀': 'sun', '⛅': 'sun', '🌙': 'moon', '🌛': 'moon' };
+// Corazones y globo: solo cuando van al principio de un título o en las barras de la mascota (en una frase suelen ser cariño)
+const LEAD_ONLY = { '💕': 'heart', '💞': 'heart', '❤': 'heart', '🎈': 'party' };
+const SKIP = '[data-pi="no"], input, textarea, select, [contenteditable], svg, .moods, .toque-row, .rg-reacts, .reacts, .pet-pantry, .pet-album, .pf-e, .pet-loot, .pet-postcard, .pl-paper, .pet-diary p, ' +
+  '.answer, .adv-text, .snap-text, .snap-chat, .sv-note, .sv-msg, .sv-chat, .cam-msg, .gift-msg, .note, .note-paper, .emoji, .emo, .adv-box, .pet-scene, .sp-snow';
+const EMO = /(\p{Extended_Pictographic})\uFE0F?/gu;
 const svgNode = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; };
-function decorateEl(el) {
-  if (el.dataset.pi) return;
-  el.dataset.pi = '1';
-  const tn = [...el.childNodes].find(n => n.nodeType === 3 ? n.textContent.trim() : n.nodeType === 1);
+// Un texto: cada emoji de la tabla pasa a icono
+function textNode(tn) {
+  const s = tn.nodeValue; if (!s || !EMO.test(s)) return; EMO.lastIndex = 0;
+  const el = tn.parentElement; if (!el || el.closest(SKIP)) return;
+  const first = !tn.previousSibling || (tn.previousSibling.nodeType === 3 && !tn.previousSibling.nodeValue.trim());
+  const lead = first && el.matches('.label, .pet-needs .pn > span');
+  // Fila de aviso o misión con solo el emoji: cuadrito de color
+  if (el.matches('.result-row > .e, .pm > .e') && s.trim().replace(/\uFE0F/g, '').length <= 2) {
+    const n = EMOJI_ICON[s.trim().replace(/\uFE0F/g, '')]; if (n) tn.replaceWith(svgNode(pbadge(n, 'row-ic')));
+    return;
+  }
+  let last = 0, out = null, i = 0;
+  s.replace(EMO, (m, e, at) => {
+    const n = EMOJI_ICON[e] || (lead && at === s.search(/\S/) ? LEAD_ONLY[e] : null);
+    if (n) { (out ||= []).push(s.slice(last, at), picon(n, `pi em${lead && i === 0 && at === s.search(/\S/) ? ' lbl' : ''}`)); last = at + m.length; }
+    i++; return m;
+  });
+  if (!out) return;
+  out.push(s.slice(last));
+  const frag = document.createDocumentFragment();
+  out.forEach((p, k) => { if (k % 2) frag.append(svgNode(p)); else if (p) frag.append(document.createTextNode(p)); });
+  tn.replaceWith(frag);
+}
+function oldLine(el) {
   // Títulos que ya traían un icono de línea del sprite viejo (#i-cal…): el nuevo, con color
-  const old = tn?.nodeType === 1 && el.matches('.label') && tn.matches('svg') && tn.querySelector('use')?.getAttribute('href')?.match(/^#i-(.+)$/)?.[1];
-  if (old && PICONS[old]) { tn.replaceWith(svgNode(picon(old, 'pi sm lbl'))); return; }
-  if (!tn || tn.nodeType !== 3) return;
-  const m = tn.textContent.match(FIRST), name = m && EMOJI_ICON[m[1]];
-  if (!name) return;
-  tn.textContent = tn.textContent.slice(m[0].length);
-  // Filas de avisos: cuadrito de color; lo demás: icono de línea de color dentro del texto
-  el.insertBefore(svgNode(el.matches('.result-row > .e, .pm > .e') ? pbadge(name, 'row-ic') : picon(name, el.matches('.label') ? 'pi sm lbl' : 'pi sm')), tn);
+  const sv = el.firstElementChild, name = sv?.matches('svg') && sv.querySelector('use')?.getAttribute('href')?.match(/^#i-(.+)$/)?.[1];
+  if (name && PICONS[name] && !el.firstChild.nodeValue?.trim()) sv.replaceWith(svgNode(picon(name, 'pi em lbl')));
 }
 export function decorate(root = document.body) {
-  if (!root?.querySelectorAll) return;
-  if (root.matches?.(SEL)) decorateEl(root);
-  root.querySelectorAll(SEL).forEach(decorateEl);
+  if (!root) return;
+  if (root.nodeType === 3) return textNode(root);
+  if (root.nodeType !== 1 || root.closest(SKIP)) return;
+  if (root.matches('.label')) oldLine(root);
+  root.querySelectorAll('.label').forEach(oldLine);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+  while (w.nextNode()) list.push(w.currentNode);
+  list.forEach(textNode);
 }
 // Se corre antes de que el navegador pinte (los observadores van en microtarea), así no se alcanza a ver el emoji
 new MutationObserver(list => {
-  for (const r of list) for (const n of r.addedNodes) if (n.nodeType === 1 && n.isConnected) decorate(n);
-}).observe(document.documentElement, { childList: true, subtree: true });
+  for (const r of list) {
+    if (r.type === 'characterData') { textNode(r.target); continue; }
+    for (const n of r.addedNodes) if (n.isConnected) decorate(n);
+  }
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
 // Mete los símbolos en el sprite (una vez, al cargar el módulo)
 (function inject() {
