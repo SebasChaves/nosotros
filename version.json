@@ -1,7 +1,8 @@
 {
-  "version": "1.22.0",
-  "notes": ["↔️ Regalitos: «Cambiar de día» ahora está arriba al tocar un regalito. Si lo compraste para hoy y lo quieres dar mañana, se intercambian.", "🔗 Regalitos: «Dárselo junto con otro». Si un día no se ven, le das los dos el día siguiente. En su casilla le sale que viene después y ese día le aparecen juntos."],
+  "version": "1.22.1",
+  "notes": ["🎁 Regalitos: un regalito ya no sale como «Lo encontró» solo porque tu pareja reaccionó o te dio las gracias al abrir la casilla. Cuenta cuando toca «¡Lo encontré!», sube la foto o tú lo marcas."],
   "history": [
+    { "version": "1.22.1", "notes": ["🎁 Regalitos: un regalito ya no sale como «Lo encontró» solo porque tu pareja reaccionó o te dio las gracias al abrir la casilla. Cuenta cuando toca «¡Lo encontré!», sube la foto o tú lo marcas."] },
     { "version": "1.22.0", "notes": ["↔️ Regalitos: «Cambiar de día» ahora está arriba al tocar un regalito. Si lo compraste para hoy y lo quieres dar mañana, se intercambian.", "🔗 Regalitos: «Dárselo junto con otro». Si un día no se ven, le das los dos el día siguiente. En su casilla le sale que viene después y ese día le aparecen juntos."] },
     { "version": "1.21.2", "notes": ["🎁 Regalitos: al abrir el regalito de hoy o de un día pasado, arriba te pregunta si tu pareja ya lo encontró. Marca «🎉 Ya lo encontró» o «🤝 Se lo di en la mano» (y se puede deshacer)."] },
     { "version": "1.21.1", "notes": ["🎁 Regalitos: el estado ya no cambia solo porque tu pareja abrió la casilla del calendario. Ahora cambia cuando ella toca «🎉 ¡Lo encontré!» o cuando tú marcas «🤝 Ya se lo di»; mientras tanto dice «👀 vio la pista»."] },

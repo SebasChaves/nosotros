@@ -36,9 +36,11 @@ export const regalitoFrom = d => gDoc(partnerUid(), d);
 const ST = [['idea', '💡', 'Idea'], ['comprado', '🛒', 'Comprado'], ['envuelto', '🎀', 'Envuelto'], ['escondido', '📍', 'Escondido']];
 const CATS = [['comida', '🍫', 'Comida'], ['detalle', '🎁', 'Detalle'], ['hecho', '✍️', 'Hecho a mano'], ['experiencia', '🎟️', 'Experiencia']];
 // El estado del regalito NO depende de la casilla del calendario (que la pareja abra la casilla para ver el reto o la
-// pista no quiere decir que ya tenga el regalito): solo cambia cuando ella toca «¡Lo encontré!» (o reacciona, como
-// antes de 1.21.0) o cuando quien regala marca «🤝 Ya se lo di».
-const isFound = d => { const s = mySh(d); return !!(s?.found || s?.react || s?.moment || s?.thanks); };
+// pista no quiere decir que ya tenga el regalito): solo cambia cuando ella toca «¡Lo encontré!» o sube la foto, o
+// cuando quien regala marca «🎉 Ya lo encontró» o «🤝 Se lo di en la mano». Una reacción o un «gracias» NO cuentan
+// (1.22.1): con la versión vieja se podían escribir apenas se abría la casilla, antes de tener el regalito.
+const foundIn = s => !!(s?.found || s?.moment);
+const isFound = d => foundIn(mySh(d));
 const isDone = d => isFound(d) || mine(d)?.status === 'entregado';
 const sawHint = d => !!openedAt(partnerUid(), d) && !isDone(d);
 // Días juntos (1.22.0): el regalito del día d se da el día t junto con el de ese día (joinTo en el doc compartido).
@@ -375,14 +377,14 @@ export function regalitoBlock(d) {
   const g = regalitoFrom(d); if (!g || !canOpen(d)) return ''; // (recién abierta, «abierta» todavía no llegó de la base)
   const pn = esc(partnerName()), jt = Number(g.joinTo) || 0, extra = fromJoins(d).filter(x => regalitoFrom(x));
   // Este día se junta con otro: aquí solo el aviso
-  if (jt && !(g.found || g.react || g.moment || g.thanks)) return `<div class="glass stack rg-open" style="text-align:left"><b>🔗 Tu regalito ${d} de ${pn} viene después</b>
+  if (jt && !foundIn(g)) return `<div class="glass stack rg-open" style="text-align:left"><b>🔗 Tu regalito ${d} de ${pn} viene después</b>
     <p class="small" style="margin:0">Te lo da el <b>${esc(dayLong(jt))}</b>, junto con el de ese día 🎁🎁</p></div>`;
   const extraHints = extra.map(x => regalitoFrom(x).hint ? `<p class="adv-text" style="font-size:16px">🗺️ (el del ${x}) ${esc(regalitoFrom(x).hint)}</p>` : '').join('');
   const extraLine = extra.length ? `<p class="small" style="margin:0">🔗 Hoy son ${extra.length + 1}: el de hoy y el del ${extra.join(', ')} 🎁🎁</p>` : '';
   const guess = g.guess ? `<p class="small" style="margin:0">🔮 Tu apuesta: «${esc(g.guess)}» ${g.guessOk === true ? '· ✅ ¡Acertaste!' : g.guessOk === false ? '· ❌ No era eso' : `· ${pn} te dirá si acertaste`}</p>`
     : !g.found ? `<div class="add-row"><input id="rgGuess" maxlength="60" placeholder="🔮 Antes de buscarlo: ¿qué crees que es?" aria-label="Qué crees que es"><button class="btn small ghost" onclick="rgGuess(${d})">Apostar</button></div>` : '';
-  // (los de antes de 1.21.0 que ya tenían reacción, gracias o foto cuentan como encontrados)
-  if (!(g.found || g.react || g.moment || g.thanks)) return `<div class="glass stack rg-open${g.special ? ' special' : ''}" style="text-align:left"><b>🎁 ${g.special ? '⭐ Regalito especial' : extra.length ? 'Hoy hay regalitos' : 'Hoy hay regalito'} de ${pn}</b>
+  // Encontrado = «¡Lo encontré!» o foto (una reacción o un «gracias» viejo no cuentan; lo guardado se ve después)
+  if (!foundIn(g)) return `<div class="glass stack rg-open${g.special ? ' special' : ''}" style="text-align:left"><b>🎁 ${g.special ? '⭐ Regalito especial' : extra.length ? 'Hoy hay regalitos' : 'Hoy hay regalito'} de ${pn}</b>
     ${extraLine}
     ${g.hint ? `<p class="adv-text" style="font-size:16px">🗺️ ${esc(g.hint)}</p>` : `<p class="small muted" style="margin:0">Búscalo o pídeselo a ${pn} 😉</p>`}
     ${extraHints}

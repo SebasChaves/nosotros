@@ -60,8 +60,8 @@ Tercera pestaña «🎁 Regalitos» (`view = 'gifts'`). Los dos se dan un regali
 - **Los 24 de un vistazo** (`gridHTML`): cuadrícula con el estado de cada día (💡 🛒 🎀 📍 ✅ 🎉, ⭐ especial, borde rojo si ya pasó sin regalito).
 - **Escondido**: cuarto estado (`status: 'escondido'`) y `spot` = dónde lo escondí (privado).
 - **El estado no depende de la casilla del calendario** (1.21.1): que la pareja abra la casilla del día (reto, pista) no
-  cambia el regalito; solo sale «👀 vio la pista». Pasa a **🎉 Lo encontró** cuando ella toca «¡Lo encontré!» (o reacciona,
-  da las gracias o sube foto) y a **🤝 Entregado** cuando quien regala toca «Se lo di en la mano» (`status: 'entregado'`, se puede deshacer).
+  cambia el regalito; solo sale «👀 vio la pista». Pasa a **🎉 Lo encontró** cuando ella toca «¡Lo encontré!» o sube
+  foto (desde 1.22.1 una reacción o un «gracias» ya no cuentan: con la versión vieja se escribían al abrir la casilla) y a **🤝 Entregado** cuando quien regala toca «Se lo di en la mano» (`status: 'entregado'`, se puede deshacer).
 - **Quien regala también lo marca** (1.21.2): en la hoja del regalito de hoy o de un día pasado sale «¿… ya lo encontró?»
   con «🎉 Ya lo encontró» (`rgFoundBy`: escribe `found = { at, ms, by }` en el doc compartido, así a la pareja le sale
   para reaccionar o subir la foto; se deshace solo si lo marcó quien regala) y «🤝 Se lo di en la mano».
@@ -77,7 +77,7 @@ Tercera pestaña «🎁 Regalitos» (`view = 'gifts'`). Los dos se dan un regali
 - **Ideas desde los gustos**: arriba de las ideas, lo que la pareja anotó en Gustos y regalos (`profiles.likes`); las alergias salen como aviso.
 - **Pista de la noche anterior** (`teaser`): la pareja la ve desde las 18:00 del día antes (casilla 🔮, campana, Inicio) y el Worker la manda a las 19:00.
 - **Adivina** (`guess`, `guessOk`): al abrir la casilla, antes de buscarlo, la pareja apuesta qué es; quien regaló marca ✅/❌ (le llega aviso).
-- **¡Lo encontré!** (`rgFound`): con foto o sin foto. Guarda `found = { at, ms }` (ms = desde que abrió la casilla), la foto va a Momentos (`moment`) y al **🖼️ Álbum** (pestaña nueva con las fotos de los dos). Los regalitos de antes que ya tenían reacción, gracias o foto cuentan como encontrados.
+- **¡Lo encontré!** (`rgFound`): con foto o sin foto. Guarda `found = { at, ms }` (ms = desde que abrió la casilla), la foto va a Momentos (`moment`) y al **🖼️ Álbum** (pestaña nueva con las fotos de los dos). Los que ya tenían foto cuentan como encontrados; los que solo tenían reacción o gracias, no (1.22.1).
 - **Resumen del 24**: también adivinanzas de cada uno, tiempo promedio en encontrarlos, el escondite más difícil y el tipo que más le gustó.
 - **Avisos del Worker v19** (tipo `advent`): 9:00 si el de mañana sigue en «idea», 19:00 la pista de la noche anterior a quien recibe, 21:00 si el de mañana no está envuelto ni escondido. Lee los docs privados con `getRoot` (la cuenta de servicio no pasa por las reglas).
 
