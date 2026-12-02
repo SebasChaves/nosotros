@@ -7,7 +7,12 @@ export const FOODS = [
   ['pollo', '🍗', 'Pollito', 20, 45, 'salado'], ['pizza', '🍕', 'Pizza', 25, 50, 'salado'],
   ['fresa', '🍓', 'Fresas', 8, 15, 'fruta'], ['manzana', '🍎', 'Manzana', 8, 18, 'fruta'], ['banano', '🍌', 'Banano', 8, 20, 'fruta'], ['sandia', '🍉', 'Sandía', 12, 25, 'fruta'],
   ['galleta', '🍪', 'Galleta', 10, 15, 'dulce'], ['helado', '🍦', 'Helado', 18, 20, 'dulce'], ['cupcake', '🧁', 'Cupcake', 20, 25, 'dulce'],
+  // 1.24.1 (las favoritas de la semana salen de toda la lista desde la semana 50 de 2026; ver favFood en pet.js)
+  ['empanada', '🥟', 'Empanada', 15, 35, 'salado'], ['taco', '🌮', 'Taco', 18, 40, 'salado'], ['gallopinto', '🍛', 'Gallo pinto', 22, 50, 'salado'], ['sushi', '🍣', 'Sushi', 24, 40, 'salado'],
+  ['mango', '🥭', 'Mango', 10, 22, 'fruta'], ['aguacate', '🥑', 'Aguacate', 12, 25, 'fruta'], ['uvas', '🍇', 'Uvas', 10, 18, 'fruta'],
+  ['pancito', '🥐', 'Pancito', 12, 22, 'dulce'], ['chocolate', '🍫', 'Chocolate', 14, 18, 'dulce'], ['dona', '🍩', 'Dona', 16, 22, 'dulce'],
 ];
+export const FAV_POOL_OLD = 12; // cuántas había antes de 1.24.1 (para no cambiar la favorita de esta semana a media semana)
 export const KIND_HINT = { salado: 'algo saladito', fruta: 'alguna fruta', dulce: 'algo dulce' };
 
 // Paseos: [horas, nombre, monedas, % de traer algo raro, % de sticker]

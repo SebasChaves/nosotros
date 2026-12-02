@@ -22,7 +22,7 @@ import { $, S, esc, paint, onShow, on, expose, toast, openSheet, closeSheet, wri
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
 import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay } from './pet-art.js';
-import { FOODS, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
+import { FOODS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
 import { GAMES, playGame } from './pet-games.js';
 import { arrowsVisible, arrowsWrapped } from './arrows.js';
 import { busVisible, busWrapped } from './bus.js';
@@ -95,7 +95,7 @@ const isAway = (p = pet()) => { const w = walkNow(p); return !!w && Date.now() <
 const isBack = (p = pet()) => { const w = walkNow(p); return !!w && Date.now() >= w.end; };
 const letterForMe = (p = pet()) => { const m = p?.msgs?.[uid()]; return m && !m.readAt ? m : null; };
 // Favorita de la semana (sale de la semana y la especie: igual en los dos teléfonos)
-const favFood = (p = pet()) => FOODS[hash(weekKey(today()) + (p?.species || '')) % FOODS.length];
+const favFood = (p = pet()) => { const wk = weekKey(today()), pool = wk < '2026-W50' ? FOODS.slice(0, FAV_POOL_OLD) : FOODS; return pool[hash(wk + (p?.species || '')) % pool.length]; };
 // Cumplemes / cumpleaños (desde que nació)
 function cumple(p = pet()) {
   if (!p?.hatchedAt) return null;
