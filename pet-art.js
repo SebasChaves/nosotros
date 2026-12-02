@@ -26,17 +26,30 @@ export const ART = {
   '🐨': { fill: '#BDB8CA', ear: 'fluffy', earC: '#BDB8CA', earIn: '#F3EFF7', bigNose: '#4A4152', tail: 'nub', belly: '#E6E2EE' },
   '🐹': { fill: '#F7C68B', ear: 'small', earC: '#F7C68B', earIn: PINK, cheeks: '#FFF3E1', nose: '#FF7E9D', belly: '#FFF3E1' },
   '🦦': { fill: '#A9784F', ear: 'tiny', earC: '#8E6140', mask: '#EBD5BE', tail: 'otter', nose: INK, whiskers: true, belly: '#D9B794' },
+  // Solo como disfraz (1.25.0)
+  '🦄': { fill: '#FFFFFF', line: '#BBA8D2', ear: 'cat', earIn: '#FFC6E0', tail: 'unicorn', nose: '#FF9DC0', horn: true, mane: true, belly: '#FFF3FA' },
+  '🦖': { fill: '#8FD694', ear: 'none', tail: 'dino', spikes: true, nose: '#5FA866', belly: '#E9F7D8', limb: '#7CC783' },
 };
+// Disfraces: id de la prenda → animal que parece (1.25.0)
+export const DISFRAZ = { 'dz-gato': '🐱', 'dz-perro': '🐶', 'dz-conejo': '🐰', 'dz-zorro': '🦊', 'dz-panda': '🐼', 'dz-pinguino': '🐧', 'dz-oso': '🐻',
+  'dz-koala': '🐨', 'dz-hamster': '🐹', 'dz-nutria': '🦦', 'dz-unicornio': '🦄', 'dz-dino': '🦖' };
 // Tamaño por etapa (1 bebé … 5 leyenda)
 const SCALE = [0, .62, .74, .86, .95, 1.02];
 
 /* ---------- Catálogo: ropa y casita (la tienda y las monedas están en pet.js) ---------- */
-export const CLOTH_SLOTS = [['head', 'Cabeza'], ['face', 'Cara'], ['neck', 'Cuello'], ['body', 'Cuerpo']];
+export const CLOTH_SLOTS = [['disfraz', 'Disfraz'], ['head', 'Cabeza'], ['face', 'Cara'], ['neck', 'Cuello'], ['body', 'Cuerpo']];
 export const ROOM_SLOTS = [['pared', 'Pared'], ['piso', 'Piso'], ['ventana', 'Ventana'], ['cama', 'Cama'], ['alfombra', 'Alfombra'], ['izq', 'Rincón'],
   ['der', 'Esquina'], ['cuadro', 'Cuadro'], ['techo', 'Techo'], ['juguete', 'Juguete']];
 export const SLOTS = [...CLOTH_SLOTS, ...ROOM_SLOTS];
 // season: 'xmas' = solo se compra en Navidad (lo comprado se queda) · rare: solo sale de los paseos
 export const ITEMS = [
+  // Disfraces (1.25.0): con uno puesto parece otro animal; la ropa sigue encima
+  { id: 'dz-gato', slot: 'disfraz', name: 'Disfraz de gatito', price: 150 }, { id: 'dz-perro', slot: 'disfraz', name: 'Disfraz de perrito', price: 150 },
+  { id: 'dz-conejo', slot: 'disfraz', name: 'Disfraz de conejito', price: 150 }, { id: 'dz-zorro', slot: 'disfraz', name: 'Disfraz de zorrito', price: 150 },
+  { id: 'dz-panda', slot: 'disfraz', name: 'Disfraz de panda', price: 150 }, { id: 'dz-pinguino', slot: 'disfraz', name: 'Disfraz de pingüino', price: 150 },
+  { id: 'dz-oso', slot: 'disfraz', name: 'Disfraz de osito', price: 150 }, { id: 'dz-koala', slot: 'disfraz', name: 'Disfraz de koala', price: 150 },
+  { id: 'dz-hamster', slot: 'disfraz', name: 'Disfraz de hámster', price: 150 }, { id: 'dz-nutria', slot: 'disfraz', name: 'Disfraz de nutria', price: 150 },
+  { id: 'dz-unicornio', slot: 'disfraz', name: 'Disfraz de unicornio', price: 250 }, { id: 'dz-dino', slot: 'disfraz', name: 'Disfraz de dinosaurio', price: 250 },
   // Cabeza
   { id: 'mono', slot: 'head', name: 'Moño', price: 20 }, { id: 'flor', slot: 'head', name: 'Flor', price: 30 },
   { id: 'gorrito', slot: 'head', name: 'Gorrito de fiesta', price: 40 }, { id: 'gorra', slot: 'head', name: 'Gorra', price: 45 },
@@ -136,6 +149,8 @@ function tailSVG(a, ol) {
     case 'puff': return `<circle cx="109" cy="136" r="8" fill="#fff" stroke="${ol}" stroke-width="2.4"/>`;
     case 'fox': return `<g class="pa-wag slow" style="transform-origin:104px 136px"><path d="M102 138 C 132 142, 146 112, 130 94 C 126 112, 118 124, 102 128 Z" fill="${f}" stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"/><path d="M130 94 C 140 104, 138 116, 132 122 C 130 112, 128 102, 130 94 Z" fill="#FFF7EE"/></g>`;
     case 'otter': return `<g class="pa-wag slow" style="transform-origin:104px 136px"><path d="M102 140 C 124 148, 140 140, 146 126 C 136 134, 120 136, 104 132 Z" fill="${shade(f, .1)}" stroke="${ol}" stroke-width="2.4" stroke-linejoin="round"/></g>`;
+    case 'unicorn': return `<g class="pa-wag slow" style="transform-origin:104px 134px">${['#FF8FC0', '#FFD84D', '#8FD3FF', '#B99CFF'].map((c, i) => `<path d="M104 ${132 - i * 3} C ${124 + i * 3} ${130 - i * 4}, ${130 + i * 2} ${112 - i * 3}, ${120 + i * 4} ${100 - i * 2}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`).join('')}</g>`;
+    case 'dino': return `<g class="pa-wag slow" style="transform-origin:104px 136px"><path d="M100 140 C 126 146, 144 134, 152 116 C 136 128, 118 130, 102 128 Z" fill="${f}" stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"/>${[[120, 132], [134, 128], [146, 120]].map(([x, y]) => `<path d="M${x - 5} ${y} L${x} ${y - 8} L${x + 5} ${y - 1} Z" fill="#FFB547" stroke="${ol}" stroke-width="1.6" stroke-linejoin="round"/>`).join('')}</g>`;
     case 'nub': return `<circle cx="108" cy="138" r="5.5" fill="${a.limb || f}" stroke="${ol}" stroke-width="2.2"/>`;
     default: return '';
   }
@@ -266,6 +281,7 @@ const FRONT = {
 // holding: 'carta' (tiene un recado en las manos) · party: gorrito de cumpleaños encima de todo
 export function petSVG({ species = '🐱', mood = 'feliz', stage = 3, wear = {}, egg = false, ready = false, holding = null, party = false } = {}) {
   if (egg) return eggSVG(ready);
+  if (DISFRAZ[wear.disfraz]) species = DISFRAZ[wear.disfraz]; // con disfraz parece otro animal
   const a = ART[species] || ART['🐱'], id = 'pa' + (++uidN), k = SCALE[stage] || .86;
   const ol = a.line || shade(a.fill, .42), st = `stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"`;
   const limb = a.limb || a.fill, feet = a.feet || limb;
@@ -290,9 +306,12 @@ export function petSVG({ species = '🐱', mood = 'feliz', stage = 3, wear = {},
   if (a.face) marks += `<path d="M80 112 C 38 106, 34 60, 60 50 C 70 47, 77 53, 80 61 C 83 53, 90 47, 100 50 C 126 60, 122 106, 80 112 Z" fill="${a.face}"/>`;
   if (a.patches) marks += [-1, 1].map(k2 => `<ellipse cx="${80 + k2 * 18}" cy="81" rx="12" ry="14" fill="${a.patches}" transform="rotate(${k2 * -22} ${80 + k2 * 18} 81)"/>`).join('');
   const cheeks = a.cheeks ? [-1, 1].map(k2 => `<ellipse cx="${80 + k2 * 36}" cy="98" rx="15" ry="12" fill="${a.cheeks}" ${st}/>`).join('') : '';
-  const headS = `${earsBack(a, ol, mood)}<ellipse cx="80" cy="74" rx="46" ry="40" fill="${a.fill}"/>
+  const spikes = a.spikes ? [[50, 44, -40], [64, 34, -18], [80, 30, 0], [96, 34, 18], [110, 44, 40]].map(([x, y, r]) => `<path d="M${x - 8} ${y + 6} L${x} ${y - 10} L${x + 8} ${y + 6} Z" fill="#FFB547" stroke="${ol}" stroke-width="2.2" stroke-linejoin="round" transform="rotate(${r} ${x} ${y})"/>`).join('') : '';
+  const horn = a.horn ? `<path d="M73 40 L80 4 L87 40 Z" fill="#FFE07A" stroke="#E0A000" stroke-width="2" stroke-linejoin="round"/><path d="M75 32 L85 28 M77 22 L84 19 M78 13 L82 11" stroke="#E0A000" stroke-width="1.6"/>` : '';
+  const mane = a.mane ? [['#FF8FC0', 46, 44, 10], ['#B99CFF', 38, 58, 9], ['#8FD3FF', 36, 73, 8], ['#FFD84D', 64, 36, 8]].map(([c, x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${ol}" stroke-width="1.8"/>`).join('') : '';
+  const headS = `${spikes}${earsBack(a, ol, mood)}<ellipse cx="80" cy="74" rx="46" ry="40" fill="${a.fill}"/>
     <g clip-path="url(#${id}h)">${marks}<ellipse cx="80" cy="74" rx="46" ry="40" fill="url(#${id}g)"/></g>
-    <ellipse cx="80" cy="74" rx="46" ry="40" fill="none" ${st}/>${cheeks}${earsFront(a, ol, mood)}${faceSVG(a, ol, mood)}`;
+    <ellipse cx="80" cy="74" rx="46" ry="40" fill="none" ${st}/>${mane}${horn}${cheeks}${earsFront(a, ol, mood)}${faceSVG(a, ol, mood)}`;
   const acc = ['neck', 'face', 'head'].map(s => (s === 'face' && sleep) ? '' : CLOTH[wearOn[s]]?.() || '').join('');
   // Efectos
   let fx = '';

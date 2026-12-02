@@ -1,7 +1,8 @@
 {
-  "version": "1.24.1",
-  "notes": ["🛍️ Más de 50 cosas nuevas en la tienda de su mascota: sombrero de mago, audífonos, tutú, esmoquin, traje de astronauta, tele, rocola, cohete, hamaca, cama castillo, bola disco, un reloj con la hora de verdad, su retrato y más.", "🍛 Comida nueva: gallo pinto, empanada, taco, sushi, mango, aguacate, dona y más.", "🎄 Navideñas: muñeco de nieve y calcetín. ✨ Y nuevas cosas raras que solo traen los paseos."],
+  "version": "1.25.0",
+  "notes": ["🦖 Disfraces para su mascota: con uno puesto parece otro animal (los 10 de siempre, y además unicornio y dinosaurio). Están en Tienda → Ropa → Disfraz, y la ropa se le sigue viendo encima."],
   "history": [
+    { "version": "1.25.0", "notes": ["🦖 Disfraces para su mascota: con uno puesto parece otro animal (los 10 de siempre, y además unicornio y dinosaurio). Están en Tienda → Ropa → Disfraz, y la ropa se le sigue viendo encima."] },
     { "version": "1.24.1", "notes": ["🛍️ Más de 50 cosas nuevas en la tienda de su mascota: sombrero de mago, audífonos, tutú, esmoquin, traje de astronauta, tele, rocola, cohete, hamaca, cama castillo, bola disco, un reloj con la hora de verdad, su retrato y más.", "🍛 Comida nueva: gallo pinto, empanada, taco, sushi, mango, aguacate, dona y más.", "🎄 Navideñas: muñeco de nieve y calcetín. ✨ Y nuevas cosas raras que solo traen los paseos."] },
     { "version": "1.24.0", "notes": ["🐾 Su mascota se renovó: dibujo nuevo, más expresiones y crece más rápido.", "🍖 Ahora la cuidan ustedes: comida de su despensa (con una favorita cada semana), cariño pasándole el dedo y diversión jugando.", "💌 Lleva recados entre ustedes y 🎒 sale de paseo: vuelve con postales, stickers para su álbum y cosas que no se venden.", "🏠 Casita para decorar con más de 70 cosas (algunas solo en Navidad), ventana con el clima de su ciudad, ⭐ misiones del día y 🎂 cumplemes."] },
     { "version": "1.23.1", "notes": ["🎄 La pantalla de carga se vistió de Navidad: al corazón le cae el gorrito, nieva y se prenden las lucecitas (solo en temporada)."] },

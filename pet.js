@@ -51,6 +51,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const hhmm = t => new Date(t).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const hrs = h => h < 1 ? ` min` : plural(Math.round(h * 10) / 10, 'hora', 'horas');
 const de = s => /^el /i.test(s) ? 'del ' + s.slice(3) : 'de ' + s; // «volvió del parque», «de la playa»
 const upd = patch => write(updateDoc(ref('pet', 'main'), patch));
 // Días en que comió (los dos hicieron algo) desde que lo adoptaron
@@ -69,14 +70,21 @@ const speciesName = e => SPECIES.find(s => s[0] === e)?.[1] || 'mascota';
 export const petLabel = (p = pet()) => !p ? '' : !p.hatchedAt ? 'el huevo' : (p.name || `su ${speciesName(p.species)}`);
 const Label = (p = pet()) => esc(cap(petLabel(p) || 'su mascota'));
 export const petEmoji = (p = pet()) => !p ? '🥚' : !p.hatchedAt ? '🥚' : p.species;
+// Ajustes del dueño (Administración → 🐾 Mascota, admin-pet.js, 1.25.0):
+// pet.cfg = { decay (×, 0 = pausado), noSleep, alertAt, coinsDay, missionCoins, gameCap, walkMult, growBonus }
+export const petCfg = (p = pet()) => p?.cfg || {};
 export const COINS_PER_DAY = 10, GAME_CAP = 30;
-export const coins = (p = pet()) => !p ? 0 : fedDays(p) * COINS_PER_DAY + (p.bonus || 0) - (p.spent || 0);
+export const coinsDay = (p = pet()) => petCfg(p).coinsDay ?? COINS_PER_DAY;
+const gameCap = (p = pet()) => petCfg(p).gameCap ?? GAME_CAP;
+const missionCoins = (p = pet()) => petCfg(p).missionCoins ?? MISSION_COINS;
+const walkMult = (p = pet()) => petCfg(p).walkMult ?? 1;
+export const coins = (p = pet()) => !p ? 0 : fedDays(p) * coinsDay(p) + (p.bonus || 0) - (p.spent || 0);
 
 /* ---------- Necesidades ---------- */
 const RATE = { food: 4, love: 3.5, fun: 3 }; // puntos que baja cada una por hora (comida: de lleno a vacío en ~25 h)
 export function need(k, p = pet()) {
   const n = p?.needs?.[k]; if (!n) return 70;
-  return Math.max(0, Math.min(100, Math.round(n.v - RATE[k] * Math.max(0, (Date.now() - n.at) / 36e5))));
+  return Math.max(0, Math.min(100, Math.round(n.v - RATE[k] * (petCfg(p).decay ?? 1) * Math.max(0, (Date.now() - n.at) / 36e5))));
 }
 const setNeed = (k, v) => ({ [`needs.${k}`]: { v: Math.max(0, Math.min(100, Math.round(v))), at: Date.now() } });
 let transient = null; // ánimo de un ratito: amor (acariciando) o comiendo
@@ -84,7 +92,7 @@ export function petMood(p = pet()) {
   if (transient && Date.now() < transient.until) return transient.mood;
   const h = new Date().getHours(), f = need('food', p), l = need('love', p), fu = need('fun', p);
   if (f < 25) return 'hambre';
-  if (h >= 22 || h < 6) return 'dormido';
+  if (!petCfg(p).noSleep && (h >= 22 || h < 6)) return 'dormido';
   if (Math.min(l, fu) < 20) return 'triste';
   if (l < 35 || fu < 35) return 'aburrido';
   return 'feliz';
@@ -155,7 +163,7 @@ function diary(p = pet()) {
 
 /* ---------- Dibujo ---------- */
 function look(p) {
-  const n = fedDays(p), st = stageOf(n, p);
+  const n = fedDays(p) + (petCfg(p).growBonus || 0), st = stageOf(n, p);
   return { n, st, egg: !p?.hatchedAt, ready: !p?.hatchedAt && n >= HATCH_AT, mood: petMood(p), time: timeOfDay() };
 }
 function petScene(p, size = '') {
@@ -209,7 +217,7 @@ function missions(p = pet()) {
 }
 function missionsHTML(p) {
   const ms = missions(p);
-  return `<div class="glass stack pet-missions" style="gap:8px"><div class="row"><span class="label">⭐ Misiones de hoy</span><span class="tiny muted">🪙 ${MISSION_COINS} cada una</span></div>
+  return `<div class="glass stack pet-missions" style="gap:8px"><div class="row"><span class="label">⭐ Misiones de hoy</span><span class="tiny muted">🪙 ${missionCoins(p)} cada una</span></div>
     ${ms.map(m => `<div class="pm ${m.claimed ? 'done' : m.ok ? 'ready' : ''}"><span class="e">${m.e}</span><span class="grow small">${esc(m.text)}</span>
       ${m.claimed ? '<span class="tiny">✅ Listo</span>' : m.ok ? `<button class="btn small" onclick="petMission('${m.id}')">Cobrar</button>` : '<span class="tiny muted">Pendiente</span>'}</div>`).join('')}</div>`;
 }
@@ -217,8 +225,8 @@ function petMission(id) {
   const p = pet(), m = missions(p).find(x => x.id === id); if (!m || !m.ok || m.claimed) return;
   const tk = todayKey(), done = p.missions?.day === tk ? { ...(p.missions.done || {}) } : {};
   done[id] = uid();
-  upd({ missions: { day: tk, done }, bonus: increment(MISSION_COINS) });
-  celebrate(); toast(`⭐ ¡Misión cumplida! +${MISSION_COINS} 🪙`);
+  upd({ missions: { day: tk, done }, bonus: increment(missionCoins(p)) });
+  celebrate(); toast(`⭐ ¡Misión cumplida! +${missionCoins(p)} 🪙`);
 }
 
 /* ---------- Tarjeta de Inicio ---------- */
@@ -356,7 +364,7 @@ function petWalkAsk() {
   if (need('food', p) < 15) return toast(`${cap(petLabel(p))} tiene mucha hambre para salir. Denle de comer primero 🍖`);
   openSheet(`<div class="stack"><h2>🎒 Sacar a ${Label(p)} de paseo</h2>
     <p class="small muted" style="margin:-6px 0 0">Vuelve con monedas y, a veces, una postal, un sticker para su álbum, comida o algo que no se vende en la tienda.</p>
-    ${WALKS.map(([h, n, c], i) => `<button class="result-row" onclick="petWalk(${i})"><span class="e">${['🌿', '🗺️', '🏔️'][i]}</span><span class="grow"><b>${n}</b><span class="tiny muted" style="display:block">${plural(h, 'hora', 'horas')} · vuelve a las ${hhmm(Date.now() + h * 36e5)} · ~${c} 🪙</span></span></button>`).join('')}</div>`);
+    ${WALKS.map(([h, n, c], i) => `<button class="result-row" onclick="petWalk(${i})"><span class="e">${['🌿', '🗺️', '🏔️'][i]}</span><span class="grow"><b>${n}</b><span class="tiny muted" style="display:block">${hrs(h * walkMult(p))} · vuelve a las ${hhmm(Date.now() + h * walkMult(p) * 36e5)} · ~${c} 🪙</span></span></button>`).join('')}</div>`);
 }
 function petWalk(i) {
   const p = pet(); if (!p?.hatchedAt || walkNow(p)) return;
@@ -369,7 +377,7 @@ function petWalk(i) {
   if (Math.random() * 100 < stickP) reward.sticker = Math.floor(Math.random() * STICKERS.length);
   if (h >= 3 || Math.random() < .5) reward.card = pick(POSTCARDS).replace('{p}', place).replace('{P}', cap(place));
   if (Math.random() < .4) reward.food = pick(FOODS)[0];
-  const now = Date.now(), end = now + h * 36e5;
+  const now = Date.now(), end = now + h * walkMult(p) * 36e5;
   upd({ walk: { by: uid(), start: now, end, place, name, reward }, walkDay: todayKey() });
   closeSheet(); toast(`🎒 ${cap(petLabel(p))} salió a ${place}. Vuelve a las ${hhmm(end)}`);
   notify('pet', { title: `🎒 ${meForPartner()} sacó a ${cap(petLabel(p))} de paseo`, body: `Fue a ${place}. Vuelve a las ${hhmm(end)}`, url: './?open=petcasa', tag: 'pet-walk' });
@@ -411,7 +419,7 @@ function shopHTML(p) {
     body = slots.map(([k, l]) => { const list = ITEMS.filter(i => i.slot === k); return `<span class="label">${l}</span><div class="pet-items">${list.map(i => itemCard(p, i, 'shop')).join('')}</div>`; }).join('');
   }
   return `<div class="seg">${[['comida', '🍖 Comida'], ['ropa', '👗 Ropa'], ['casa', '🏠 Casa']].map(([k, l]) => `<button class="${shopCat === k ? 'on' : ''}" onclick="petShopCat('${k}')">${l}</button>`).join('')}</div>
-    <p class="tiny muted" style="margin:0">Las monedas son de los dos: ${COINS_PER_DAY} 🪙 por cada día que los dos hacen algo, hasta ${GAME_CAP} 🪙 al día jugando, ${MISSION_COINS} 🪙 por misión y lo que traiga de los paseos.</p>${body}`;
+    <p class="tiny muted" style="margin:0">Las monedas son de los dos: ${coinsDay(p)} 🪙 por cada día que los dos hacen algo, hasta ${gameCap(p)} 🪙 al día jugando, ${missionCoins(p)} 🪙 por misión y lo que traiga de los paseos.</p>${body}`;
 }
 function casitaHTML(p) {
   const wear = p.wear || {}, all = [...CLOTH_SLOTS, ...ROOM_SLOTS], mine = ITEMS.filter(i => i.slot === slotSel && p.owned?.[i.id]);
@@ -494,7 +502,7 @@ function render() {
       <ul class="pet-diary">${list.map(x => `<li><span class="pd-e">${x.e}</span><div><span class="tiny muted">${fmt(x.at)}</span><p>${esc(x.d)}</p></div></li>`).join('')}</ul>`;
   } else {
     const gd = p.gameDay?.[uid()], todayCoins = gd?.day === todayKey() ? gd.n : 0, partner = partnerUid();
-    body = `<p class="small muted" style="margin:0">Jugar le sube la diversión 🎈. Hoy ganaste ${todayCoins} de ${GAME_CAP} 🪙 jugando. Los récords son de cada uno: ¡compitan!</p>
+    body = `<p class="small muted" style="margin:0">Jugar le sube la diversión 🎈. Hoy ganaste ${todayCoins} de ${gameCap(p)} 🪙 jugando. Los récords son de cada uno: ¡compitan!</p>
       <div class="stack" style="gap:10px">${GAMES.map(g => { const b = p.best?.[g.id] || {}; return `<div class="pet-game"><span class="pet-game-ic">${g.icon}</span>
         <div class="grow"><b>${esc(g.name)}</b><span class="tiny muted" style="display:block">${esc(g.desc)}</span>
           <span class="tiny">🏆 Tú: <b>${b[uid()] || 0}</b>${partner ? ` · ${esc(nameOf(partner))}: <b>${b[partner] || 0}</b>` : ''}</span></div>
@@ -522,7 +530,7 @@ function startGame(id) {
     const cur = pet() || p, partner = partnerUid();
     const mine = cur.best?.[id]?.[uid()] || 0, record = score > mine;
     const gd = cur.gameDay?.[uid()], used = gd?.day === todayKey() ? gd.n : 0;
-    const earn = Math.max(0, Math.min(15, g.coins(score), GAME_CAP - used));
+    const earn = Math.max(0, Math.min(15, g.coins(score), gameCap(cur) - used));
     const patch = { ...setNeed('fun', need('fun', cur) + 20), [`gameDay.${uid()}`]: { day: todayKey(), n: used + earn } };
     if (record) patch[`best.${id}.${uid()}`] = score;
     if (earn) patch.bonus = increment(earn);
@@ -530,7 +538,7 @@ function startGame(id) {
     // Si superaste el récord de tu pareja (y antes no lo tenías superado), se le avisa
     const theirs = partner ? cur.best?.[id]?.[partner] || 0 : 0;
     if (record && theirs > 0 && score > theirs && mine <= theirs) notify('pet', { title: `🏆 ${meForPartner()} superó tu récord en ${g.name}`, body: `${score} puntos contra tus ${theirs}. ¿La revancha?`, url: './?open=petgames', tag: 'pet-rec-' + id });
-    return { coins: earn, capped: !earn && used >= GAME_CAP, mine: Math.max(mine, score), record: record && mine > 0, theirs: partner ? cur.best?.[id]?.[partner] || 0 : null, theirsName: partner ? nameOf(partner) : '' };
+    return { coins: earn, capped: !earn && used >= gameCap(cur), mine: Math.max(mine, score), record: record && mine > 0, theirs: partner ? cur.best?.[id]?.[partner] || 0 : null, theirsName: partner ? nameOf(partner) : '' };
   });
 }
 
@@ -561,7 +569,7 @@ export function petAlerts() {
   const out = [], lb = Label(p), h = new Date().getHours();
   const m = letterForMe(p); if (m) out.push({ key: 'pet-letter', e: '💌', text: `${lb} tiene un recado de ${esc(nameOf(m.by))} para ti`, short: 'Recado de su mascota', run: () => openPet() });
   if (isBack(p)) out.push({ key: 'pet-walk', e: '🎒', text: `¡${lb} volvió ${esc(de(p.walk.place))}! Trae algo para ustedes`, short: 'Volvió del paseo', run: () => openPet() });
-  else if (!isAway(p) && need('food', p) < 25 && h >= 7 && h < 22) out.push({ key: 'pet-food', e: '🍖', text: `${lb} tiene hambre: dale algo de su despensa`, short: `${cap(petLabel(p))} tiene hambre`, run: () => openPet() });
+  else if (!isAway(p) && need('food', p) < (petCfg(p).alertAt ?? 25) && h >= 7 && h < 22) out.push({ key: 'pet-food', e: '🍖', text: `${lb} tiene hambre: dale algo de su despensa`, short: `${cap(petLabel(p))} tiene hambre`, run: () => openPet() });
   if (missions(p).some(x => x.ok && !x.claimed)) out.push({ key: 'pet-mission', e: '⭐', text: 'Cumplieron una misión de su mascota: ¡cobren las monedas!', short: 'Misión cumplida', run: () => openPet() });
   return out;
 }
@@ -612,7 +620,7 @@ function petHelp() {
       <li><b>💕 Cariño:</b> en su pantalla, pásenle el dedo encima para acariciarlo.</li>
       <li><b>🎈 Diversión:</b> jueguen con él o sáquenlo de paseo.</li></ul>
     <p class="small muted" style="margin:0">Crece con los días en que <b>los dos</b> hacen algo en Futari (ánimo, pregunta, toque, foto del día, diario…): nace a los ${HATCH_AT} días y crece a los ${STAGES.slice(2).map(s => s[0]).join(', ')} días. Nunca pierde lo que creció.
-      Monedas: ${COINS_PER_DAY} 🪙 por cada uno de esos días, jugando, con las misiones y en los paseos.</p>
+      Monedas: ${coinsDay(p)} 🪙 por cada uno de esos días, jugando, con las misiones y en los paseos.</p>
     ${p?.hatchedAt ? `<button class="btn ghost" onclick="renamePet()">✏️ Cambiar su nombre</button>` : ''}
     <button class="btn ghost" onclick="closeSheet();go('s-settings')">🔔 Notificaciones</button></div>`);
 }

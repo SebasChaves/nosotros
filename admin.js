@@ -11,6 +11,7 @@ import { SPECIES, STAGES } from './pet.js';
 import { sceneSVG, petSVG, ITEMS, SLOTS } from './pet-art.js';
 import { GAMES, playGame } from './pet-games.js';
 import { juegosHTML } from './admin-juegos.js';
+import { mascotaHTML } from './admin-pet.js';
 import { vacAdminCard } from './vacations.js';
 
 let range = 14, selDay = null, visits = [], errors = [], usage = [], stats = [], photoCount = null, loading = false, tab = 'ingresos';
@@ -184,12 +185,13 @@ function render() {
 
   const head = `<div class="topbar"><div class="row start"><button class="icon-btn" aria-label="Volver" onclick="go('s-more')">${icon('back')}</button><h1>Admin</h1></div>
       <button class="btn ghost small" onclick="admReload()">${loading ? 'Cargando…' : 'Actualizar'}</button></div>
-    <div class="seg adm-seg">${[['ingresos', 'Ingresos'], ['stats', 'Estadísticas'], ['bitacoras', '📒 Bitácoras'], ['juegos', '🎮 Juegos'], ['pruebas', 'Pruebas']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="admTab('${k}')">${l}</button>`).join('')}</div>
-    ${!['pruebas', 'juegos'].includes(tab) ? `<div class="chips">${[7, 14, 30].map(n => `<button class="chip ${range === n ? 'on' : ''}" onclick="admRange(${n})">${n} días</button>`).join('')}</div>` : ''}`;
+    <div class="seg adm-seg">${[['ingresos', 'Ingresos'], ['stats', 'Estadísticas'], ['bitacoras', '📒 Bitácoras'], ['juegos', '🎮 Juegos'], ['mascota', '🐾 Mascota'], ['pruebas', 'Pruebas']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="admTab('${k}')">${l}</button>`).join('')}</div>
+    ${!['pruebas', 'juegos', 'mascota'].includes(tab) ? `<div class="chips">${[7, 14, 30].map(n => `<button class="chip ${range === n ? 'on' : ''}" onclick="admRange(${n})">${n} días</button>`).join('')}</div>` : ''}`;
   if (tab === 'stats') { paint('s-admin', head + statsHTML(ids, days)); loadPhotos($('s-admin')); return; }
   if (tab === 'bitacoras') { paint('s-admin', head + logsHTML(ids, days)); return; }
   if (tab === 'pruebas') { paint('s-admin', head + testsHTML()); showVersion(); return; }
   if (tab === 'juegos') { paint('s-admin', head + juegosHTML()); return; }
+  if (tab === 'mascota') { paint('s-admin', head + mascotaHTML()); return; }
   paint('s-admin', `${head}${migrateCard()}
     <div class="stack" style="gap:14px">${summary}</div>
     <div class="glass stack"><div class="row"><span class="label">Ingresos por día</span><span class="small muted">${visits.length} en ${range} días</span></div>${chart}${legend}</div>
@@ -550,6 +552,7 @@ async function showVersion() {
 function admRange(n) { range = n; load(); }
 window.admRender = () => { if ($('s-admin')?.classList.contains('active')) render(); };
 on('fruta arrows bus', () => { if (tab === 'juegos' && $('s-admin')?.classList.contains('active')) render(); });
+on('pet', () => { if (tab === 'mascota' && $('s-admin')?.classList.contains('active')) render(); });
 function admTab(t) { tab = t; render(); window.scrollTo?.(0, 0); if (t === 'bitacoras') load(); }
 function admSub(s) { sub = s; logMore = 60; render(); }
 function admMore() { logMore += 100; render(); }
