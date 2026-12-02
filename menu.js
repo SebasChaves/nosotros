@@ -2,7 +2,7 @@
 // salen y cuáles esconde de Más. Se guarda en profiles/<uid>.prefs.menu = { order: [pantallas], bar: [...], hidden: [...] }
 // y solo cambia lo que ve esa persona. core.js (setBar) dibuja la barra; settings.js pinta Más y el editor.
 import { setDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { S, esc, icon, picon, on, expose, toast, write, ref, profile, uid, SECTIONS, BAR_DEFAULT, BAR_MAX, setBar, inBar, rerenderAll, gateOn } from './core.js';
+import { S, esc, icon, picon, pbadge, on, expose, toast, write, ref, profile, uid, SECTIONS, BAR_DEFAULT, BAR_MAX, setBar, inBar, rerenderAll, gateOn } from './core.js';
 
 const prefs = () => profile(uid()).prefs?.menu || {};
 const known = id => SECTIONS.some(([k]) => k === id) && gateOn(id);
@@ -47,7 +47,7 @@ export function menuPrefsCard() {
     <div class="menu-preview" aria-hidden="true">${['s-home', ...bar, 's-more'].map(id => `<span>${picon(id === 's-home' ? 'heart' : id === 's-more' ? 'grid' : sectionIcon(id), 'ic pi')}</span>`).join('')}</div>
     <ul class="list menu-list">${order.map((id, i) => {
       const b = bar.includes(id), h = !b && hiddenInMore(id);
-      return `<li><span class="badge-ic small-ic pi-badge">${picon(sectionIcon(id), 'ic pi')}</span>
+      return `<li>${pbadge(sectionIcon(id), 'small-ic')}
         <span class="txt ${h ? 'muted' : ''}">${esc(sectionName(id))}<span class="sub">${b ? 'En la barra' : h ? 'Oculta (se encuentra con el buscador)' : 'En Más'}</span></span>
         <button class="chip ${b ? 'on' : ''}" aria-pressed="${b}" aria-label="${b ? 'Quitar de la barra' : 'Poner en la barra'}: ${esc(sectionName(id))}" onclick="menuBar('${id}', ${!b})">${b ? '📌 Barra' : '+ Barra'}</button>
         ${b ? '' : `<input type="checkbox" ${h ? '' : 'checked'} aria-label="Mostrar ${esc(sectionName(id))} en Más" onchange="menuShow('${id}', this.checked)">`}

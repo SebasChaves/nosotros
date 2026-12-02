@@ -1,9 +1,9 @@
-// Iconos propios de Futari, estilo «peluche» (1.26.0): formas rellenas con el degradado de la app (--g1 → --g2, así en
-// Navidad se ponen rojo y dorado), contorno oscuro y detalles blancos, como el dibujo de la mascota. Varios llevan el
-// corazoncito del logo escondido. Se meten como <symbol id="p-NOMBRE"> en el sprite de index.html al cargar.
-// Uso: picon('cal') → <svg class="pi"><use href="#p-cal"/></svg>. Si no hay versión peluche, sale el icono de línea (#i-).
+// Iconos propios de Futari, estilo «App» (1.26.1; en 1.26.0 eran «peluche»): cada sección tiene su color; en Más va un
+// cuadrito de ese color con el dibujo en blanco, y en la barra el dibujo es de línea y se colorea al estar activo.
+// Varios llevan el corazoncito del logo escondido. Se meten como <symbol id="p-NOMBRE"> en el sprite de index.html.
+// Uso: picon('cal') (icono suelto) o pbadge('cal') (cuadrito de color). Si no hay versión propia, sale la de línea (#i-).
 // Los iconos chicos de interfaz (volver, enviar, ajustes…) siguen siendo de línea (icon() en core.js).
-// Cada icono: partes [tipo, path] en 24×24 · m = forma principal (degradado) · a = acento (amarillo) · d = detalle (trazo blanco)
+// Cada icono: partes [tipo, path] en 24×24 (ver part() abajo)
 const H = (x, y, s) => `M${x} ${y + 2.4 * s} c${-2.2 * s} ${-1.6 * s} ${-2.6 * s} ${-3.2 * s} ${-1.3 * s} ${-3.8 * s} c${.6 * s} ${-.3 * s} ${1.3 * s} 0 ${1.3 * s} ${.6 * s} c0 ${-.6 * s} ${.7 * s} ${-.9 * s} ${1.3 * s} ${-.6 * s} c${1.3 * s} ${.6 * s} ${.9 * s} ${2.2 * s} ${-1.3 * s} ${3.8 * s}Z`;
 const C = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const STAR = (x, y, s) => `M${x} ${y - 4 * s}l${1.1 * s} ${2.3 * s} ${2.5 * s} ${.4 * s}-${1.8 * s} ${1.8 * s}.4 ${2.5 * s}-${2.2 * s}-${1.2 * s}-${2.2 * s} ${1.2 * s}.4-${2.5 * s}-${1.8 * s}-${1.8 * s} ${2.5 * s}-${.4 * s}Z`;
@@ -47,15 +47,25 @@ export const PICONS = {
   star: [['m', STAR(12, 12.6, 2.1)]],
 };
 
-const GRAD = '<linearGradient id="pgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--g1, #FF5C8A)"/><stop offset="1" style="stop-color:var(--g2, #FFB547)"/></linearGradient>';
-const part = (k, d) => k === 'd' ? `<path d="${d}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
-  : `<path d="${d}" fill="${k === 'm' ? 'url(#pgrad)' : k === 'l' ? 'var(--g1, #FF5C8A)' : k === 'r' ? 'var(--g2, #FFB547)' : '#FFD84D'}" stroke="#3B2A3A" stroke-width="1.5" stroke-linejoin="round"/>`;
+// Color de cada sección (estilo «App», 1.26.1): el cuadrito de Más y el icono activo de la barra
+const COLOR = { heart: '#FF5C8A', dice: '#9B6BF2', photo: '#3CA3F5', gift: '#FF8A3D', grid: '#2EB872', tree: '#2EB872', book: '#9B6BF2', trophy: '#F2A900',
+  ball: '#3CA3F5', crave: '#FF5C8A', cart: '#22B5A8', wallet: '#FF8A3D', plane: '#3CA3F5', fork: '#FF6F61', film: '#9B6BF2', cal: '#FF5C8A', beach: '#22B5A8',
+  bell: '#F2A900', pot: '#FF8A3D', map: '#2EB872', music: '#E2559F', paw: '#FF8A3D', medal: '#F2A900', flame: '#FF6F61', user: '#E2559F', brain: '#9B6BF2',
+  list: '#22B5A8', spark: '#F2A900', arrow: '#3CA3F5', bus: '#F2A900', fruit: '#2EB872', admin: '#7A869A', coin: '#F2A900', toque: '#FF5C8A', letter: '#FF5C8A',
+  chat: '#3CA3F5', star: '#F2A900' };
+export const picolor = n => COLOR[n] || '#FF5C8A';
+// Los símbolos son de línea (currentColor); los rellenos salen de variables CSS, así el mismo dibujo sirve en blanco
+// sobre el cuadrito de color (Más) y de color en la barra o dentro de un texto (ver «iconos propios» en styles.css).
+//   m / l / r = forma principal (--pi-fill, un poco transparente) · a = acento (--pi-acc, lleno) · d = solo trazo
+const part = (k, d) => `<path d="${d}" style="fill:${k === 'd' ? 'none' : k === 'a' ? 'var(--pi-acc, none)' : 'var(--pi-fill, none)'};fill-opacity:${k === 'a' ? .95 : .3}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`;
 export const hasPicon = n => !!PICONS[n];
-export const picon = (name, cls = 'pi') => `<svg class="${cls}" aria-hidden="true"><use href="#${PICONS[name] ? 'p' : 'i'}-${name}"/></svg>`;
+export const picon = (name, cls = 'pi') => `<svg class="${cls}" style="--sec:${picolor(name)}" aria-hidden="true"><use href="#${PICONS[name] ? 'p' : 'i'}-${name}"/></svg>`;
+// Cuadrito de color con el dibujo en blanco (mosaicos de Más, editor del menú)
+export const pbadge = (name, cls = '') => `<span class="badge-ic pi-badge ${cls}" style="--sec:${picolor(name)}">${picon(name, 'ic pi')}</span>`;
 // Mete los símbolos en el sprite (una vez, al cargar el módulo)
 (function inject() {
-  const defs = document.querySelector('svg defs'); if (!defs || document.getElementById('pgrad')) return;
+  const defs = document.querySelector('svg defs'); if (!defs || document.getElementById('p-heart')) return;
   const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  tmp.innerHTML = GRAD + Object.entries(PICONS).map(([n, parts]) => `<symbol id="p-${n}" viewBox="0 0 24 24" overflow="visible">${parts.map(([k, d]) => part(k, d)).join('')}</symbol>`).join('');
+  tmp.innerHTML = Object.entries(PICONS).map(([n, parts]) => `<symbol id="p-${n}" viewBox="0 0 24 24" overflow="visible">${parts.map(([k, d]) => part(k, d)).join('')}</symbol>`).join('');
   defs.append(...tmp.childNodes);
 })();

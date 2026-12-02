@@ -1,7 +1,8 @@
 {
-  "version": "1.26.0",
-  "notes": ["🎨 Futari tiene iconos propios: la barra de abajo, las secciones de Más, la racha y las monedas ahora usan dibujos hechos para ustedes, al estilo de su mascota (y varios esconden el corazoncito del logo)."],
+  "version": "1.26.1",
+  "notes": ["🎨 Iconos nuevos: cada sección de Más tiene su color, como las apps del teléfono, y en la barra de abajo se pinta de color la que tienen abierta."],
   "history": [
+    { "version": "1.26.1", "notes": ["🎨 Iconos nuevos: cada sección de Más tiene su color, como las apps del teléfono, y en la barra de abajo se pinta de color la que tienen abierta."] },
     { "version": "1.26.0", "notes": ["🎨 Futari tiene iconos propios: la barra de abajo, las secciones de Más, la racha y las monedas ahora usan dibujos hechos para ustedes, al estilo de su mascota (y varios esconden el corazoncito del logo)."] },
     { "version": "1.25.0", "notes": ["🦖 Disfraces para su mascota: con uno puesto parece otro animal (los 10 de siempre, y además unicornio y dinosaurio). Están en Tienda → Ropa → Disfraz, y la ropa se le sigue viendo encima."] },
     { "version": "1.24.1", "notes": ["🛍️ Más de 50 cosas nuevas en la tienda de su mascota: sombrero de mago, audífonos, tutú, esmoquin, traje de astronauta, tele, rocola, cohete, hamaca, cama castillo, bola disco, un reloj con la hora de verdad, su retrato y más.", "🍛 Comida nueva: gallo pinto, empanada, taco, sushi, mango, aguacate, dona y más.", "🎄 Navideñas: muñeco de nieve y calcetín. ✨ Y nuevas cosas raras que solo traen los paseos."] },

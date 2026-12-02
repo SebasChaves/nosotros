@@ -4,8 +4,8 @@ import { getAuth, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
          connectFirestoreEmulator, doc, collection, getDoc, setDoc, deleteDoc, increment } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
-import { hasPicon, picon } from './icons.js';
-export { picon };
+import { hasPicon, picon, pbadge, picolor } from './icons.js';
+export { picon, pbadge };
 
 /* ================= Versiones =================
    Desde 1.0.0 se numeran MAYOR.MENOR.ARREGLO (ver docs/PUBLICAR.md). Las de antes eran un número suelto ('76'):
@@ -488,7 +488,7 @@ export function setBar(mid) {
   document.querySelectorAll('main > .screen').forEach(x => x.classList.toggle('in-bar', inBar(x.id) && x.id !== 's-home' && x.id !== 's-more'));
   if (!nav || same) return false;
   // Iconos propios estilo peluche (icons.js, 1.26.0); si una sección no tiene, el de línea
-  const btn = (id, ic, label) => `<button data-tab="${id}" onclick="go('${id}')" aria-label="${label}"><svg${hasPicon(ic) ? ' class="pi"' : ''}><use href="#${hasPicon(ic) ? 'p' : 'i'}-${ic}"/></svg><b class="dot" id="dot-${id.slice(2)}" hidden></b></button>`;
+  const btn = (id, ic, label) => `<button data-tab="${id}" onclick="go('${id}')" aria-label="${label}"><svg${hasPicon(ic) ? ` class="pi" style="--sec:${picolor(ic)}"` : ''}><use href="#${hasPicon(ic) ? 'p' : 'i'}-${ic}"/></svg><b class="dot" id="dot-${id.slice(2)}" hidden></b></button>`;
   nav.innerHTML = '<span class="pill" aria-hidden="true"></span>' + btn('s-home', 'heart', 'Inicio')
     + barMid.map(id => { const [, ic, label] = SECTIONS.find(([k]) => k === id); return btn(id, ic, label); }).join('') + btn('s-more', 'grid', 'Más');
   nav.style.setProperty('--n', barMid.length + 2);
