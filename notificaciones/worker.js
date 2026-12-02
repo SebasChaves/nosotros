@@ -20,7 +20,7 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 18; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 19; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -574,6 +574,25 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
     }
   }
 
+  // 3e. Regalitos del adviento (advent-gifts.js, 1.21.0), sobre el regalito de MAÑANA (2 al 24 de diciembre):
+  //   9:00 a quien lo regala, si todavía está en «idea» · 19:00 a quien lo recibe, la pista de la noche anterior
+  //   (teaser) · 21:00 a quien lo regala, si todavía no está envuelto ni escondido. Lee 4 docs.
+  const tmKey = tomorrow, tmDay = Number(tmKey.slice(8)), rgHour = onTheHour && [9, 19, 21].includes(hour);
+  if (rgHour && tmKey.slice(5, 7) === '12' && tmDay <= 24 && members.length === 2) {
+    const dd = String(tmDay).padStart(2, '0'), yr = tmKey.slice(0, 4);
+    const mineDocs = hour === 19 ? {} : await db.getRoot(members.map(u => `private/${u}/regalitos/r-${yr}-${dd}`));
+    const shared = hour === 19 ? await db.getMany(members.map(u => `advent/g-${yr}-${u}-${dd}`)) : {};
+    for (const u of members) {
+      const other = members.find(x => x !== u), r = mineDocs[`private/${u}/regalitos/r-${yr}-${dd}`];
+      if (hour === 9 && r?.text && (r.status || 'idea') === 'idea')
+        add(u, 'advent', { title: `🛒 Mañana toca el regalito ${tmDay}`, body: `${r.emoji || '🎁'} ${r.text}: todavía no está comprado`, url: './?open=advent', tag: `rg-buy-${tmKey}` });
+      if (hour === 21 && r?.text && !['envuelto', 'escondido'].includes(r.status))
+        add(u, 'advent', { title: `🎀 Prepara el regalito de mañana`, body: `${r.emoji || '🎁'} ${r.text}: envuélvelo, escóndelo y pon la pista`, url: './?open=advent', tag: `rg-wrap-${tmKey}` });
+      const t = shared[`advent/g-${yr}-${other}-${dd}`]?.teaser;
+      if (hour === 19 && t) add(u, 'advent', { title: `🔮 Pista de ${nameFor(u, other)} para mañana`, body: `«${t}»`, url: './?open=advent', tag: `rg-teaser-${tmKey}` });
+    }
+  }
+
   // 4. Resumen de la semana (domingo 19:00)
   if (onTheHour && hour === WEEK_HOUR && weekday === 0 && members.length === 2) {
     const keys = Array.from({ length: 7 }, (_, i) => shift(today, i - 6));
@@ -693,6 +712,17 @@ function restReader(base, auth) {
           body: JSON.stringify({ documents: paths.slice(i, i + 300).map(p => `${prefix}/${p}`) }) });
         if (!r.ok) throw new Error('batchGet ' + r.status + ' ' + await r.text());
         for (const x of await r.json()) if (x.found) out[x.found.name.slice(x.found.name.indexOf(prefix) + prefix.length + 1)] = fields(x.found.fields || {});
+      }
+      return out;
+    },
+    // Como getMany, pero con rutas desde la raíz de la base (p. ej. private/<uid>/regalitos/r-2026-03)
+    async getRoot(paths) {
+      const out = {}, rp = prefix.slice(0, prefix.indexOf('/couples/'));
+      for (let i = 0; i < paths.length; i += 300) {
+        const r = await fetch(root + ':batchGet', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ documents: paths.slice(i, i + 300).map(p => `${rp}/${p}`) }) });
+        if (!r.ok) throw new Error('batchGet ' + r.status + ' ' + await r.text());
+        for (const x of await r.json()) if (x.found) out[x.found.name.slice(x.found.name.indexOf(rp) + rp.length + 1)] = fields(x.found.fields || {});
       }
       return out;
     },

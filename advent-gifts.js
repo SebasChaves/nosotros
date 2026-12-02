@@ -1,32 +1,49 @@
-// Regalitos del adviento (desde 1.17.0): cada uno le da a su pareja un regalito físico por día del 1 al 24 de diciembre.
-// Pestaña «🎁 Regalitos» de la pantalla de adviento (advent.js).
-// - Mi lista (qué es, precio, tienda, estado) es PRIVADA: private/<uid>/regalitos/r-<año>-<dd>
-//     = { year, day, text, emoji, price, store, status: idea|comprado|envuelto, at }  → la pareja no la puede leer.
+// Regalitos del adviento (desde 1.17.0; 1.21.0 con mucho más): cada uno le da a su pareja un regalito físico por día del
+// 1 al 24 de diciembre. Pestaña «🎁 Regalitos» de la pantalla de adviento (advent.js).
+// - Mi lista es PRIVADA: private/<uid>/regalitos/r-<año>-<dd>
+//     = { year, day, text, emoji, price, store, status: idea|comprado|envuelto|escondido, cat, link, spot, pic?, at }
+//   spot = dónde lo escondí (nota para mí), pic = foto pequeña del producto (data URL, solo mía).
+//   private/<uid>/regalitos/cfg-<año> = { year, budget } (presupuesto total de mis 24).
 // - Lo que ve la pareja va en la colección compartida "advent": g-<año>-<uid de quien regala>-<dd>
-//     = { year, day, by, to, hint, at, react?, thanks?, reactAt?, reactSeen?, fav?, moment? }
-//   (la app solo muestra la pista al abrir la casilla ese día; el 🎀 en la casilla dice que hay regalito).
-// - Rango de precio de los dos: couples/nosotros.adv.range = { min, max } (por defecto ₡1.000 – ₡2.000).
-// Ver docs/ADVIENTO.md.
+//     = { year, day, by, to, hint, teaser?, special?, at, guess?, guessAt?, guessOk?, found?: { at, ms }, moment?,
+//         react?, thanks?, reactAt?, reactSeen?, fav? }
+//   hint = pista del escondite (se ve al abrir la casilla); teaser = pista de la noche anterior (desde las 18:00 del día
+//   antes); special = día especial (casilla dorada, rango aparte); guess = lo que la pareja cree que es (quien regala
+//   marca guessOk); found = cuándo lo encontró y cuánto tardó desde que abrió la casilla; moment = la foto (va a Momentos).
+// - Rangos de los dos: couples/nosotros.adv.range = { min, max } (por defecto ₡1.000 – ₡2.000) y adv.special (₡3.000 – ₡6.000).
+// Avisos al teléfono del Worker (v19): 9:00 si el de mañana no está comprado, 19:00 la pista de la noche anterior a quien
+// recibe, 21:00 si el de mañana no está envuelto o escondido. Ver docs/ADVIENTO.md.
 import { setDoc, updateDoc, deleteDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, expose, toast, openSheet, closeSheet, write, ref, newRef, privRef, coupleRef, uid, partnerUid, partnerName,
-         nameOf, celebrate, cachePhoto, compressImage, makeThumb, photoError, thumbId, loadPhotos, plural, ask } from './core.js';
+         nameOf, celebrate, cachePhoto, compressImage, makeThumb, photoError, thumbId, loadPhotos, plural, ask, profile, EMU } from './core.js';
 import { YEAR, now, inDec, pad, wdShort, dayLong, openedAt, canOpen, DAYS, adventSeason } from './advent.js';
 import { notify, meForPartner } from './push.js';
+import { LIKE_FIELDS } from './data.js';
 
 /* ---------- Datos ---------- */
 const crc = n => '₡' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const range = () => { const r = S.settings.adv?.range || {}; return { min: Number(r.min ?? 1000), max: Number(r.max ?? 2000) }; };
+const specialRange = () => { const r = S.settings.adv?.special || {}; return { min: Number(r.min ?? 3000), max: Number(r.max ?? 6000) }; };
 const myId = d => `r-${YEAR()}-${pad(d)}`;
 const mine = d => (S.priv.regalitos || []).find(x => x.id === myId(d)) || null;
+const myCfg = () => (S.priv.regalitos || []).find(x => x.id === `cfg-${YEAR()}`) || {};
 const myList = () => DAYS.map(d => ({ d, g: mine(d) }));
 const gId = (by, d) => `g-${YEAR()}-${by}-${pad(d)}`;
 const gDoc = (by, d) => by ? (S.data.advent || []).find(x => x.id === gId(by, d)) || null : null;
-// El regalito que me da mi pareja el día d (solo lo que se comparte: pista y reacción)
+const mySh = d => gDoc(uid(), d);
+// El regalito que me da mi pareja el día d (solo lo que se comparte)
 export const regalitoFrom = d => gDoc(partnerUid(), d);
-const ST = [['idea', '💡', 'Idea'], ['comprado', '🛒', 'Comprado'], ['envuelto', '🎀', 'Envuelto']];
-const stOf = (d, g) => openedAt(partnerUid(), d) ? 'abierto' : g?.status || 'idea';
-const ST_LABEL = { idea: '💡 Idea', comprado: '🛒 Comprado', envuelto: '🎀 Envuelto', abierto: '✅ Lo abrió' };
-const outOfRange = p => { const { min, max } = range(); return p && (p < min || p > max); };
+const ST = [['idea', '💡', 'Idea'], ['comprado', '🛒', 'Comprado'], ['envuelto', '🎀', 'Envuelto'], ['escondido', '📍', 'Escondido']];
+const CATS = [['comida', '🍫', 'Comida'], ['detalle', '🎁', 'Detalle'], ['hecho', '✍️', 'Hecho a mano'], ['experiencia', '🎟️', 'Experiencia']];
+const stOf = (d, g) => mySh(d)?.found ? 'encontrado' : openedAt(partnerUid(), d) ? 'abierto' : g?.status || 'idea';
+const ST_LABEL = { idea: '💡 Idea', comprado: '🛒 Comprado', envuelto: '🎀 Envuelto', escondido: '📍 Escondido', abierto: '✅ Lo abrió', encontrado: '🎉 Lo encontró' };
+const ST_ICON = { idea: '💡', comprado: '🛒', envuelto: '🎀', escondido: '📍', abierto: '✅', encontrado: '🎉' };
+const rangeFor = d => mySh(d)?.special ? specialRange() : range();
+const outOfRange = (p, r = range()) => p && (p < r.min || p > r.max);
+// Hora actual (now() de advent.js es solo el día). En el emulador, ?advHora=19 simula la hora.
+const fakeHour = EMU ? new URLSearchParams(location.search).get('advHora') : null;
+const hourNow = () => fakeHour != null && fakeHour !== '' ? Number(fakeHour) : new Date().getHours();
+const mins = ms => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} min`;
 
 // Ideas que suelen caber en ₡1.000 – ₡2.000: [emoji, idea, precio aproximado]
 export const IDEAS = [
@@ -44,36 +61,47 @@ export const IDEAS = [
   ['🧃', 'Un jugo natural', 1200], ['🪥', 'Un cepillo de dientes navideño', 1200], ['🎧', 'Un estuche para audífonos', 2000], ['🧤', 'Calcetines graciosos', 1500],
   ['📌', 'Pinzas para colgar fotos', 1200], ['🍰', 'Un pedazo de queque navideño', 1800], ['🧩', 'Un rompecabezas pequeño', 2000], ['🫧', 'Burbujas para jugar', 1000],
 ];
-const fitIdeas = () => { const { min, max } = range(); const f = IDEAS.filter(i => i[2] >= min && i[2] <= max); return f.length ? f : IDEAS; };
-const usedTexts = () => new Set((S.priv.regalitos || []).filter(x => x.year === YEAR()).map(x => x.text));
+const fitIdeas = r => { const f = IDEAS.filter(i => i[2] >= r.min && i[2] <= r.max); return f.length ? f : IDEAS; };
+const usedTexts = () => new Set((S.priv.regalitos || []).filter(x => x.year === YEAR() && x.text).map(x => x.text));
 
 /* ---------- Pestaña «🎁 Regalitos» ---------- */
 let part = 'list';
 function rgPart(p) { part = p; window.advView?.('gifts'); }
 export function giftsHTML() {
   const pn = esc(partnerName()), L = myList(), withGift = L.filter(x => x.g?.text);
-  const bought = withGift.filter(x => ['comprado', 'envuelto'].includes(x.g.status) || openedAt(partnerUid(), x.d)).length;
-  const wrapped = withGift.filter(x => x.g.status === 'envuelto' || openedAt(partnerUid(), x.d)).length;
+  const bought = withGift.filter(x => x.g.status !== 'idea' || openedAt(partnerUid(), x.d)).length;
+  const ready = withGift.filter(x => ['envuelto', 'escondido'].includes(x.g.status) || openedAt(partnerUid(), x.d)).length;
   const spent = withGift.reduce((s, x) => s + (Number(x.g.price) || 0), 0), priced = withGift.filter(x => Number(x.g.price) > 0).length;
-  const { min, max } = range(), end = inDec() && now().getDate() >= 24;
-  const parts = [['list', '📋 Los 24'], ['shop', '🛒 Por comprar'], ...(inDec() ? [['got', end ? '🎄 Resumen' : '🎁 Recibidos']] : [])];
+  const budget = Number(myCfg().budget) || 0;
+  const { min, max } = range(), sp = specialRange(), end = inDec() && now().getDate() >= 24;
+  const parts = [['list', '📋 Los 24'], ['shop', '🛒 Por comprar'], ...(inDec() ? [['got', end ? '🎄 Resumen' : '🎁 Recibidos'], ['album', '🖼️ Álbum']] : [])];
   if (!parts.some(p => p[0] === part)) part = 'list';
   return `<div class="glass stack"><span class="label">🎁 Tus regalitos para ${pn}</span>
-      <span class="small"><b>${withGift.length}</b> de 24 con regalito · ${plural(bought, 'comprado', 'comprados')} · ${plural(wrapped, 'envuelto', 'envueltos')}</span>
+      <span class="small"><b>${withGift.length}</b> de 24 con regalito · ${plural(bought, 'comprado', 'comprados')} · ${plural(ready, 'listo', 'listos')} (envuelto o escondido)</span>
       <div class="progress"><i style="width:${Math.round(bought / 24 * 100)}%"></i></div>
-      <span class="small">Gastado <b>${crc(spent)}</b>${priced ? ` · promedio ${crc(spent / priced)}` : ''}</span>
-      <div class="row"><span class="small muted">Rango por regalito: ${crc(min)} – ${crc(max)}</span><button class="link" onclick="rgRange()">Cambiar</button></div>
-      <p class="tiny muted" style="margin:0">🔒 Esta lista solo la ves tú. ${pn} solo ve la pista el día que abre la casilla.</p></div>
-    <div class="chips">${parts.map(([k, l]) => `<button class="chip ${part === k ? 'on' : ''}" onclick="rgPart('${k}')">${l}</button>`).join('')}</div>
-    ${part === 'shop' ? shopHTML() : part === 'got' ? gotHTML(end) : listHTML()}`;
+      ${budget ? `<div class="row"><span class="small">Planeado <b class="${spent > budget ? 'vac-neg' : ''}">${crc(spent)}</b> de ${crc(budget)}</span><button class="link" onclick="rgBudget()">Cambiar</button></div>
+        <div class="progress"><i style="width:${Math.min(100, Math.round(spent / budget * 100))}%;${spent > budget ? 'background:#E63946' : ''}"></i></div>`
+      : `<div class="row"><span class="small">Planeado <b>${crc(spent)}</b>${priced ? ` · promedio ${crc(spent / priced)}` : ''}</span><button class="link" onclick="rgBudget()">Poner presupuesto</button></div>`}
+      <div class="row"><span class="small muted">Rango: ${crc(min)} – ${crc(max)} · ⭐ especial: ${crc(sp.min)} – ${crc(sp.max)}</span><button class="link" onclick="rgRange()">Cambiar</button></div>
+      <p class="tiny muted" style="margin:0">🔒 Esta lista solo la ves tú. ${pn} solo ve las pistas y el 🎀 en su casilla.</p></div>
+    <div class="chips scroll">${parts.map(([k, l]) => `<button class="chip ${part === k ? 'on' : ''}" onclick="rgPart('${k}')">${l}</button>`).join('')}</div>
+    ${part === 'shop' ? shopHTML() : part === 'got' ? gotHTML(end) : part === 'album' ? albumHTML() : gridHTML() + listHTML()}`;
 }
 function dayChip(d) { return `<span class="rg-day"><b>${d}</b><small>${wdShort(d)}</small></span>`; }
+// Los 24 de un vistazo
+function gridHTML() {
+  const td = inDec() ? now().getDate() : 0;
+  return `<div class="glass stack"><div class="rg-grid">${DAYS.map(d => { const g = mine(d), st = g?.text ? stOf(d, g) : '', sp = mySh(d)?.special;
+    return `<button class="rg-cell ${st || 'none'} ${sp ? 'special' : ''} ${d === td ? 'today' : ''} ${d < td && !st ? 'late' : ''}" onclick="rgEdit(${d})" aria-label="Día ${d}${st ? ', ' + ST_LABEL[st] : ', sin regalito'}">
+      <b>${d}</b><small>${wdShort(d)}</small><span>${st ? ST_ICON[st] : '＋'}</span>${sp ? '<i>⭐</i>' : ''}</button>`; }).join('')}</div>
+    <p class="tiny muted" style="margin:0">💡 idea · 🛒 comprado · 🎀 envuelto · 📍 escondido · ✅ lo abrió · 🎉 lo encontró · ⭐ día especial</p></div>`;
+}
 function listHTML() {
   return `<div class="glass">${myList().map(({ d, g }) => {
-    const st = stOf(d, g), p = Number(g?.price) || 0;
+    const st = stOf(d, g), p = Number(g?.price) || 0, sh = mySh(d), c = CATS.find(x => x[0] === g?.cat);
     return `<button class="result-row" onclick="rgEdit(${d})">${dayChip(d)}
-      <span class="grow">${g?.text ? `<b>${esc(g.emoji || '🎁')} ${esc(g.text)}</b>` : '<span class="muted">Sin regalito · toca para elegir</span>'}
-        ${g?.text ? `<span class="tiny muted" style="display:block">${p ? `<span class="${outOfRange(p) ? 'vac-neg' : ''}">${crc(p)}</span>` : 'Sin precio'}${g.store ? ' · ' + esc(g.store) : ''}${g.hint ? ' · 📍 con pista' : ''}</span>` : ''}</span>
+      <span class="grow">${g?.text ? `<b>${esc(g.emoji || '🎁')} ${esc(g.text)}</b>${sh?.special ? ' ⭐' : ''}` : '<span class="muted">Sin regalito · toca para elegir</span>'}
+        ${g?.text ? `<span class="tiny muted" style="display:block">${p ? `<span class="${outOfRange(p, rangeFor(d)) ? 'vac-neg' : ''}">${crc(p)}</span>` : 'Sin precio'}${g.store ? ' · ' + esc(g.store) : ''}${c ? ' · ' + c[1] : ''}${g.spot ? ` · 📍 ${esc(g.spot)}` : ''}${sh?.guess && sh.guessOk == null ? ' · 🔮 adivinó algo' : ''}</span>` : ''}</span>
       ${g?.text ? `<span class="rg-st ${st}">${ST_LABEL[st]}</span>` : ''}</button>`;
   }).join('')}</div>`;
 }
@@ -84,7 +112,7 @@ function shopHTML() {
   const by = {}; for (const x of todo) (by[x.g.store?.trim() || 'Sin tienda'] ||= []).push(x);
   return Object.entries(by).sort((a, b) => (a[0] === 'Sin tienda') - (b[0] === 'Sin tienda') || b[1].length - a[1].length).map(([store, xs]) => `<div class="glass">
     <div class="row"><span class="label">🏪 ${esc(store)}</span><span class="small muted">${plural(xs.length, 'cosa', 'cosas')} · ${crc(xs.reduce((s, x) => s + (Number(x.g.price) || 0), 0))}</span></div>
-    ${xs.map(({ d, g }) => `<div class="result-row" style="cursor:default">${dayChip(d)}<span class="grow">${esc(g.emoji || '🎁')} ${esc(g.text)}${g.price ? `<span class="tiny muted" style="display:block">${crc(g.price)}</span>` : ''}</span>
+    ${xs.map(({ d, g }) => `<div class="result-row" style="cursor:default">${dayChip(d)}<span class="grow">${esc(g.emoji || '🎁')} ${esc(g.text)}${g.price ? `<span class="tiny muted" style="display:block">${crc(g.price)}</span>` : ''}${g.link ? `<a class="tiny" href="${esc(g.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🔗 Ver en la tienda</a>` : ''}</span>
       <button class="btn small" onclick="rgBought(${d})">🛒 Comprado</button></div>`).join('')}</div>`).join('');
 }
 // Lo que me regalaron (y, desde el 24, el resumen de los dos)
@@ -92,92 +120,189 @@ function gotHTML(end) {
   const p = partnerUid(), pn = esc(partnerName());
   const got = DAYS.filter(d => openedAt(uid(), d) && gDoc(p, d));
   const rows = got.map(d => { const g = gDoc(p, d); return `<div class="result-row" style="cursor:default">${dayChip(d)}
-      <span class="grow">${g.hint ? `📍 ${esc(g.hint)}` : '🎁 Regalito'}${g.thanks ? `<span class="tiny muted" style="display:block">«${esc(g.thanks)}»</span>` : ''}</span>
+      <span class="grow">${g.hint ? `📍 ${esc(g.hint)}` : '🎁 Regalito'}${g.found ? `<span class="tiny muted" style="display:block">🎉 Lo encontraste en ${mins(g.found.ms || 0)}${g.guess ? ` · 🔮 «${esc(g.guess)}» ${g.guessOk === true ? '✅' : g.guessOk === false ? '❌' : '⏳'}` : ''}</span>` : ''}${g.thanks ? `<span class="tiny muted" style="display:block">«${esc(g.thanks)}»</span>` : ''}</span>
       ${g.moment ? `<img class="rg-thumb" data-photo="${thumbId(g.moment)}" alt="" onclick="viewPhoto(this)">` : ''}${g.react ? `<span style="font-size:22px">${esc(g.react)}</span>` : ''}${g.fav ? '⭐' : ''}</div>`; }).join('');
-  let summary = '';
-  if (end) {
-    const L = myList().filter(x => x.g?.text), spent = L.reduce((s, x) => s + (Number(x.g.price) || 0), 0);
-    const theirFav = DAYS.map(d => ({ d, g: gDoc(uid(), d) })).find(x => x.g?.fav), myFav = got.find(d => gDoc(p, d).fav);
-    summary = `<div class="glass stack"><span class="label">🎄 Sus 24 regalitos</span>
-      <p class="small" style="margin:0">Le diste <b>${L.length}</b> regalitos a ${pn} por <b>${crc(spent)}</b> y recibiste <b>${got.length}</b>.</p>
-      ${theirFav ? `<p class="small" style="margin:0">⭐ El favorito de ${pn}: tu regalito del ${dayLong(theirFav.d)}${mine(theirFav.d)?.text ? ` (${esc(mine(theirFav.d).text)})` : ''} ${esc(theirFav.g.react || '')}</p>` : ''}
-      ${myFav ? `<p class="small" style="margin:0">⭐ Tu favorito: el del ${dayLong(myFav)}</p>` : `<p class="small muted" style="margin:0">Abre una casilla y toca «⭐ Mi favorito» en su regalito.</p>`}</div>`;
+  return (end ? summaryHTML(got) : '') + `<div class="glass"><span class="label">🎁 Lo que te regaló ${pn}</span>${rows || '<p class="small muted" style="margin:6px 0 0">Todavía no has abierto casillas con regalito.</p>'}</div>`;
+}
+function summaryHTML(got) {
+  const p = partnerUid(), pn = esc(partnerName());
+  const L = myList().filter(x => x.g?.text), spent = L.reduce((s, x) => s + (Number(x.g.price) || 0), 0);
+  const given = DAYS.map(d => ({ d, g: gDoc(uid(), d), m: mine(d) })).filter(x => x.g);
+  const theirFav = given.find(x => x.g.fav), myFav = got.find(d => gDoc(p, d).fav);
+  // Adivinanzas
+  const theyGuessed = given.filter(x => x.g.guess), theyOk = theyGuessed.filter(x => x.g.guessOk === true).length;
+  const iGuessed = got.map(d => gDoc(p, d)).filter(g => g.guess), iOk = iGuessed.filter(g => g.guessOk === true).length;
+  // Escondites: lo que tardó en encontrar los míos
+  const foundMine = given.filter(x => x.g.found?.ms != null).sort((a, b) => b.g.found.ms - a.g.found.ms);
+  const avg = foundMine.length ? foundMine.reduce((s, x) => s + x.g.found.ms, 0) / foundMine.length : 0;
+  // Qué tipo le gustó más (😍, 🥹 y favorito cuentan)
+  const love = {}; for (const x of given) { const c = x.m?.cat; if (c && (['😍', '🥹', '🔥'].includes(x.g.react) || x.g.fav)) love[c] = (love[c] || 0) + 1 + (x.g.fav ? 1 : 0); }
+  const topCat = Object.entries(love).sort((a, b) => b[1] - a[1])[0], tc = topCat && CATS.find(c => c[0] === topCat[0]);
+  return `<div class="glass stack"><span class="label">🎄 Sus 24 regalitos</span>
+    <p class="small" style="margin:0">Le diste <b>${L.length}</b> regalitos a ${pn} por <b>${crc(spent)}</b> y recibiste <b>${got.length}</b>.</p>
+    ${theirFav ? `<p class="small" style="margin:0">⭐ El favorito de ${pn}: tu regalito del ${dayLong(theirFav.d)}${theirFav.m?.text ? ` (${esc(theirFav.m.text)})` : ''} ${esc(theirFav.g.react || '')}</p>` : ''}
+    ${myFav ? `<p class="small" style="margin:0">⭐ Tu favorito: el del ${dayLong(myFav)}</p>` : ''}
+    ${theyGuessed.length || iGuessed.length ? `<p class="small" style="margin:0">🔮 ${pn} adivinó ${theyOk} de ${theyGuessed.length} · tú adivinaste ${iOk} de ${iGuessed.length}</p>` : ''}
+    ${foundMine.length ? `<p class="small" style="margin:0">⏱️ ${pn} tardó en promedio ${mins(avg)} en encontrar tus regalitos. El escondite más difícil: el del ${foundMine[0].d}${foundMine[0].m?.spot ? ` («${esc(foundMine[0].m.spot)}»)` : ''}, ${mins(foundMine[0].g.found.ms)}.</p>` : ''}
+    ${tc ? `<p class="small" style="margin:0">💘 Lo que más le gustó: ${tc[1]} ${tc[2]}</p>` : ''}</div>`;
+}
+// Álbum: las fotos de los regalitos de los dos (al encontrarlos)
+function albumHTML() {
+  const p = partnerUid(), items = [];
+  for (const d of DAYS) {
+    const a = gDoc(p, d), b = gDoc(uid(), d);
+    if (a?.moment) items.push({ d, g: a, who: 'got' });
+    if (b?.moment) items.push({ d, g: b, who: 'gave' });
   }
-  return summary + `<div class="glass"><span class="label">🎁 Lo que te regaló ${pn}</span>${rows || '<p class="small muted" style="margin:6px 0 0">Todavía no has abierto casillas con regalito.</p>'}</div>`;
+  if (!items.length) return `<p class="empty">Aquí van a quedar las fotos de cada regalito cuando lo encuentren 📸<br><span class="small">Al abrir la casilla, toca «🎉 ¡Lo encontré!».</span></p>`;
+  setTimeout(() => loadPhotos($('s-advent')), 0);
+  return `<div class="rg-album">${items.map(x => `<button class="rg-pic" onclick="viewPhoto(this.querySelector('img'))" aria-label="Regalito ${x.d}">
+    <img data-photo="${thumbId(x.g.moment)}" alt=""><span><b>${x.d}</b> · ${x.who === 'got' ? `de ${esc(partnerName())}` : `para ${esc(partnerName())}`}${x.g.react ? ' ' + esc(x.g.react) : ''}${x.g.fav ? ' ⭐' : ''}</span></button>`).join('')}</div>
+    <p class="tiny muted center" style="margin:0">Todas también quedan en Momentos.</p>`;
 }
 
 /* ---------- Editar el regalito de un día ---------- */
 let edDay = 0, draft = null;
 function rgEdit(d, keep) {
-  edDay = d; const g = mine(d), sh = gDoc(uid(), d), opened = openedAt(partnerUid(), d);
-  const v = keep && draft ? draft : { text: g?.text || '', emoji: g?.emoji || '🎁', price: g?.price || '', store: g?.store || '', status: g?.status || 'idea', hint: sh?.hint || '' };
+  edDay = d; const g = mine(d), sh = mySh(d), opened = openedAt(partnerUid(), d);
+  const v = keep && draft ? draft : { text: g?.text || '', emoji: g?.emoji || '🎁', price: g?.price || '', store: g?.store || '', status: g?.status || 'idea', hint: sh?.hint || '',
+    teaser: sh?.teaser || '', special: !!sh?.special, cat: g?.cat || '', link: g?.link || '', spot: g?.spot || '', pic: g?.pic || '' };
   draft = v;
-  const stores = [...new Set((S.priv.regalitos || []).map(x => x.store).filter(Boolean))];
-  openSheet(`<div class="stack"><h2>🎁 Regalito del ${d}</h2>
-    <p class="small muted" style="margin:-6px 0 0">${esc(dayLong(d))}${opened ? ` · ✅ ${esc(partnerName())} ya abrió esa casilla` : ''}</p>
+  const stores = [...new Set((S.priv.regalitos || []).map(x => x.store).filter(Boolean))], sp = specialRange(), pn = esc(partnerName());
+  openSheet(`<div class="stack"><h2>🎁 Regalito del ${d}${v.special ? ' ⭐' : ''}</h2>
+    <p class="small muted" style="margin:-6px 0 0">${esc(dayLong(d))}${opened ? ` · ✅ ${pn} ya abrió esa casilla` : ''}${sh?.found ? ` · 🎉 lo encontró en ${mins(sh.found.ms || 0)}` : ''}</p>
+    ${sh?.guess ? `<div class="glass stack" style="gap:6px;padding:10px"><span class="small">🔮 ${pn} cree que es: <b>«${esc(sh.guess)}»</b></span>
+      ${sh.guessOk == null ? `<div class="grid2"><button class="btn small" style="width:100%" onclick="rgGuessOk(${d},true)">✅ Acertó</button><button class="btn ghost small" style="width:100%" onclick="rgGuessOk(${d},false)">❌ No era</button></div>`
+        : `<span class="tiny muted">${sh.guessOk ? '✅ Le dijiste que acertó' : '❌ Le dijiste que no era'}</span>`}</div>` : ''}
+    ${sh?.moment ? `<img class="rg-thumb big" data-photo="${thumbId(sh.moment)}" alt="Foto del regalito" onclick="viewPhoto(this)">` : ''}
     <div class="add-row"><input id="rgEmoji" style="flex:0 0 60px;text-align:center" maxlength="4" value="${esc(v.emoji)}" aria-label="Emoji"><input id="rgText" maxlength="60" placeholder="¿Qué le vas a regalar?" value="${esc(v.text)}" aria-label="Regalito"></div>
     <div class="grid2"><button class="btn ghost small" style="width:100%" onclick="rgIdeas()">💡 Ideas</button><button class="btn ghost small" style="width:100%" onclick="rgSurprise()">🎲 Sorpréndeme</button></div>
+    <div><span class="f">Tipo</span><div class="chips scroll" id="rgCat">${CATS.map(([k, e, l]) => `<button class="chip ${v.cat === k ? 'on' : ''}" data-c="${k}" onclick="rgCatPick('${k}')">${e} ${l}</button>`).join('')}</div></div>
     <div class="grid2"><div><label class="f" for="rgPrice">Precio (₡)</label><input type="number" id="rgPrice" inputmode="numeric" min="0" step="50" value="${esc(String(v.price))}" oninput="rgWarn()"></div>
       <div><label class="f" for="rgStore">¿Dónde?</label><input id="rgStore" list="rgStores" maxlength="40" placeholder="Tienda" value="${esc(v.store)}"><datalist id="rgStores">${stores.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div></div>
     <p class="small" id="rgWarnTxt" style="margin:-4px 0 0"></p>
+    <label class="row" style="cursor:pointer"><span class="small">⭐ Día especial <span class="tiny muted">(rango ${crc(sp.min)} – ${crc(sp.max)}, casilla dorada)</span></span><input type="checkbox" id="rgSpecial" ${v.special ? 'checked' : ''} onchange="rgWarn()"></label>
+    <div><label class="f" for="rgLink">🔗 Enlace de la tienda (opcional)</label><input id="rgLink" type="url" maxlength="300" placeholder="https://…" value="${esc(v.link)}"></div>
+    <div class="row" style="gap:10px">${v.pic ? `<img class="rg-thumb" src="${v.pic}" alt="Foto del producto" onclick="viewPhoto(this)">` : ''}<label class="btn ghost small" style="flex:1;text-align:center">📷 ${v.pic ? 'Cambiar foto del producto' : 'Foto del producto (solo tú)'}<input type="file" accept="image/*" hidden onchange="rgPic(this)"></label></div>
     <div><span class="f">Estado</span><div class="seg" id="rgSt">${ST.map(([k, e, l]) => `<button data-s="${k}" class="${v.status === k ? 'on' : ''}" onclick="rgSt('${k}')">${e} ${l}</button>`).join('')}</div></div>
-    <div><label class="f" for="rgHint">📍 Pista de dónde lo vas a esconder (opcional)</label><input id="rgHint" maxlength="100" placeholder="Ej: Búscalo debajo de tu almohada" value="${esc(v.hint)}">
-      <p class="tiny muted" style="margin:4px 0 0">${esc(partnerName())} solo ve la pista cuando abre la casilla ese día. Lo demás es solo tuyo.</p></div>
+    <div><label class="f" for="rgSpot">📍 ¿Dónde lo escondiste? (solo tú)</label><input id="rgSpot" maxlength="80" placeholder="Ej: detrás de los libros del cuarto" value="${esc(v.spot)}"></div>
+    <div><label class="f" for="rgTeaser">🔮 Pista para la noche anterior (opcional)</label><input id="rgTeaser" maxlength="100" placeholder="Ej: mañana busca algo dulce…" value="${esc(v.teaser)}">
+      <p class="tiny muted" style="margin:4px 0 0">${pn} la ve desde las 6 p. m. del día antes.</p></div>
+    <div><label class="f" for="rgHint">🗺️ Pista del escondite (opcional)</label><input id="rgHint" maxlength="100" placeholder="Ej: Búscalo debajo de tu almohada" value="${esc(v.hint)}">
+      <p class="tiny muted" style="margin:4px 0 0">${pn} la ve cuando abre la casilla ese día. Lo demás es solo tuyo.</p></div>
     <button class="btn" onclick="rgSave()">Guardar</button>
+    ${g?.text && !opened ? `<button class="btn ghost" onclick="rgMoveAsk(${d})">↔️ Pasar a otro día</button>` : ''}
     ${g ? `<button class="btn ghost danger" onclick="rgClear(${d})">Vaciar este día</button>` : ''}</div>`);
-  rgWarn();
+  rgWarn(); loadPhotos($('sheet'));
 }
-const readDraft = () => { if (!$('rgText')) return draft; draft = { text: $('rgText').value.trim(), emoji: $('rgEmoji').value.trim() || '🎁', price: $('rgPrice').value, store: $('rgStore').value.trim(), status: document.querySelector('#rgSt button.on')?.dataset.s || 'idea', hint: $('rgHint').value.trim() }; return draft; };
-function rgSt(s) { document.querySelectorAll('#rgSt button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); }
+const readDraft = () => {
+  if (!$('rgText')) return draft;
+  draft = { ...draft, text: $('rgText').value.trim(), emoji: $('rgEmoji').value.trim() || '🎁', price: $('rgPrice').value, store: $('rgStore').value.trim(),
+    status: document.querySelector('#rgSt button.on')?.dataset.s || 'idea', hint: $('rgHint').value.trim(), teaser: $('rgTeaser').value.trim(), special: $('rgSpecial').checked,
+    cat: document.querySelector('#rgCat .chip.on')?.dataset.c || '', link: $('rgLink').value.trim(), spot: $('rgSpot').value.trim() };
+  return draft;
+};
+function rgSt(s) { document.querySelectorAll('#rgSt button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); if (s === 'escondido') setTimeout(() => $('rgSpot')?.focus(), 50); }
+function rgCatPick(c) { document.querySelectorAll('#rgCat .chip').forEach(b => b.classList.toggle('on', b.dataset.c === c && !b.classList.contains('on'))); }
 function rgWarn() {
   const p = Number($('rgPrice')?.value) || 0, t = $('rgWarnTxt'); if (!t) return;
-  const { min, max } = range();
+  const { min, max } = $('rgSpecial')?.checked ? specialRange() : range();
   t.innerHTML = !p ? '' : p > max ? `<span class="vac-neg">Se pasa del rango (máximo ${crc(max)})</span>` : p < min ? `<span class="muted">Está debajo del rango (mínimo ${crc(min)})</span>` : '<span class="muted">✓ Dentro del rango</span>';
+}
+async function rgPic(input) {
+  const f = input.files?.[0]; input.value = ''; if (!f) return;
+  readDraft();
+  try { draft.pic = await makeThumb(await compressImage(f, 800)); } catch (e) { return photoError(e); }
+  rgEdit(edDay, true);
 }
 function rgIdeas() {
   readDraft();
-  const used = usedTexts(), { min, max } = range();
-  openSheet(`<div class="stack"><h2>💡 Ideas para el ${edDay}</h2><p class="small muted" style="margin:0">Cuestan más o menos entre ${crc(min)} y ${crc(max)}. Toca una para usarla.</p>
-    <div class="alert-list">${fitIdeas().map(([e, t, p], i) => `<button class="result-row" onclick="rgPick(${IDEAS.findIndex(x => x[1] === t)})" ${used.has(t) ? 'style="opacity:.45"' : ''}><span class="e">${e}</span><span class="grow">${esc(t)}<span class="tiny muted" style="display:block">≈ ${crc(p)}${used.has(t) ? ' · ya la usaste' : ''}</span></span></button>`).join('')}</div>
+  const used = usedTexts(), r = draft.special ? specialRange() : range(), likes = profile(partnerUid()).likes || {};
+  const L = LIKE_FIELDS.filter(([k]) => k !== 'talla' && k !== 'zapatos' && likes[k]);
+  openSheet(`<div class="stack"><h2>💡 Ideas para el ${edDay}</h2>
+    ${L.length ? `<div class="glass stack" style="gap:6px;padding:10px"><span class="label">💜 Lo que le gusta a ${esc(partnerName())}</span>
+      ${L.map(([k, l]) => `<button class="result-row" ${k === 'alergias' ? 'style="cursor:default"' : `onclick="rgLike('${k}')"`}><span class="e">${k === 'alergias' ? '⚠️' : '💜'}</span><span class="grow"><span class="tiny muted" style="display:block">${esc(l)}</span>${esc(likes[k])}</span></button>`).join('')}
+      <span class="tiny muted">De «Gustos y regalos». Toca uno para usarlo.</span></div>` : ''}
+    <p class="small muted" style="margin:0">Cuestan más o menos entre ${crc(r.min)} y ${crc(r.max)}. Toca una para usarla.</p>
+    <div class="alert-list">${fitIdeas(r).map(([e, t, p]) => `<button class="result-row" onclick="rgPick(${IDEAS.findIndex(x => x[1] === t)})" ${used.has(t) ? 'style="opacity:.45"' : ''}><span class="e">${e}</span><span class="grow">${esc(t)}<span class="tiny muted" style="display:block">≈ ${crc(p)}${used.has(t) ? ' · ya la usaste' : ''}</span></span></button>`).join('')}</div>
     <button class="btn ghost" onclick="rgEdit(${edDay}, true)">Volver</button></div>`);
 }
+function rgLike(k) { const v = (profile(partnerUid()).likes || {})[k]; if (!v) return; draft = { ...draft, text: v.slice(0, 60), emoji: draft.emoji || '💜' }; rgEdit(edDay, true); }
 function rgPick(i) { const [e, t, p] = IDEAS[i]; draft = { ...draft, emoji: e, text: t, price: draft.price || p }; rgEdit(edDay, true); }
 function rgSurprise() {
   readDraft();
-  const used = usedTexts(), pool = fitIdeas().filter(i => !used.has(i[1]) && i[1] !== draft.text);
-  const [e, t, p] = (pool.length ? pool : fitIdeas())[Math.floor(Math.random() * (pool.length || fitIdeas().length))];
+  const used = usedTexts(), pool0 = fitIdeas(draft.special ? specialRange() : range()), pool = pool0.filter(i => !used.has(i[1]) && i[1] !== draft.text);
+  const [e, t, p] = (pool.length ? pool : pool0)[Math.floor(Math.random() * (pool.length || pool0.length))];
   draft = { ...draft, emoji: e, text: t, price: p }; rgEdit(edDay, true);
 }
 function rgSave() {
   const v = readDraft(), d = edDay, p = partnerUid();
   if (!v.text) return toast('Escribe qué le vas a regalar');
+  if (v.link && !/^https?:\/\//i.test(v.link)) v.link = 'https://' + v.link;
   const price = Math.max(0, Math.round(Number(v.price) || 0));
-  write(setDoc(privRef('regalitos', myId(d)), { year: YEAR(), day: d, text: v.text, emoji: v.emoji, price, store: v.store, status: v.status, at: Date.now() }, { merge: true }));
-  // Lo compartido: que hay regalito y la pista
-  if (p) write(setDoc(ref('advent', gId(uid(), d)), { year: YEAR(), day: d, by: uid(), to: p, hint: v.hint, at: Date.now() }, { merge: true }));
+  write(setDoc(privRef('regalitos', myId(d)), { year: YEAR(), day: d, text: v.text, emoji: v.emoji, price, store: v.store, status: v.status, cat: v.cat, link: v.link, spot: v.spot, pic: v.pic || '', at: Date.now() }, { merge: true }));
+  // Lo compartido: que hay regalito, las pistas y si es especial
+  if (p) write(setDoc(ref('advent', gId(uid(), d)), { year: YEAR(), day: d, by: uid(), to: p, hint: v.hint, teaser: v.teaser, special: !!v.special, at: Date.now() }, { merge: true }));
   closeSheet(); draft = null;
-  toast(outOfRange(price) ? `Guardado (ojo: ${crc(price)} está fuera del rango)` : 'Guardado 🎁');
+  toast(outOfRange(price, v.special ? specialRange() : range()) ? `Guardado (ojo: ${crc(price)} está fuera del rango)` : v.status === 'escondido' ? 'Guardado 📍 (escondido)' : 'Guardado 🎁');
 }
 async function rgClear(d) {
   if (!(await ask(`¿Vaciar el regalito del ${d}?`, { ok: 'Vaciar', danger: true }))) return;
   write(deleteDoc(privRef('regalitos', myId(d))));
-  const sh = gDoc(uid(), d); if (sh && !sh.react && !sh.moment) write(deleteDoc(ref('advent', sh.id)));
+  const sh = mySh(d); if (sh && !sh.react && !sh.moment && !sh.found) write(deleteDoc(ref('advent', sh.id)));
   closeSheet(); draft = null; toast('Día vacío');
 }
 function rgBought(d) { write(setDoc(privRef('regalitos', myId(d)), { status: 'comprado' }, { merge: true })); toast(`Regalito del ${d}: comprado 🛒`); }
+
+/* ---------- Pasar un regalito a otro día (si el otro día tiene uno, se intercambian) ---------- */
+function rgMoveAsk(from) {
+  const td = inDec() ? now().getDate() : 0;
+  openSheet(`<div class="stack"><h2>↔️ Pasar el regalito del ${from}</h2><p class="small muted" style="margin:0">Elige el día. Si ya tiene regalito, se intercambian (con sus pistas).</p>
+    <div class="rg-grid">${DAYS.map(d => { const g = mine(d), dis = d === from || openedAt(partnerUid(), d) || d < td;
+      return `<button class="rg-cell ${g?.text ? stOf(d, g) : 'none'}" ${dis ? 'disabled style="opacity:.3"' : `onclick="rgMove(${from},${d})"`}><b>${d}</b><small>${wdShort(d)}</small><span>${g?.text ? esc(g.emoji || '🎁') : '＋'}</span></button>`; }).join('')}</div>
+    <button class="btn ghost" onclick="rgEdit(${from})">Volver</button></div>`);
+}
+function rgMove(from, to) {
+  const a = mine(from), b = mine(to), sa = mySh(from), sb = mySh(to), p = partnerUid();
+  if (!a) return;
+  const strip = x => { if (!x) return null; const { id, ...r } = x; return r; };
+  const shared = x => x ? { hint: x.hint || '', teaser: x.teaser || '', special: !!x.special } : null;
+  const bt = writeBatch(db);
+  bt.set(privRef('regalitos', myId(to)), { ...strip(a), day: to, at: Date.now() });
+  if (b) bt.set(privRef('regalitos', myId(from)), { ...strip(b), day: from, at: Date.now() }); else bt.delete(privRef('regalitos', myId(from)));
+  if (p) {
+    bt.set(ref('advent', gId(uid(), to)), { year: YEAR(), day: to, by: uid(), to: p, ...(shared(sa) || { hint: '', teaser: '', special: false }), at: Date.now() });
+    if (b) bt.set(ref('advent', gId(uid(), from)), { year: YEAR(), day: from, by: uid(), to: p, ...(shared(sb) || { hint: '', teaser: '', special: false }), at: Date.now() });
+    else if (sa) bt.delete(ref('advent', gId(uid(), from)));
+  }
+  write(bt.commit()); closeSheet();
+  toast(b ? `Intercambiados: el ${from} ↔ el ${to}` : `Pasado al ${to}`);
+}
+
+/* ---------- Presupuesto y rangos ---------- */
+function rgBudget() {
+  openSheet(`<div class="stack"><h2>💰 Presupuesto total</h2><p class="small muted" style="margin:0">Lo máximo que quieres gastar en tus 24 regalitos. Es solo tuyo.</p>
+    <label class="f" for="rgBud">Presupuesto (₡)</label><input type="number" id="rgBud" inputmode="numeric" min="0" step="1000" value="${myCfg().budget || ''}" placeholder="Ej: 40000">
+    <button class="btn" onclick="rgBudgetSave()">Guardar</button></div>`);
+}
+function rgBudgetSave() { write(setDoc(privRef('regalitos', `cfg-${YEAR()}`), { year: YEAR(), budget: Math.max(0, Math.round(Number($('rgBud').value) || 0)) }, { merge: true })); closeSheet(); toast('Presupuesto guardado'); }
 function rgRange() {
-  const { min, max } = range();
-  openSheet(`<div class="stack"><h2>💰 Rango de precio</h2><p class="small muted" style="margin:0">Lo que acordaron gastar en cada regalito. Vale para los dos.</p>
+  const { min, max } = range(), sp = specialRange();
+  openSheet(`<div class="stack"><h2>💰 Rangos de precio</h2><p class="small muted" style="margin:0">Lo que acordaron gastar en cada regalito. Vale para los dos.</p>
+    <span class="label">Cada regalito</span>
     <div class="grid2"><div><label class="f" for="rgMin">Desde (₡)</label><input type="number" id="rgMin" inputmode="numeric" min="0" step="100" value="${min}"></div>
       <div><label class="f" for="rgMax">Hasta (₡)</label><input type="number" id="rgMax" inputmode="numeric" min="0" step="100" value="${max}"></div></div>
+    <span class="label">⭐ Días especiales</span>
+    <div class="grid2"><div><label class="f" for="rgSMin">Desde (₡)</label><input type="number" id="rgSMin" inputmode="numeric" min="0" step="100" value="${sp.min}"></div>
+      <div><label class="f" for="rgSMax">Hasta (₡)</label><input type="number" id="rgSMax" inputmode="numeric" min="0" step="100" value="${sp.max}"></div></div>
     <button class="btn" onclick="rgRangeSave()">Guardar</button></div>`);
 }
 function rgRangeSave() {
-  const min = Math.round(Number($('rgMin').value) || 0), max = Math.round(Number($('rgMax').value) || 0);
-  if (!max || max < min) return toast('El máximo tiene que ser mayor que el mínimo');
-  write(setDoc(coupleRef, { adv: { range: { min, max } } }, { merge: true }));
+  const n = id => Math.round(Number($(id).value) || 0), min = n('rgMin'), max = n('rgMax'), smin = n('rgSMin'), smax = n('rgSMax');
+  if (!max || max < min || !smax || smax < smin) return toast('El máximo tiene que ser mayor que el mínimo');
+  write(setDoc(coupleRef, { adv: { range: { min, max }, special: { min: smin, max: smax } } }, { merge: true }));
   closeSheet(); toast(`Rango: ${crc(min)} – ${crc(max)}`);
-  if (partnerUid()) notify('advent', { title: `💰 ${meForPartner()} cambió el rango de los regalitos`, body: `Ahora: ${crc(min)} – ${crc(max)} cada uno`, url: './?open=advent', tag: 'advent-range' });
+  if (partnerUid()) notify('advent', { title: `💰 ${meForPartner()} cambió el rango de los regalitos`, body: `Ahora: ${crc(min)} – ${crc(max)} cada uno · ⭐ especiales ${crc(smin)} – ${crc(smax)}`, url: './?open=advent', tag: 'advent-range' });
 }
 
 /* ---------- En la casilla abierta: el regalito de mi pareja ---------- */
@@ -185,8 +310,17 @@ const REACTS = ['😍', '🥹', '😂', '🤗', '🔥'];
 export function regalitoBlock(d) {
   const g = regalitoFrom(d); if (!g || !canOpen(d)) return ''; // (recién abierta, «abierta» todavía no llegó de la base)
   const pn = esc(partnerName());
-  return `<div class="glass stack rg-open" style="text-align:left"><b>🎁 Hoy hay regalito de ${pn}</b>
-    ${g.hint ? `<p class="adv-text" style="font-size:16px">📍 ${esc(g.hint)}</p>` : `<p class="small muted" style="margin:0">Búscalo o pídeselo a ${pn} 😉</p>`}
+  const guess = g.guess ? `<p class="small" style="margin:0">🔮 Tu apuesta: «${esc(g.guess)}» ${g.guessOk === true ? '· ✅ ¡Acertaste!' : g.guessOk === false ? '· ❌ No era eso' : `· ${pn} te dirá si acertaste`}</p>`
+    : !g.found ? `<div class="add-row"><input id="rgGuess" maxlength="60" placeholder="🔮 Antes de buscarlo: ¿qué crees que es?" aria-label="Qué crees que es"><button class="btn small ghost" onclick="rgGuess(${d})">Apostar</button></div>` : '';
+  // (los de antes de 1.21.0 que ya tenían reacción, gracias o foto cuentan como encontrados)
+  if (!(g.found || g.react || g.moment || g.thanks)) return `<div class="glass stack rg-open${g.special ? ' special' : ''}" style="text-align:left"><b>🎁 ${g.special ? '⭐ Regalito especial' : 'Hoy hay regalito'} de ${pn}</b>
+    ${g.hint ? `<p class="adv-text" style="font-size:16px">🗺️ ${esc(g.hint)}</p>` : `<p class="small muted" style="margin:0">Búscalo o pídeselo a ${pn} 😉</p>`}
+    ${guess}
+    <label class="btn rg-found">🎉 ¡Lo encontré! <span class="tiny">(con foto)</span><input type="file" accept="image/*" hidden onchange="rgFound(${d}, this)"></label>
+    <button class="link" onclick="rgFound(${d}, null)">Lo encontré, sin foto</button></div>`;
+  return `<div class="glass stack rg-open${g.special ? ' special' : ''}" style="text-align:left"><b>🎉 Encontraste el regalito ${d} de ${pn}</b>
+    <span class="small muted">${g.found?.ms ? `Lo encontraste en ${mins(g.found.ms)}` : ''}${g.hint ? ` · 🗺️ ${esc(g.hint)}` : ''}</span>
+    ${guess}
     <div class="rg-reacts">${REACTS.map(e => `<button class="${g.react === e ? 'on' : ''}" onclick="rgReact(${d},'${e}')" aria-label="Reaccionar ${e}">${e}</button>`).join('')}</div>
     <div class="add-row"><input id="rgThanks" maxlength="120" placeholder="Dale las gracias…" value="${esc(g.thanks || '')}" aria-label="Gracias"><button class="btn small" onclick="rgThanks(${d})">Enviar</button></div>
     <div class="grid2">${g.moment ? `<img class="rg-thumb big" data-photo="${thumbId(g.moment)}" alt="Foto del regalito" onclick="viewPhoto(this)">`
@@ -194,6 +328,41 @@ export function regalitoBlock(d) {
       <button class="btn ghost small ${g.fav ? 'on' : ''}" style="width:100%" onclick="rgFav(${d})">${g.fav ? '⭐ Tu favorito' : '☆ Mi favorito'}</button></div></div>`;
 }
 const refreshOpen = d => setTimeout(() => { if ($('sheet')?.classList.contains('show')) window.adventShow?.(d); }, 250);
+function rgGuess(d) {
+  const g = regalitoFrom(d), t = $('rgGuess')?.value.trim(); if (!g || !t) return toast('Escribe qué crees que es');
+  write(updateDoc(ref('advent', g.id), { guess: t, guessAt: Date.now() }));
+  notify('advent', { title: `🔮 ${meForPartner()} cree que su regalito ${d} es…`, body: `«${t}» ¿Acertó? Dile en Regalitos`, url: './?open=advent', tag: `advent-guess-${d}` });
+  toast('Apuesta hecha 🔮 Ahora a buscarlo'); refreshOpen(d);
+}
+function rgGuessOk(d, ok) {
+  const sh = mySh(d); if (!sh) return;
+  write(updateDoc(ref('advent', sh.id), { guessOk: ok }));
+  notify('advent', { title: ok ? `✅ ¡Adivinaste el regalito ${d}!` : `❌ El regalito ${d} no era eso`, body: ok ? `${meForPartner()} dice que acertaste 🔮` : '¿Ya lo encontraste? 😉', url: './?open=advent', tag: `advent-guess-${d}` });
+  toast(ok ? 'Le dijiste que acertó ✅' : 'Le dijiste que no era ❌'); rgEdit(d);
+}
+// ¡Lo encontré!: con foto (va a Momentos y al álbum) o sin foto. Se guarda cuánto tardó desde que abrió la casilla.
+async function rgFound(d, input) {
+  const g = regalitoFrom(d); if (!g) return;
+  const file = input?.files?.[0]; if (input) input.value = '';
+  if (input && !file) return;
+  const op = openedAt(uid(), d), found = { at: Date.now(), ms: op ? Math.max(0, Date.now() - op) : 0 };
+  try {
+    const b = writeBatch(db), upd = { found, reactSeen: false, reactAt: Date.now() };
+    if (file) {
+      const full = await compressImage(file, 1280), thumb = await makeThumb(full).catch(() => null), r = newRef('moments');
+      b.set(ref('photos', r.id), { data: full }); cachePhoto(r.id, full);
+      if (thumb) { b.set(ref('photos', thumbId(r.id)), { data: thumb }); cachePhoto(thumbId(r.id), thumb); }
+      b.set(r, { title: `🎁 Regalito ${d} de ${partnerName()}`, date: `${YEAR()}-12-${pad(d)}`, note: [g.hint && `🗺️ ${g.hint}`, found.ms && `Lo encontré en ${mins(found.ms)}`].filter(Boolean).join('\n'), hasPhoto: true, place: null, by: uid(), createdAt: Date.now(), fromAdvent: true });
+      upd.moment = r.id;
+    }
+    b.update(ref('advent', g.id), upd);
+    write(b.commit());
+    celebrate(); navigator.vibrate?.([60, 40, 120]);
+    toast(file ? '🎉 ¡Lo encontraste! Foto guardada en Momentos' : '🎉 ¡Lo encontraste!');
+    notify('advent', { title: `🎉 ${meForPartner()} encontró tu regalito ${d}${found.ms ? ` en ${mins(found.ms)}` : ''}`, body: file ? '📸 Con foto: míralo en Regalitos' : '¿Le gustó? Ya va a reaccionar 😉', url: './?open=advent', tag: `advent-found-${d}` });
+    refreshOpen(d);
+  } catch (e) { photoError(e); }
+}
 function rgReact(d, e) {
   const g = regalitoFrom(d); if (!g) return;
   write(updateDoc(ref('advent', g.id), { react: e, reactAt: Date.now(), reactSeen: false }));
@@ -214,7 +383,7 @@ async function rgPhoto(d, input) {
     const r = newRef('moments'), b = writeBatch(db);
     b.set(ref('photos', r.id), { data: full }); cachePhoto(r.id, full);
     if (thumb) { b.set(ref('photos', thumbId(r.id)), { data: thumb }); cachePhoto(thumbId(r.id), thumb); }
-    b.set(r, { title: `🎁 Regalito ${d} de ${partnerName()}`, date: `${YEAR()}-12-${pad(d)}`, note: [g.hint && `📍 ${g.hint}`, g.thanks].filter(Boolean).join('\n'), hasPhoto: true, place: null, by: uid(), createdAt: Date.now(), fromAdvent: true });
+    b.set(r, { title: `🎁 Regalito ${d} de ${partnerName()}`, date: `${YEAR()}-12-${pad(d)}`, note: [g.hint && `🗺️ ${g.hint}`, g.thanks].filter(Boolean).join('\n'), hasPhoto: true, place: null, by: uid(), createdAt: Date.now(), fromAdvent: true });
     b.update(ref('advent', g.id), { moment: r.id, reactSeen: false, reactAt: Date.now() });
     write(b.commit());
     toast('Guardada en Momentos 📸'); refreshOpen(d);
@@ -229,6 +398,12 @@ function rgFav(d) {
   if (!was) { celebrate('hearts'); toast('⭐ Tu favorito'); }
   refreshOpen(d);
 }
+// Casilla cerrada de mañana: la pista de la noche anterior (desde las 18:00)
+export function teaserFor(d) {
+  const g = regalitoFrom(d), tm = tomorrowDay();
+  return g?.teaser && d === tm && hourNow() >= 18 ? g.teaser : '';
+}
+export const specialFrom = d => !!regalitoFrom(d)?.special;
 
 /* ---------- Avisos (campana), Inicio ---------- */
 // Mañana (o el 1 si hoy es 30 de noviembre): qué casilla toca
@@ -236,27 +411,33 @@ const tomorrowDay = () => { const t = now(); const m = new Date(t.getFullYear(),
 export function regalitoAlerts() {
   if (!uid() || !partnerUid() || !adventSeason()) return [];
   const out = [], pn = esc(partnerName()), go = () => { window.openAdvent?.('gifts'); };
-  const td = inDec() && now().getDate() <= 24 ? now().getDate() : 0, tm = tomorrowDay();
+  const td = inDec() && now().getDate() <= 24 ? now().getDate() : 0, tm = tomorrowDay(), h = hourNow();
   const notBought = d => d && !openedAt(partnerUid(), d) && (!mine(d)?.text || (mine(d).status || 'idea') === 'idea');
   if (notBought(td)) out.push({ key: 'rg-buy-' + td, e: '🛒', text: `Hoy toca el regalito ${td} para ${pn} y todavía no lo has comprado`, short: 'Regalito de hoy sin comprar', run: () => { go(); setTimeout(() => rgEdit(td), 350); } });
   if (notBought(tm)) out.push({ key: 'rg-buy-' + tm, e: '🛒', text: `Mañana (${wdShort(tm)} ${tm}) toca el regalito para ${pn} y todavía no lo has comprado`, short: 'Regalito de mañana sin comprar', run: () => { go(); setTimeout(() => rgEdit(tm), 350); } });
-  if (tm && new Date().getHours() >= 18 && mine(tm)?.status === 'comprado')
-    out.push({ key: 'rg-wrap', e: '🎀', text: `Esta noche: envuelve el regalito de mañana, escóndelo y pon la pista`, short: 'Envolver el de mañana', run: () => { go(); setTimeout(() => rgEdit(tm), 350); } });
-  for (const d of DAYS) { const g = gDoc(uid(), d); if (g && g.reactAt && g.reactSeen === false)
-    out.push({ key: 'rg-react-' + d, e: g.react || '💌', text: `${pn} reaccionó a tu regalito ${d}${g.thanks ? `: «${esc(g.thanks)}»` : ''}`, short: 'Reacción a tu regalito', run: go }); }
+  if (tm && h >= 18 && ['comprado', 'envuelto'].includes(mine(tm)?.status))
+    out.push({ key: 'rg-wrap', e: mine(tm).status === 'comprado' ? '🎀' : '📍', text: mine(tm).status === 'comprado' ? 'Esta noche: envuelve el regalito de mañana, escóndelo y pon la pista' : 'Esta noche: esconde el regalito de mañana y anota dónde', short: 'Preparar el de mañana', run: () => { go(); setTimeout(() => rgEdit(tm), 350); } });
+  // Lo que pasa del otro lado
+  for (const d of DAYS) { const g = mySh(d); if (!g) continue;
+    if (g.guess && g.guessOk == null) out.push({ key: 'rg-guess-' + d, e: '🔮', text: `${pn} cree que tu regalito ${d} es «${esc(g.guess)}»: ¿acertó?`, short: 'Te apostó una adivinanza', run: () => { go(); setTimeout(() => rgEdit(d), 350); } });
+    if (g.reactAt && g.reactSeen === false) out.push({ key: 'rg-react-' + d, e: g.found && !g.react ? '🎉' : g.react || '💌', text: g.found && !g.react && !g.thanks ? `${pn} encontró tu regalito ${d}${g.found.ms ? ` en ${mins(g.found.ms)}` : ''}${g.moment ? ' 📸' : ''}` : `${pn} reaccionó a tu regalito ${d}${g.thanks ? `: «${esc(g.thanks)}»` : ''}`, short: 'Novedad de tu regalito', run: go }); }
+  // Pista de la noche anterior que me dejó mi pareja
+  const tz = tm && teaserFor(tm);
+  if (tz) out.push({ key: 'rg-teaser-' + tm, e: '🔮', text: `Pista de ${pn} para mañana: «${esc(tz)}»`, short: 'Pista para mañana', run: () => window.openAdvent?.('mine') });
   return out;
 }
 // Al ver la pestaña, las reacciones nuevas a mis regalitos quedan vistas
 export function markReactsSeen() {
-  const xs = DAYS.map(d => gDoc(uid(), d)).filter(g => g?.reactSeen === false); if (!xs.length) return;
+  const xs = DAYS.map(d => mySh(d)).filter(g => g?.reactSeen === false); if (!xs.length) return;
   const b = writeBatch(db); xs.forEach(g => b.update(ref('advent', g.id), { reactSeen: true })); write(b.commit());
 }
 export function regalitosHomeLine() {
   if (!partnerUid()) return '';
-  const L = myList().filter(x => x.g?.text), tm = tomorrowDay(), g = tm && mine(tm);
+  const L = myList().filter(x => x.g?.text), tm = tomorrowDay(), g = tm && mine(tm), tz = tm && teaserFor(tm);
   const txt = inDec() && tm ? (g?.text ? `Mañana: ${esc(g.emoji || '🎁')} ${esc(g.text)} · ${ST_LABEL[stOf(tm, g)]}` : `Mañana toca el ${tm} y no tiene regalito`)
     : `${L.length} de 24 regalitos listos`;
-  return `<div class="row"><span class="small">🎁 ${txt}</span><button class="link" onclick="openAdvent('gifts')">Regalitos</button></div>`;
+  return `<div class="row"><span class="small">🎁 ${txt}</span><button class="link" onclick="openAdvent('gifts')">Regalitos</button></div>${tz ? `<div class="small">🔮 Pista de ${esc(partnerName())} para mañana: «${esc(tz)}»</div>` : ''}`;
 }
 
-expose({ rgPart, rgEdit, rgSt, rgWarn, rgIdeas, rgPick, rgSurprise, rgSave, rgClear, rgBought, rgRange, rgRangeSave, rgReact, rgThanks, rgPhoto, rgFav });
+expose({ rgPart, rgEdit, rgSt, rgCatPick, rgWarn, rgPic, rgIdeas, rgLike, rgPick, rgSurprise, rgSave, rgClear, rgBought, rgMoveAsk, rgMove, rgBudget, rgBudgetSave,
+  rgRange, rgRangeSave, rgReact, rgThanks, rgPhoto, rgFav, rgGuess, rgGuessOk, rgFound });

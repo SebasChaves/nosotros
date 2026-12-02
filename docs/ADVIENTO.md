@@ -51,9 +51,24 @@ Tercera pestaña «🎁 Regalitos» (`view = 'gifts'`). Los dos se dan un regali
   - el regalito de hoy o de mañana sin comprar;
   - después de las 6 p. m., «envuelve el de mañana» (si está comprado);
   - las reacciones de la pareja.
-  - Al teléfono solo llegan las reacciones, los agradecimientos y los cambios del rango (tipo `advent`). El Worker no manda nada programado de regalitos.
+  - Al teléfono llegan las reacciones, los agradecimientos, los cambios del rango, las adivinanzas y «lo encontró» (tipo `advent`), y desde el Worker v19 los recordatorios programados (ver abajo).
 - **Tarjeta de Inicio**: una línea «🎁 X de 24 regalitos listos» (en noviembre), o con el de mañana (en diciembre).
 - Cada casilla muestra el **día de la semana** (`wdShort`); las hojas dicen «martes, 1 de diciembre» (`dayLong`).
+
+### Más funciones (1.21.0)
+
+- **Los 24 de un vistazo** (`gridHTML`): cuadrícula con el estado de cada día (💡 🛒 🎀 📍 ✅ 🎉, ⭐ especial, borde rojo si ya pasó sin regalito).
+- **Escondido**: cuarto estado (`status: 'escondido'`) y `spot` = dónde lo escondí (privado).
+- **Pasar a otro día** (`rgMoveAsk` / `rgMove`): si el otro día ya tiene regalito, se intercambian con sus pistas. Solo días que la pareja no abrió.
+- **Presupuesto total** privado: `private/<uid>/regalitos/cfg-<año>.budget`, con barra de planeado.
+- **Día especial** (`special` en el doc compartido): rango aparte `adv.special` (por defecto ₡3.000 – ₡6.000) y casilla dorada para la pareja.
+- **Tipo** (`cat`: comida, detalle, hecho a mano, experiencia), **enlace** (`link`) y **foto del producto** (`pic`, miniatura en el doc privado, no va a `photos`).
+- **Ideas desde los gustos**: arriba de las ideas, lo que la pareja anotó en Gustos y regalos (`profiles.likes`); las alergias salen como aviso.
+- **Pista de la noche anterior** (`teaser`): la pareja la ve desde las 18:00 del día antes (casilla 🔮, campana, Inicio) y el Worker la manda a las 19:00.
+- **Adivina** (`guess`, `guessOk`): al abrir la casilla, antes de buscarlo, la pareja apuesta qué es; quien regaló marca ✅/❌ (le llega aviso).
+- **¡Lo encontré!** (`rgFound`): con foto o sin foto. Guarda `found = { at, ms }` (ms = desde que abrió la casilla), la foto va a Momentos (`moment`) y al **🖼️ Álbum** (pestaña nueva con las fotos de los dos). Los regalitos de antes que ya tenían reacción, gracias o foto cuentan como encontrados.
+- **Resumen del 24**: también adivinanzas de cada uno, tiempo promedio en encontrarlos, el escondite más difícil y el tipo que más le gustó.
+- **Avisos del Worker v19** (tipo `advent`): 9:00 si el de mañana sigue en «idea», 19:00 la pista de la noche anterior a quien recibe, 21:00 si el de mañana no está envuelto ni escondido. Lee los docs privados con `getRoot` (la cuenta de servicio no pasa por las reglas).
 
 ## Avisos (tipo `advent`, se apaga en Ajustes → Notificaciones)
 

@@ -15,7 +15,7 @@ import { ADVENT_DEFAULTS } from './data.js';
 import { notify, meForPartner } from './push.js';
 import { pet } from './pet.js';
 
-import { giftsHTML, regalitoBlock, regalitoFrom, regalitosHomeLine, markReactsSeen } from './advent-gifts.js';
+import { giftsHTML, regalitoBlock, regalitoFrom, regalitosHomeLine, markReactsSeen, teaserFor, specialFrom } from './advent-gifts.js';
 
 const ADV_COINS = 5; // monedas para la mascota por cada casilla abierta
 export const DAYS = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -92,11 +92,11 @@ function render() {
       : n > 24 ? '¡Feliz Navidad! 🎄 Aquí quedan todas las casillas para volver a verlas.'
       : `Hoy toca la casilla <b>${n}</b>. Las de días que ya pasaron también se pueden abrir.`;
     grid = DAYS.map(d => {
-      const op = openedAt(me, d), ready = !op && canOpen(d), gift = !!fillOf(p, d), rg = !!regalitoFrom(d);
+      const op = openedAt(me, d), ready = !op && canOpen(d), gift = !!fillOf(p, d), rg = !!regalitoFrom(d), sp = rg && specialFrom(d), tz = !op && !ready && teaserFor(d);
       const cls = op ? 'open' : ready ? 'ready' : 'locked';
-      const face = op ? esc(content(d).emoji || '🎁') : ready ? '🎁' : '🔒';
-      const mk = (gift && !op ? '💝' : '') + (rg ? '🎀' : '');
-      return `<button class="adv-box ${cls} ${d === n ? 'today' : ''}" onclick="${op ? `adventShow(${d})` : ready ? `adventOpen(${d})` : `adventLocked(${d})`}" aria-label="Casilla ${d}, ${dayLong(d)}${op ? ', abierta' : ready ? ', lista para abrir' : ', cerrada'}${gift ? `, ${pn} te dejó algo` : ''}${rg ? ', con regalito' : ''}">
+      const face = op ? esc(content(d).emoji || '🎁') : ready ? '🎁' : tz ? '🔮' : '🔒';
+      const mk = (gift && !op ? '💝' : '') + (sp ? '⭐' : rg ? '🎀' : '');
+      return `<button class="adv-box ${cls} ${sp ? 'special' : ''} ${tz ? 'teaser' : ''} ${d === n ? 'today' : ''}" onclick="${op ? `adventShow(${d})` : ready ? `adventOpen(${d})` : `adventLocked(${d})`}" aria-label="Casilla ${d}, ${dayLong(d)}${op ? ', abierta' : ready ? ', lista para abrir' : ', cerrada'}${gift ? `, ${pn} te dejó algo` : ''}${rg ? ', con regalito' : ''}">
         <b>${d}</b><small class="wd">${wdShort(d)}</small><span>${face}</span>${mk ? `<i class="mk" aria-hidden="true">${mk}</i>` : ''}</button>`;
     }).join('');
   } else {
@@ -116,7 +116,12 @@ onShow('s-advent', render);
 on('advent pet profiles regalitos', () => { if ($('s-advent')?.classList.contains('active')) render(); });
 
 /* ---------- Abrir una casilla ---------- */
-function adventLocked(d) { toast(inDec() ? `La casilla ${d} se abre el ${dayLong(d)} 🔒` : 'Las casillas se abren a partir del 1 de diciembre 🔒'); }
+function adventLocked(d) {
+  const tz = teaserFor(d);
+  if (tz) return openSheet(`<div class="stack center"><div style="font-size:44px">🔮</div><h2>Pista para mañana</h2><p class="adv-text" style="font-size:17px">«${esc(tz)}»</p>
+    <p class="small muted" style="margin:0">De ${esc(partnerName())}. La casilla ${d} se abre mañana, ${esc(dayLong(d))}.</p><button class="btn ghost" onclick="closeSheet()">Cerrar</button></div>`);
+  toast(inDec() ? `La casilla ${d} se abre el ${dayLong(d)} 🔒` : 'Las casillas se abren a partir del 1 de diciembre 🔒');
+}
 function adventOpen(d) {
   const me = uid(), p = partnerUid();
   if (!p) return toast('Hace falta que estén los dos');

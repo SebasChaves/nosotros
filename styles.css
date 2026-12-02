@@ -1517,3 +1517,26 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .mj-pop { font-size: 90px; animation: mjText .7s cubic-bezier(.2,1.8,.4,1) both; }
 .mj-fx.pop { background: rgba(0,0,0,.35); }
 @media (prefers-reduced-motion: reduce) { .mj-fx *, .mj-num.bump, .mj-rays { animation: none !important; } }
+
+/* ---------- 1.21.0: regalitos (cuadrícula, especiales, álbum, lo encontré) ---------- */
+.rg-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.rg-cell { position: relative; aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; cursor: pointer; font: inherit; color: inherit; padding: 2px; line-height: 1.05; }
+.rg-cell b { font-size: 13px; } .rg-cell small { font-size: 9px; color: var(--muted); text-transform: capitalize; } .rg-cell span { font-size: 15px; }
+.rg-cell.none span { color: var(--muted); font-size: 13px; }
+.rg-cell.late { border-color: #E63946; }
+.rg-cell.comprado { background: rgba(56,189,248,.14); } .rg-cell.envuelto { background: rgba(244,114,182,.16); } .rg-cell.escondido { background: rgba(168,85,247,.16); }
+.rg-cell.abierto, .rg-cell.encontrado { background: rgba(62,207,142,.16); }
+.rg-cell.today { outline: 2px solid var(--g1); outline-offset: 1px; }
+.rg-cell.special { box-shadow: inset 0 0 0 2px #F4B400; }
+.rg-cell i { position: absolute; top: -6px; right: -4px; font-style: normal; font-size: 12px; }
+.rg-st.escondido { background: rgba(168,85,247,.16); color: #A855F7; }
+.rg-st.encontrado { background: rgba(62,207,142,.18); color: #22B573; }
+.rg-album { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.rg-pic { position: relative; border: 0; padding: 0; border-radius: 16px; overflow: hidden; aspect-ratio: 1; cursor: pointer; background: var(--glass-2); }
+.rg-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rg-pic span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; font-size: 12px; color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+.rg-found { width: 100%; text-align: center; font-size: 17px; padding: 14px; }
+.rg-open.special { border-color: #F4B400; box-shadow: 0 0 0 1px #F4B400, 0 10px 30px -14px #F4B400; }
+.adv-box.special { border-color: #F4B400; box-shadow: inset 0 0 0 2px #F4B400; }
+.adv-box.special.ready { background: linear-gradient(135deg, #F4B400, #FF7A1A); }
+.adv-box.teaser { opacity: .9; border-style: dashed; border-color: var(--g1); }

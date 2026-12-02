@@ -128,6 +128,7 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
 - La racha del Worker (20:00) también cuenta `sorpresa` y `diary`, como `didSomething` de home.js.
 - `BACKUP_COLS` suma `sorpresa`, `diary` y `liga`.
 - Sin pegar la v17 todo funciona en la app, pero no llegan esos dos avisos programados.
+- **v19 (app 1.21.0):** regalitos del adviento: 9:00 / 19:00 / 21:00 sobre el regalito de mañana (ver docs/ADVIENTO.md). `getRoot` lee rutas desde la raíz (`private/<uid>/…`).
 - **v18 (app 1.20.0):** `BACKUP_COLS` suma `mejengas`. El recordatorio de la mejenga sale como un plan del calendario
   (`events` con `mejenga: id`); los avisos de agendada, empezó y final los manda la app (tipo `mejenga`, `?open=mejenga`).
 
