@@ -6,7 +6,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 // Versión de la guía: si alguien ya vio una anterior, le sale una vez «Lo nuevo» (NEW_STEPS) en vez de la completa.
-const TOUR_VERSION = 17;
+const TOUR_VERSION = 18;
 const PET = { screen: 's-home', tab: 'home', emoji: '🐣', title: 'Su mascota',
   text: 'Adopten un huevo en Inicio. Come cada día que <b>los dos</b> hacen algo en Futari:', list: ['Nace a los 3 días y crece hasta leyenda 👑', 'Si un día no come se pone triste, pero no pierde lo que creció', 'Ganan monedas 🪙 para comprarle ropa y detalles', '4 juegos para competir por el récord'] };
 const SNAPS = { screen: 's-home', tab: 'home', emoji: '📸', title: 'Historias',
@@ -71,6 +71,8 @@ const TOQUE = { screen: 's-home', tab: 'home', emoji: '💓', title: 'Toque',
   text: 'En la tarjeta <b>Hoy</b>, debajo de «Pensando en ti»:', list: ['💓 Latido, 🤗 abrazo, 😘 beso y 🥺 te extraño, cada uno con su vibración y su animación', 'Si los dos se mandan uno en el mismo minuto: «🔥 ¡Se pensaron al mismo tiempo!»', 'En Android también vibra el aviso; en iPhone sale la animación'] };
 const LEJOS = { screen: 's-home', tab: 'home', emoji: '🛫', title: 'Modo lejos',
   text: 'Cuando uno se va unos días, toca <b>«🛫 ¿Te vas unos días?»</b> en Inicio:', list: ['A los dos les sale cuánto falta para volver a verse', 'La hora de cada uno si está en otro país', '☀️ Buenos días y 🌙 buenas noches de un toque, y la foto del día de los dos', 'Se apaga sola cuando vuelves'] };
+const PET2 = { screen: 's-pet', emoji: '🐾', title: 'Su mascota se renovó',
+  text: 'Tiene dibujo nuevo y ahora la cuidan ustedes:', list: ['🍖 Denle de comer desde su despensa (cada semana tiene una favorita)', '🤲 Pásenle el dedo encima para acariciarla', '💌 Lleva recados entre ustedes', '🎒 Sáquenla de paseo: vuelve con postales, stickers y cosas raras', '🏠 Decoren su casita (más de 70 cosas) y cumplan las misiones del día'] };
 
 // gate: el paso solo sale a quien ya ve esa sección (Vacaciones empieza solo para el dueño)
 const VACWORK = { screen: 's-vac', gate: 's-vac', emoji: '💼', title: 'Vacaciones del trabajo',
@@ -100,7 +102,7 @@ const STEPS = () => [
 ];
 // Solo lo nuevo, para quien ya conocía la app
 // Lo nuevo de cada versión de la guía; a quien se saltó varias le salen todas las que no vio
-const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS] };
+const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2] };
 // Pasos con gate (secciones que no todos ven todavía): salen cuando la persona ya ve la sección y no lo ha visto
 // (prefs.tourGates.<gate>), sin importar la versión. Los demás, por versión.
 const gateSeen = g => !!profile(uid()).prefs?.tourGates?.[g];

@@ -133,6 +133,7 @@ const AUTO = {
   profiles: /^prefs\.(tour|tourV|tourGates|unwrapped|vacHigh|moneyTour|hitoSeen)(\.|$)/,
   liga: /^(hitos|closed|pts|winners)(\.|$)/,
   advent: /^(reactSeen)$/,
+  pet: /^(v2|needs|wear\.room|missions)(\.|$)/,
   _couple: /^(lastBackup)$/,
 };
 const PHOTO_KEY = /(^|\.)(photo|photos|avatar|thumb|img|image|bg|pic|data)$/i;

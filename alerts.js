@@ -26,6 +26,7 @@ import { regalitoAlerts } from './advent-gifts.js';
 import { sorpresaAlerts } from './sorpresa.js';
 import { diaryAlerts } from './diary.js';
 import { mejengaAlerts } from './mejengas.js';
+import { petAlerts } from './pet.js';
 
 const later = f => setTimeout(f, 320); // después de cambiar de pantalla
 const focusHome = sel => () => { go('s-home'); later(() => { const el = document.querySelector(sel); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el?.tagName === 'TEXTAREA') el.focus(); }); };
@@ -40,6 +41,7 @@ export function alertItems() {
   const ans = S.data.answers.find(a => a.id === todayKey());
   if (p && ans?.answers?.[p] && !ans.answers[uid()]) add('question', 's-home', '💬', `${pn} ya respondió la pregunta del día: responde para ver qué dijo`, 'Pregunta del día', focusHome('#answerText'));
   for (const a of sorpresaAlerts()) add(a.key, 's-home', a.e, a.text, a.short, focusHome('.sp-card'));
+  for (const a of petAlerts()) add(a.key, 's-pet', a.e, a.text, a.short, a.run);
   if (guessWaiting()) add('guess', 's-home', '🔮', `${pn} ya respondió «¿Qué respondería ${pn}?»: adivina qué dijo`, '¿Qué respondería?', focusHome('.guess-card'));
 
   // Decidir

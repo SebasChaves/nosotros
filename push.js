@@ -168,6 +168,7 @@ const OPEN = {
   pet: () => { go('s-home'); setTimeout(() => document.querySelector('.pet-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); },
   reminders: () => go('s-reminders'),
   petgames: () => window.openPet?.('juegos'),
+  petcasa: () => window.openPet?.('casita'),
   week: () => { go('s-home'); window.openWeek?.(); },
   cal: () => go('s-cal'),
   cravings: () => window.openCravings?.('now'),

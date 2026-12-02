@@ -810,6 +810,31 @@ body.xmas .xmas-hat { display: block; position: absolute; left: -11px; top: -2px
 @keyframes paTwinkle { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
 @keyframes paFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes paHop { 0% { transform: translateY(0) scale(1); } 30% { transform: scale(1.08, .9); } 60% { transform: translateY(-14px) scale(.96, 1.05); } 100% { transform: translateY(0) scale(1); } }
+/* Mascota 1.24.0: las partes con transform-origin en px (coordenadas del dibujo) */
+svg [style*="transform-origin"] { transform-box: view-box; }
+.pa-breathe.slow { animation-duration: 5s; }
+.pa-wiggle { animation: paWiggle .9s ease-in-out infinite; }
+.pa-wag { animation: paWag 1.6s ease-in-out infinite; }
+.pa-wag.fast { animation-duration: .45s; }
+.pa-wag.slow { animation-duration: 2.6s; }
+.pa-ear { animation: paEar 5s ease-in-out infinite; }
+.pa-ear.r { animation-delay: 2.3s; }
+.pa-flap { animation: paFlap 2.4s ease-in-out infinite; }
+.pa-flap.r { animation-delay: .2s; }
+.pa-chew { animation: paChew .32s ease-in-out infinite; }
+.pa-heartup { animation: paHeartUp 1.8s ease-out infinite; }
+.pa-rain { animation: paRain .7s linear infinite; }
+.pa-snowfall { animation: paSnow 3s linear infinite; }
+.pa-swim { transform-box: fill-box; transform-origin: center; animation: paSwim 3s ease-in-out infinite; }
+@keyframes paWiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-4deg) scale(1.02); } 75% { transform: rotate(4deg) scale(1.02); } }
+@keyframes paWag { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+@keyframes paEar { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-9deg); } 96% { transform: rotate(5deg); } }
+@keyframes paFlap { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-10deg); } }
+@keyframes paChew { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.35); } }
+@keyframes paHeartUp { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-22px) scale(1.1); opacity: 0; } }
+@keyframes paRain { from { transform: translateY(-4px); } to { transform: translateY(6px); } }
+@keyframes paSnow { from { transform: translateY(-6px); } to { transform: translateY(8px); } }
+@keyframes paSwim { 0%,100% { transform: translateX(-4px); } 50% { transform: translateX(5px) scaleX(-1); } }
 @media (prefers-reduced-motion: reduce) { [class*="pa-"] { animation: none !important; } }
 .pet-coins { font-weight: 700; }
 .pet-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1620,3 +1645,57 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .lejos-pic img, .lejos-pic .empty { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; border: 1px solid var(--line); background: var(--soft); }
 .lejos-pic .empty { color: var(--muted); font-size: 13px; padding: 8px; cursor: pointer; }
 .lejos-pic small { font-size: 12px; color: var(--muted); }
+
+/* ---------- 1.24.0: mascota renovada ---------- */
+.pet-stage.touch { touch-action: none; -webkit-user-select: none; user-select: none; }
+.pet-stage .pet-talk { min-height: 0; }
+.pet-stage .pet-talk:not(:empty) { left: 50%; right: auto; bottom: auto; top: 10px; transform: translateX(-50%); max-width: 80%; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,.92); color: #3B2A3A; text-shadow: none; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+.pet-talk.pop { animation: petPop .35s cubic-bezier(.3,1.5,.5,1); }
+@keyframes petPop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.pet-needs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pet-needs .pn { display: flex; align-items: center; gap: 6px; }
+.pet-needs .pn span { font-size: 16px; }
+.pn-bar { flex: 1; height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.pn-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #5EE0A0, #3CC985); transition: width .6s; }
+.pn-bar.low i { background: linear-gradient(90deg, #FF7A7A, #FF5C8A); animation: paTwinkle 1.2s ease-in-out infinite; }
+.pet-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pet-act { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--text); cursor: pointer; font: inherit; }
+.pet-act span { font-size: 22px; line-height: 1; }
+.pet-act small { font-size: 11px; color: var(--muted); }
+.pet-act:active { transform: scale(.94); }
+.pet-pantry { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.pet-pantry .pfood { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 52px; padding: 6px 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--text); cursor: pointer; font: inherit; }
+.pet-pantry .pfood span { font-size: 24px; line-height: 1.1; }
+.pet-pantry .pfood small { font-size: 11px; color: var(--muted); }
+.pet-pantry .pfood.add { border-style: dashed; }
+.pet-pantry .pfood:active { transform: scale(.9); }
+.pet-fly { position: absolute; left: 72%; bottom: 18%; font-size: 30px; pointer-events: none; z-index: 3; animation: petFly .8s cubic-bezier(.4,0,.6,1) forwards; }
+@keyframes petFly { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 60% { transform: translate(-60px, -70px) scale(1.1); opacity: 1; } 100% { transform: translate(-90px, -40px) scale(.2); opacity: 0; } }
+.pet-missions .pm { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--soft); }
+.pet-missions .pm .e { font-size: 20px; }
+.pet-missions .pm.ready { box-shadow: inset 0 0 0 1.5px var(--g2); }
+.pet-missions .pm.done { opacity: .65; }
+.pet-item { position: relative; }
+.pet-item:disabled { cursor: default; }
+.pet-item.locked { opacity: .6; }
+.pet-item .pi-tag { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 13px; }
+.pet-thumb.q { display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; color: var(--muted); background: var(--soft); }
+.pf-e { font-size: 34px; line-height: 1.2; }
+.pet-letter .pl-env { font-size: 54px; animation: petEnv .7s cubic-bezier(.3,1.5,.5,1); }
+@keyframes petEnv { from { transform: translateY(30px) rotate(-20deg) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.pl-paper { padding: 18px 16px; border-radius: 14px; background: #FFF8EC; color: #3B2A3A; font-size: 17px; line-height: 1.5; white-space: pre-wrap; box-shadow: 0 6px 20px rgba(0,0,0,.15); animation: petPaper .6s ease-out .25s both; }
+@keyframes petPaper { from { transform: translateY(-14px) scaleY(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.pet-postcard { padding: 12px 14px; border-radius: 12px; background: #FFF8EC; color: #3B2A3A; text-align: left; border: 1px dashed #E2C9A6; }
+.pet-postcard p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.pet-postcard .muted { color: #8A7560; }
+.pet-loot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pet-loot span { padding: 6px 12px; border-radius: 999px; background: var(--soft); font-size: 14px; }
+.pet-rare { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; border-radius: 16px; background: color-mix(in srgb, #FFD84D 18%, transparent); }
+.pet-rare .pet-thumb { max-width: 110px; }
+.pet-album { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pet-album .ps { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 12px; background: var(--soft); }
+.pet-album .ps span { font-size: 22px; line-height: 1.1; }
+.pet-album .ps small { font-size: 9px; color: var(--muted); text-align: center; line-height: 1.1; }
+.pet-album .ps.no { opacity: .4; }
+.pet-album .ps.no span { font-size: 16px; font-weight: 800; color: var(--muted); }
+#s-pet .seg button { font-size: 12px; padding-left: 4px; padding-right: 4px; }

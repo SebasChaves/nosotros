@@ -1,153 +1,352 @@
-// Dibujos de la mascota, estilo «mochi»: SVG hecho con código para que se vea igual en iPhone y Android.
-// petSVG() dibuja solo la mascota (viewBox 0 0 160 160); sceneSVG() la pone en su escenario con platito y cuarto.
+// Dibujos de la mascota (1.24.0, estilo «peluche»): SVG hecho con código para que se vea igual en iPhone y Android.
+// Cabeza grande con brillo, cuerpito con bracitos y patitas, cola propia de cada especie y ojos brillantes.
+// petSVG() dibuja solo la mascota (viewBox 0 0 160 160, el piso en y = 146); sceneSVG() la pone en su casita
+// (viewBox 0 0 200 200): pared, piso, ventana con la hora y el clima, muebles y platito.
 // La especie se guarda como emoji en Firestore (pet.species) para que el Worker y los textos sigan funcionando.
+// Ánimos: feliz · amor (la acarician) · comiendo · hambre · aburrido · triste · dormido.
 
-const LINE = '#3B2A3A', BLUSH = '#FF9DB4', TEAR = '#8FD3FF', PINK = '#F7B6C8';
-let uidN = 0; // ids únicos para los recortes (puede haber varias mascotas dibujadas en la página)
+const BLUSH = '#FF8FAB', TEAR = '#8FD3FF', PINK = '#FFB3C7', MOUTH = '#7A3045', INK = '#2B1E2E';
+let uidN = 0; // ids únicos para degradados y recortes (puede haber varias mascotas dibujadas en la página)
 
-// fill: color del cuerpo · ear: forma de orejas · extra: detalles propios
+// Oscurece un color #rrggbb (para los contornos: más suaves que un negro)
+function shade(hex, k = .4) {
+  const n = parseInt(hex.slice(1), 16), f = c => Math.round(c * (1 - k)).toString(16).padStart(2, '0');
+  return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255);
+}
+
+// fill: cuerpo · ear: orejas · tail: cola · y detalles propios de cada una
 export const ART = {
-  '🐱': { fill: '#FFD6AE', ear: 'cat', earIn: PINK, stripe: '#F2AE70' },
-  '🐶': { fill: '#EED3B8', ear: 'dog', earC: '#B98A66', patch: '#DDB892', nose: LINE },
-  '🐰': { fill: '#FFFFFF', ear: 'bunny', earIn: PINK },
-  '🦊': { fill: '#FFAE70', ear: 'fox', earTip: '#7A3E22', mask: '#FFF6EE' },
-  '🐼': { fill: '#FFFFFF', ear: 'round', earC: LINE, patches: LINE },
-  '🐧': { fill: '#43507A', ear: 'none', face: '#FFFFFF', beak: '#FFB547', wings: true },
-  '🐻': { fill: '#C99A72', ear: 'round', earC: '#C99A72', earIn: '#E8C3A0', muzzle: '#EBCFB2', nose: LINE },
-  '🐨': { fill: '#C7C3D1', ear: 'fluffy', earC: '#C7C3D1', earIn: '#F2EEF6', bigNose: '#4A4152' },
-  '🐹': { fill: '#F5C98C', ear: 'small', earC: '#F5C98C', earIn: PINK, cheeks: '#FFF4E3' },
-  '🦦': { fill: '#B88762', ear: 'tiny', earC: '#9C6D4C', mask: '#EAD5C0', nose: LINE, whiskers: true },
+  '🐱': { fill: '#FFCF9F', ear: 'cat', earIn: PINK, stripe: '#F0A462', tail: 'cat', nose: '#FF7E9D', whiskers: true, belly: '#FFF1E2' },
+  '🐶': { fill: '#F3DCC0', ear: 'dog', earC: '#B98962', patch: '#DDB58C', tail: 'dog', nose: INK, tongue: true, belly: '#FFF6EC' },
+  '🐰': { fill: '#FFFFFF', line: '#B7A2B4', ear: 'bunny', earIn: PINK, tail: 'puff', nose: '#FF7E9D', belly: '#FFF3F7' },
+  '🦊': { fill: '#FF9C55', ear: 'fox', earIn: '#FFE2C8', earTip: '#5E3322', mask: '#FFF7EE', tail: 'fox', nose: INK, limb: '#6B3A26' },
+  '🐼': { fill: '#FFFFFF', line: '#8D8796', ear: 'round', earC: '#2E2A33', patches: '#2E2A33', limb: '#2E2A33', tail: 'nub', nose: INK },
+  '🐧': { fill: '#3F4C7D', ear: 'none', face: '#FFFFFF', belly: '#FFFFFF', beak: '#FFB547', feet: '#FFB547', flippers: true },
+  '🐻': { fill: '#C9946E', ear: 'round', earC: '#C9946E', earIn: '#EAC6A2', muzzle: '#F0D6BA', tail: 'nub', nose: INK, belly: '#E8C6A4' },
+  '🐨': { fill: '#BDB8CA', ear: 'fluffy', earC: '#BDB8CA', earIn: '#F3EFF7', bigNose: '#4A4152', tail: 'nub', belly: '#E6E2EE' },
+  '🐹': { fill: '#F7C68B', ear: 'small', earC: '#F7C68B', earIn: PINK, cheeks: '#FFF3E1', nose: '#FF7E9D', belly: '#FFF3E1' },
+  '🦦': { fill: '#A9784F', ear: 'tiny', earC: '#8E6140', mask: '#EBD5BE', tail: 'otter', nose: INK, whiskers: true, belly: '#D9B794' },
 };
 // Tamaño por etapa (1 bebé … 5 leyenda)
-const SIZE = [0, 38, 44, 50, 54, 56];
+const SCALE = [0, .62, .74, .86, .95, 1.02];
 
-/* ---------- Ropa y detalles (la tienda está en pet.js) ---------- */
-export const SLOTS = [['head', 'Cabeza'], ['face', 'Cara'], ['neck', 'Cuello'], ['body', 'Cuerpo'], ['room', 'Cuarto']];
+/* ---------- Catálogo: ropa y casita (la tienda y las monedas están en pet.js) ---------- */
+export const CLOTH_SLOTS = [['head', 'Cabeza'], ['face', 'Cara'], ['neck', 'Cuello'], ['body', 'Cuerpo']];
+export const ROOM_SLOTS = [['pared', 'Pared'], ['piso', 'Piso'], ['ventana', 'Ventana'], ['cama', 'Cama'], ['alfombra', 'Alfombra'], ['izq', 'Rincón'],
+  ['der', 'Esquina'], ['cuadro', 'Cuadro'], ['techo', 'Techo'], ['juguete', 'Juguete']];
+export const SLOTS = [...CLOTH_SLOTS, ...ROOM_SLOTS];
+// season: 'xmas' = solo se compra en Navidad (lo comprado se queda) · rare: solo sale de los paseos
 export const ITEMS = [
+  // Cabeza
   { id: 'mono', slot: 'head', name: 'Moño', price: 20 }, { id: 'flor', slot: 'head', name: 'Flor', price: 30 },
-  { id: 'gorrito', slot: 'head', name: 'Gorrito de fiesta', price: 40 }, { id: 'sombrero', slot: 'head', name: 'Sombrero', price: 60 },
+  { id: 'gorrito', slot: 'head', name: 'Gorrito de fiesta', price: 40 }, { id: 'gorra', slot: 'head', name: 'Gorra', price: 45 },
+  { id: 'boina', slot: 'head', name: 'Boina', price: 50 }, { id: 'lana', slot: 'head', name: 'Gorro de lana', price: 55 },
+  { id: 'sombrero', slot: 'head', name: 'Sombrero', price: 60 }, { id: 'cintillo', slot: 'head', name: 'Cintillo de estrellas', price: 70 },
   { id: 'corona', slot: 'head', name: 'Corona', price: 150 },
+  { id: 'reno', slot: 'head', name: 'Cachitos de reno', price: 80, season: 'xmas' }, { id: 'santa', slot: 'head', name: 'Gorro navideño', price: 90, season: 'xmas' },
+  { id: 'aureola', slot: 'head', name: 'Aureola', price: 0, rare: true },
+  // Cara
   { id: 'lentes', slot: 'face', name: 'Lentes', price: 30 }, { id: 'gafas', slot: 'face', name: 'Lentes de sol', price: 50 },
+  { id: 'corazones', slot: 'face', name: 'Lentes de corazón', price: 70 }, { id: 'monoculo', slot: 'face', name: 'Monóculo', price: 90 },
+  { id: 'estrellas', slot: 'face', name: 'Lentes de estrella', price: 0, rare: true },
+  // Cuello
   { id: 'corbatin', slot: 'neck', name: 'Corbatín', price: 20 }, { id: 'collar', slot: 'neck', name: 'Collar con campanita', price: 30 },
-  { id: 'bufanda', slot: 'neck', name: 'Bufanda', price: 40 },
+  { id: 'panuelo', slot: 'neck', name: 'Pañuelo', price: 35 }, { id: 'bufanda', slot: 'neck', name: 'Bufanda', price: 40 },
+  { id: 'perlas', slot: 'neck', name: 'Collar de perlas', price: 80 }, { id: 'medalla', slot: 'neck', name: 'Medalla', price: 120 },
+  { id: 'bufnav', slot: 'neck', name: 'Bufanda navideña', price: 70, season: 'xmas' },
+  // Cuerpo
   { id: 'camiseta', slot: 'body', name: 'Camiseta de rayas', price: 40 }, { id: 'sueter', slot: 'body', name: 'Suéter con corazón', price: 60 },
-  { id: 'cojin', slot: 'room', name: 'Cojín', price: 30 }, { id: 'planta', slot: 'room', name: 'Planta', price: 40 },
-  { id: 'globos', slot: 'room', name: 'Globos', price: 50 }, { id: 'luces', slot: 'room', name: 'Lucecitas', price: 60 },
+  { id: 'overol', slot: 'body', name: 'Overol', price: 70 }, { id: 'impermeable', slot: 'body', name: 'Impermeable', price: 90 },
+  { id: 'capa', slot: 'body', name: 'Capa de héroe', price: 150 }, { id: 'sueternav', slot: 'body', name: 'Suéter navideño', price: 100, season: 'xmas' },
+  { id: 'capaestrellas', slot: 'body', name: 'Capa de estrellas', price: 0, rare: true },
+  // Casita
+  { id: 'rayas', slot: 'pared', name: 'Papel de rayas', price: 60 }, { id: 'ladrillo', slot: 'pared', name: 'Ladrillo', price: 70 },
+  { id: 'paredestrellas', slot: 'pared', name: 'Papel de estrellas', price: 80 }, { id: 'madera', slot: 'pared', name: 'Pared de madera', price: 90 },
+  { id: 'nubes', slot: 'pared', name: 'Papel de nubes', price: 100 },
+  { id: 'baldosa', slot: 'piso', name: 'Baldosa', price: 50 }, { id: 'alfombrado', slot: 'piso', name: 'Alfombrado azul', price: 60 },
+  { id: 'cesped', slot: 'piso', name: 'Zacate', price: 80 }, { id: 'marmol', slot: 'piso', name: 'Mármol', price: 120 },
+  { id: 'cortinarosa', slot: 'ventana', name: 'Cortinas rosadas', price: 50 }, { id: 'cortinaazul', slot: 'ventana', name: 'Cortinas azules', price: 50 },
+  { id: 'macetero', slot: 'ventana', name: 'Florecitas en la ventana', price: 60 },
+  { id: 'cojin', slot: 'cama', name: 'Cojín', price: 30 }, { id: 'canasta', slot: 'cama', name: 'Canasta', price: 70 },
+  { id: 'camita', slot: 'cama', name: 'Camita', price: 90 }, { id: 'nube', slot: 'cama', name: 'Cama nube', price: 180 },
+  { id: 'redonda', slot: 'alfombra', name: 'Alfombra redonda', price: 40 }, { id: 'alfcorazon', slot: 'alfombra', name: 'Alfombra de corazón', price: 60 },
+  { id: 'arcoiris', slot: 'alfombra', name: 'Alfombra arcoíris', price: 90 },
+  { id: 'cactus', slot: 'izq', name: 'Cactus', price: 35 }, { id: 'planta', slot: 'izq', name: 'Planta', price: 40 },
+  { id: 'lampara', slot: 'izq', name: 'Lámpara', price: 70 }, { id: 'estante', slot: 'izq', name: 'Estante con libros', price: 90 },
+  { id: 'trofeo', slot: 'izq', name: 'Trofeo', price: 0, rare: true },
+  { id: 'globos', slot: 'der', name: 'Globos', price: 50 }, { id: 'rascador', slot: 'der', name: 'Torre para jugar', price: 100 },
+  { id: 'pecera', slot: 'der', name: 'Pecera', price: 150 }, { id: 'arbolito', slot: 'der', name: 'Arbolito de Navidad', price: 120, season: 'xmas' },
+  { id: 'bola', slot: 'der', name: 'Bola de cristal', price: 0, rare: true },
+  { id: 'cuadrocorazon', slot: 'cuadro', name: 'Cuadro de corazón', price: 40 }, { id: 'paisaje', slot: 'cuadro', name: 'Paisaje', price: 60 },
+  { id: 'luna', slot: 'cuadro', name: 'Luna y estrellas', price: 60 }, { id: 'dorado', slot: 'cuadro', name: 'Cuadro dorado', price: 0, rare: true },
+  { id: 'banderines', slot: 'techo', name: 'Banderines', price: 45 }, { id: 'luces', slot: 'techo', name: 'Lucecitas', price: 60 },
+  { id: 'colgantes', slot: 'techo', name: 'Estrellas colgantes', price: 70 }, { id: 'guirnalda', slot: 'techo', name: 'Guirnalda navideña', price: 80, season: 'xmas' },
+  { id: 'pelota', slot: 'juguete', name: 'Pelota', price: 25 }, { id: 'ovillo', slot: 'juguete', name: 'Ovillo de lana', price: 30 },
+  { id: 'peluche', slot: 'juguete', name: 'Peluchito', price: 60 },
 ];
+// Antes (hasta 1.23) los muebles iban todos en «room»: a qué lugar de la casita pasa cada uno
+export const LEGACY_ROOM = { cojin: 'cama', planta: 'izq', globos: 'der', luces: 'techo' };
 
 /* ---------- Huevo ---------- */
 function eggSVG(ready) {
-  return `<ellipse cx="80" cy="146" rx="34" ry="5" fill="#000" opacity=".25"/>
-    <g class="${ready ? 'pa-wobble' : 'pa-breathe'}"><path d="M80 52 C 108 52, 120 96, 118 116 C 116 136, 100 144, 80 144 C 60 144, 44 136, 42 116 C 40 96, 52 52, 80 52 Z" fill="#FFF3DD" stroke="${LINE}" stroke-width="3.5"/>
-    <circle cx="66" cy="92" r="6" fill="#FFD6AE"/><circle cx="96" cy="108" r="8" fill="#FFD6AE"/><circle cx="72" cy="124" r="4.5" fill="#FFD6AE"/><circle cx="95" cy="80" r="3.5" fill="#FFD6AE"/>
-    ${ready ? `<path d="M50 104 l 10 -8 l 8 8 l 10 -9 l 9 8 l 10 -8 l 9 8 l 6 -5" fill="none" stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` : ''}</g>`;
+  const id = 'eg' + (++uidN);
+  return `<defs><radialGradient id="${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#FFF3DD"/><stop offset="1" stop-color="#F6DDB8"/></radialGradient></defs>
+    <ellipse cx="80" cy="147" rx="32" ry="5" fill="#000" opacity=".2"/>
+    <g class="${ready ? 'pa-wobble' : 'pa-breathe'}"><path d="M80 50 C 108 50, 120 94, 118 114 C 116 136, 100 145, 80 145 C 60 145, 44 136, 42 114 C 40 94, 52 50, 80 50 Z" fill="url(#${id})" stroke="#C9A77E" stroke-width="2.6"/>
+    <path d="M58 92 q 10 -6 20 0 t 20 0 t 18 0" fill="none" stroke="#FF9DB4" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+    <circle cx="66" cy="114" r="5" fill="#9ED8FF" opacity=".8"/><circle cx="94" cy="120" r="7" fill="#FFD27A" opacity=".85"/><circle cx="96" cy="72" r="4" fill="#B9E6A2"/>
+    <ellipse cx="66" cy="68" rx="7" ry="11" fill="#fff" opacity=".7" transform="rotate(20 66 68)"/>
+    ${ready ? `<path d="M48 104 l 9 -8 l 8 8 l 9 -9 l 8 8 l 9 -8 l 8 8 l 9 -7 l 6 5" fill="none" stroke="#8A6A4E" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` : ''}</g>`;
 }
+
+/* ---------- Partes ---------- */
+function tailSVG(a, ol) {
+  const f = a.fill;
+  switch (a.tail) {
+    case 'cat': return `<g class="pa-wag" style="transform-origin:104px 134px"><path d="M104 134 C 130 134, 134 110, 124 96" fill="none" stroke="${ol}" stroke-width="11" stroke-linecap="round"/><path d="M104 134 C 130 134, 134 110, 124 96" fill="none" stroke="${f}" stroke-width="6.5" stroke-linecap="round"/><path d="M127 104 C 128 100 126 97 124 96" fill="none" stroke="${a.stripe}" stroke-width="6.5" stroke-linecap="round"/></g>`;
+    case 'dog': return `<g class="pa-wag fast" style="transform-origin:106px 128px"><ellipse cx="114" cy="120" rx="6" ry="11" fill="${shade(f, .12)}" stroke="${ol}" stroke-width="2.4" transform="rotate(35 114 120)"/></g>`;
+    case 'puff': return `<circle cx="109" cy="136" r="8" fill="#fff" stroke="${ol}" stroke-width="2.4"/>`;
+    case 'fox': return `<g class="pa-wag slow" style="transform-origin:104px 136px"><path d="M102 138 C 132 142, 146 112, 130 94 C 126 112, 118 124, 102 128 Z" fill="${f}" stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"/><path d="M130 94 C 140 104, 138 116, 132 122 C 130 112, 128 102, 130 94 Z" fill="#FFF7EE"/></g>`;
+    case 'otter': return `<g class="pa-wag slow" style="transform-origin:104px 136px"><path d="M102 140 C 124 148, 140 140, 146 126 C 136 134, 120 136, 104 132 Z" fill="${shade(f, .1)}" stroke="${ol}" stroke-width="2.4" stroke-linejoin="round"/></g>`;
+    case 'nub': return `<circle cx="108" cy="138" r="5.5" fill="${a.limb || f}" stroke="${ol}" stroke-width="2.2"/>`;
+    default: return '';
+  }
+}
+function earsBack(a, ol, mood) {
+  const droop = mood === 'triste' || mood === 'aburrido', st = `stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"`;
+  const side = (k, inner) => `<g ${droop ? `transform="rotate(${k * 22} ${80 + k * 30} 44)"` : `class="pa-ear${k > 0 ? ' r' : ''}" style="transform-origin:${80 + k * 26}px 44px"`}>${inner}</g>`;
+  const m = (k, x) => 80 + k * x;
+  switch (a.ear) {
+    case 'cat': return [-1, 1].map(k => side(k, `<path d="M${m(k, 36)} 54 L${m(k, 34)} 20 L${m(k, 8)} 38 Z" fill="${a.fill}" ${st}/><path d="M${m(k, 32)} 48 L${m(k, 31)} 28 L${m(k, 15)} 40 Z" fill="${a.earIn}"/>`)).join('');
+    case 'fox': return [-1, 1].map(k => side(k, `<path d="M${m(k, 40)} 56 L${m(k, 38)} 12 L${m(k, 8)} 38 Z" fill="${a.fill}" ${st}/><path d="M${m(k, 34)} 50 L${m(k, 35)} 24 L${m(k, 16)} 40 Z" fill="${a.earIn}"/><path d="M${m(k, 38.6)} 22 L${m(k, 38)} 12 L${m(k, 30)} 18 Z" fill="${a.earTip}"/>`)).join('');
+    case 'bunny': return [-1, 1].map(k => `<g transform="rotate(${k * (droop ? 38 : 9)} ${m(k, 20)} 42)" ${droop ? '' : `class="pa-ear${k > 0 ? ' r' : ''}" style="transform-origin:${m(k, 20)}px 42px"`}><ellipse cx="${m(k, 20)}" cy="12" rx="11" ry="30" fill="${a.fill}" ${st}/><ellipse cx="${m(k, 20)}" cy="14" rx="5.5" ry="21" fill="${a.earIn}"/></g>`).join('');
+    case 'round': return [-1, 1].map(k => `<circle cx="${m(k, 34)}" cy="${42 + (droop ? 5 : 0)}" r="13.5" fill="${a.earC}" ${st}/>${a.earIn ? `<circle cx="${m(k, 34)}" cy="${43 + (droop ? 5 : 0)}" r="7" fill="${a.earIn}"/>` : ''}`).join('');
+    case 'fluffy': return [-1, 1].map(k => `<circle cx="${m(k, 42)}" cy="${54 + (droop ? 6 : 0)}" r="21" fill="${a.earC}" ${st} stroke-dasharray="5 2.5"/><circle cx="${m(k, 43)}" cy="${56 + (droop ? 6 : 0)}" r="11.5" fill="${a.earIn}"/>`).join('');
+    case 'small': return [-1, 1].map(k => `<circle cx="${m(k, 28)}" cy="38" r="10" fill="${a.earC}" ${st}/><circle cx="${m(k, 28)}" cy="39" r="5.5" fill="${a.earIn}"/>`).join('');
+    case 'tiny': return [-1, 1].map(k => `<circle cx="${m(k, 30)}" cy="42" r="7.5" fill="${a.earC}" ${st}/>`).join('');
+    default: return '';
+  }
+}
+const earsFront = (a, ol, mood) => a.ear !== 'dog' ? '' : [-1, 1].map(k => {
+  const x = 80 + k * 34, sad = mood === 'triste' || mood === 'aburrido';
+  return `<g ${sad ? '' : `class="pa-ear${k > 0 ? ' r' : ''}" style="transform-origin:${x}px 46px"`}><path d="M${x} 46 C ${x + k * 18} 46, ${x + k * 20} ${sad ? 86 : 78}, ${x + k * 8} ${sad ? 100 : 92} C ${x - k * 2} ${sad ? 100 : 94}, ${x - k * 8} 80, ${x - k * 4} 58 Z" fill="${a.earC}" stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
+}).join('');
+
+// Ojos, cejas, mejillas, nariz y boca según el ánimo
+function faceSVG(a, ol, mood) {
+  const E = [62, 98], EY = 80, ink = INK, lid = a.patches ? '#FFFFFF' : INK; // en las manchas del panda, los ojos cerrados van en blanco
+  let s = '';
+  const open = (big = 1) => E.map(x => `<g class="pa-blink" style="transform-origin:${x}px ${EY}px">${a.patches ? `<ellipse cx="${x}" cy="${EY}" rx="${9 * big}" ry="${11 * big}" fill="#fff"/>` : ''}<ellipse cx="${x}" cy="${EY}" rx="${7 * big}" ry="${9 * big}" fill="${ink}"/><circle cx="${x + 2.6}" cy="${EY - 3.6}" r="${3.2 * big}" fill="#fff"/><circle cx="${x - 2.4}" cy="${EY + 3.4}" r="${1.5 * big}" fill="#fff" opacity=".8"/></g>`).join('');
+  const arcs = up => E.map(x => `<path d="M${x - 7} ${EY + (up ? 2 : -1)} Q ${x} ${EY + (up ? -8 : 6)} ${x + 7} ${EY + (up ? 2 : -1)}" fill="none" stroke="${lid}" stroke-width="3.2" stroke-linecap="round"/>`).join('');
+  if (mood === 'amor' || mood === 'comiendo') s += arcs(true);
+  else if (mood === 'dormido') s += arcs(false);
+  else if (mood === 'aburrido') s += E.map(x => `<ellipse cx="${x}" cy="${EY + 2}" rx="7" ry="6" fill="${ink}"/><path d="M${x - 9} ${EY - 1} h 18" stroke="${ink}" stroke-width="3" stroke-linecap="round"/><circle cx="${x + 2.4}" cy="${EY + 2}" r="2" fill="#fff"/>`).join('');
+  else s += open(mood === 'hambre' ? 1.12 : 1);
+  if (mood === 'triste') s += E.map((x, i) => `<path d="M${x + (i ? 8 : -8)} ${EY - 15} L${x + (i ? -4 : 4)} ${EY - 12}" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`).join('') + `<path class="pa-tear" d="M57 90 q -4 7 0 9 q 4 -2 0 -9 z" fill="${TEAR}"/>`;
+  s += [50, 110].map(x => `<ellipse cx="${x}" cy="93" rx="8.5" ry="4.8" fill="${BLUSH}" opacity="${mood === 'amor' ? .95 : mood === 'triste' ? .3 : .6}"/>`).join('');
+  // Nariz y boca
+  if (a.beak) {
+    s += mood === 'hambre' || mood === 'comiendo'
+      ? `<g ${mood === 'comiendo' ? 'class="pa-chew" style="transform-origin:80px 92px"' : ''}><path d="M72 88 L88 88 L80 94 Z" fill="${a.beak}" stroke="${shade(a.beak, .35)}" stroke-width="2" stroke-linejoin="round"/><path d="M73 97 L87 97 L80 102 Z" fill="${shade(a.beak, .1)}" stroke="${shade(a.beak, .35)}" stroke-width="2" stroke-linejoin="round"/></g>`
+      : `<path d="M71 88 L89 88 L80 98 Z" fill="${a.beak}" stroke="${shade(a.beak, .35)}" stroke-width="2" stroke-linejoin="round"/>`;
+  } else {
+    if (a.muzzle) s += `<ellipse cx="80" cy="93" rx="15" ry="10.5" fill="${a.muzzle}"/>`;
+    if (a.bigNose) s += `<ellipse cx="80" cy="88" rx="7.5" ry="9" fill="${a.bigNose}"/><ellipse cx="77.5" cy="84.5" rx="2" ry="2.6" fill="#fff" opacity=".5"/>`;
+    else s += `<path d="M75.5 87 Q 80 84.6 84.5 87 Q 82.4 91.4 80 91.4 Q 77.6 91.4 75.5 87 Z" fill="${a.nose}"/>`;
+    const my = a.bigNose ? 101 : 95;
+    if (mood === 'feliz') s += `<path d="M72.5 ${my - 1} Q 76.2 ${my + 3.4} 80 ${my - 1} Q 83.8 ${my + 3.4} 87.5 ${my - 1}" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>${a.tongue ? `<path d="M77 ${my + 1.5} q 3 7 6 0 z" fill="#FF7E9D"/>` : ''}`;
+    else if (mood === 'amor') s += `<path d="M73 ${my - 2} Q 80 ${my + 9} 87 ${my - 2} Z" fill="${MOUTH}"/><path d="M76.5 ${my + 2.4} Q 80 ${my + 6.4} 83.5 ${my + 2.4} Z" fill="#FF7E9D"/>`;
+    else if (mood === 'comiendo') s += `<g class="pa-chew" style="transform-origin:80px ${my + 1}px"><ellipse cx="80" cy="${my + 1}" rx="5.5" ry="3.6" fill="${MOUTH}"/></g><circle cx="90" cy="${my + 4}" r="1.6" fill="#C8763A"/><circle cx="70" cy="${my + 6}" r="1.3" fill="#C8763A"/>`;
+    else if (mood === 'hambre') s += `<ellipse cx="80" cy="${my + 1}" rx="3.8" ry="4.6" fill="${MOUTH}"/><path d="M85 ${my + 1} q 2.6 7 0 10" stroke="${TEAR}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    else if (mood === 'triste') s += `<path d="M74 ${my + 3} Q 80 ${my - 2.6} 86 ${my + 3}" fill="none" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+    else if (mood === 'aburrido') s += `<path d="M75 ${my + 1} h 10" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+    else s += `<ellipse cx="80" cy="${my + 1}" rx="2.4" ry="2" fill="${MOUTH}"/>`;
+  }
+  if (a.whiskers) s += [-1, 1].map(k => `<path d="M${80 + k * 16} 91 l ${k * 16} -3 M${80 + k * 16} 95 l ${k * 16} 2" stroke="${ol}" stroke-width="1.5" opacity=".55" stroke-linecap="round"/>`).join('');
+  return s;
+}
+
+/* ---------- Ropa ---------- */
+const OL = '#4A3346', sw = (w = 2.4) => `stroke="${OL}" stroke-width="${w}" stroke-linejoin="round"`;
+const HEART = (x, y, s, c) => `<path d="M${x} ${y + 6 * s} c ${-9 * s} ${-7 * s} ${-9 * s} ${-15 * s} ${-3 * s} ${-15 * s} c ${2 * s} 0 ${3 * s} ${1 * s} ${3 * s} ${3 * s} c 0 ${-2 * s} ${1 * s} ${-3 * s} ${3 * s} ${-3 * s} c ${6 * s} 0 ${6 * s} ${8 * s} ${-3 * s} ${15 * s} z" fill="${c}"/>`;
+const STAR = (x, y, r, c, extra = '') => `<path d="M${x} ${y - r} L${x + r * .29} ${y - r * .4} L${x + r * .95} ${y - r * .31} L${x + r * .47} ${y + r * .15} L${x + r * .59} ${y + r * .81} L${x} ${y + r * .5} L${x - r * .59} ${y + r * .81} L${x - r * .47} ${y + r * .15} L${x - r * .95} ${y - r * .31} L${x - r * .29} ${y - r * .4} Z" fill="${c}" ${extra}/>`;
+const CLOTH = {
+  mono: () => `<g transform="translate(52 44) rotate(-18)"><path d="M0 0 l -17 -10 l 0 20 z M0 0 l 17 -10 l 0 20 z" fill="#FF7FA8" ${sw()}/><circle r="5" fill="#E8456B" ${sw()}/></g>`,
+  flor: () => `<g transform="translate(108 42)">${[0, 72, 144, 216, 288].map(r => `<ellipse cy="-8" rx="5.5" ry="8" fill="#fff" ${sw(2)} transform="rotate(${r})"/>`).join('')}<circle r="5" fill="#FFC93D" ${sw(2)}/></g>`,
+  gorrito: () => `<g transform="rotate(-12 80 38)"><path d="M64 40 L80 2 L96 40 Z" fill="#7B5CFF" ${sw()}/><path d="M69 28 L91 28 M74 15 L86 15" stroke="#FFB547" stroke-width="4"/><circle cx="80" cy="2" r="5.5" fill="#FF5C8A" ${sw(2)}/></g>`,
+  gorra: () => `<path d="M48 46 C 48 16, 112 16, 112 46 Z" fill="#3D8BFD" ${sw()}/><path d="M106 44 C 124 40, 134 46, 132 52 C 120 53, 108 50, 104 46 Z" fill="#2F6FD6" ${sw()}/><circle cx="80" cy="22" r="3" fill="#2F6FD6"/>`,
+  boina: () => `<ellipse cx="74" cy="38" rx="34" ry="12" fill="#D7425A" ${sw()} transform="rotate(-8 74 38)"/><path d="M74 26 l 1 -7" stroke="${OL}" stroke-width="3" stroke-linecap="round"/>`,
+  lana: () => `<path d="M42 50 C 40 8, 120 8, 118 50 Z" fill="#5BB4E8" ${sw()}/><rect x="40" y="42" width="80" height="12" rx="6" fill="#3E95CC" ${sw()}/><circle cx="80" cy="12" r="8" fill="#fff" ${sw(2)}/>`,
+  sombrero: () => `<ellipse cx="80" cy="42" rx="42" ry="9" fill="#F2D48B" ${sw()}/><path d="M56 42 C 56 14, 104 14, 104 42 Z" fill="#F2D48B" ${sw()}/><path d="M57 35 Q 80 40 103 35" stroke="#E8456B" stroke-width="5" fill="none"/>`,
+  cintillo: () => `<path d="M38 58 C 42 24, 118 24, 122 58" fill="none" stroke="#FF7FA8" stroke-width="5.5" stroke-linecap="round"/>${[[60, 32], [80, 27], [100, 32]].map(([x, y]) => STAR(x, y, 7, '#FFD84D', sw(1.6))).join('')}`,
+  corona: () => `<path d="M60 42 L57 16 L70 28 L80 10 L90 28 L103 16 L100 42 Z" fill="#FFC93D" ${sw()}/><circle cx="80" cy="34" r="3.6" fill="#FF5C8A"/><circle cx="66" cy="36" r="2.4" fill="#7FD3FF"/><circle cx="94" cy="36" r="2.4" fill="#7FD3FF"/>`,
+  reno: () => [-1, 1].map(k => `<path d="M${80 + k * 22} 40 C ${80 + k * 26} 26, ${80 + k * 30} 16, ${80 + k * 36} 6 M${80 + k * 27} 22 C ${80 + k * 36} 20, ${80 + k * 40} 22, ${80 + k * 44} 18 M${80 + k * 30} 14 l ${k * -6} -8" fill="none" stroke="#8B5A3C" stroke-width="5" stroke-linecap="round"/>`).join('') + `<path d="M44 46 C 50 30, 110 30, 116 46" fill="none" stroke="#C0392B" stroke-width="4"/>`,
+  santa: () => `<path d="M44 46 C 48 18, 90 2, 116 16 C 126 22, 128 32, 124 40 L118 32 C 112 24, 100 24, 96 32 Z" fill="#E63946" ${sw()}/><rect x="40" y="38" width="76" height="13" rx="6.5" fill="#fff" ${sw()}/><circle cx="124" cy="42" r="7" fill="#fff" ${sw(2)}/>`,
+  aureola: () => `<ellipse class="pa-float" cx="80" cy="16" rx="25" ry="6.5" fill="none" stroke="#FFD84D" stroke-width="4.5"/>`,
+  lentes: () => `<g fill="rgba(255,255,255,.22)" ${sw(2.6)}><circle cx="62" cy="80" r="12"/><circle cx="98" cy="80" r="12"/></g><path d="M74 79 Q 80 75 86 79" stroke="${OL}" stroke-width="2.6" fill="none"/>`,
+  gafas: () => `<g fill="${OL}"><rect x="48" y="72" width="28" height="16" rx="7"/><rect x="84" y="72" width="28" height="16" rx="7"/></g><path d="M76 78 h 8" stroke="${OL}" stroke-width="3"/><path d="M53 76 l 6 -2 M89 76 l 6 -2" stroke="#fff" stroke-width="2" opacity=".75" stroke-linecap="round"/>`,
+  corazones: () => `<g opacity=".92">${HEART(62, 74, 1.25, '#FF4D7E')}${HEART(98, 74, 1.25, '#FF4D7E')}</g><path d="M70 78 h 20" stroke="#C7304F" stroke-width="2.4"/>`,
+  monoculo: () => `<circle cx="98" cy="80" r="12" fill="rgba(255,255,255,.2)" stroke="#D9A520" stroke-width="3"/><path d="M110 82 C 116 96, 112 108, 104 116" fill="none" stroke="#D9A520" stroke-width="1.6"/>`,
+  estrellas: () => `${STAR(62, 80, 15, 'rgba(255,216,77,.75)', sw(2))}${STAR(98, 80, 15, 'rgba(255,216,77,.75)', sw(2))}`,
+  corbatin: () => `<path d="M80 110 l -15 -9 l 0 18 z M80 110 l 15 -9 l 0 18 z" fill="#E8456B" ${sw()}/><circle cx="80" cy="110" r="4.6" fill="#C7304F" ${sw(2)}/>`,
+  collar: () => `<path d="M54 104 Q 80 118 106 104" stroke="#E8456B" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="80" cy="115" r="6.5" fill="#FFC93D" ${sw(2)}/><circle cx="80" cy="117" r="1.6" fill="${OL}"/>`,
+  panuelo: () => `<path d="M54 104 Q 80 112 106 104 L80 130 Z" fill="#E63946" ${sw()}/>${[[72, 110], [86, 111], [79, 119]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join('')}`,
+  bufanda: () => `<path d="M50 102 Q 80 114 110 102 L110 112 Q 80 124 50 112 Z" fill="#7B5CFF" ${sw()}/><path d="M92 112 l 4 24 l 11 -3 l -5 -22 z" fill="#7B5CFF" ${sw()}/>`,
+  bufnav: () => `<path d="M50 102 Q 80 114 110 102 L110 112 Q 80 124 50 112 Z" fill="#E63946" ${sw()}/><path d="M60 106 l 4 8 M72 109 l 4 8 M84 109 l 4 8 M96 107 l 4 8" stroke="#fff" stroke-width="3"/><path d="M92 112 l 4 24 l 11 -3 l -5 -22 z" fill="#2E9E5B" ${sw()}/>`,
+  perlas: () => [...Array(9)].map((_, i) => { const t = i / 8, x = 56 + t * 48, y = 104 + Math.sin(t * Math.PI) * 10; return `<circle cx="${x}" cy="${y}" r="3.6" fill="#FFF8F0" stroke="#C9B8A8" stroke-width="1.2"/>`; }).join(''),
+  medalla: () => `<path d="M70 104 L80 120 L90 104" fill="none" stroke="#3D8BFD" stroke-width="5"/><circle cx="80" cy="124" r="8" fill="#FFC93D" ${sw(2)}/>${STAR(80, 124, 4.5, '#E0A000')}`,
+  camiseta: () => `<rect x="40" y="100" width="80" height="50" fill="#6EC3FF"/>${[0, 1, 2, 3].map(i => `<rect x="40" y="${106 + i * 11}" width="80" height="4.5" fill="#fff" opacity=".85"/>`).join('')}`,
+  sueter: () => `<rect x="40" y="100" width="80" height="50" fill="#E8456B"/><rect x="40" y="100" width="80" height="7" fill="#C7304F"/>${HEART(80, 116, 1.1, '#FFF0F4')}`,
+  overol: () => `<rect x="40" y="122" width="80" height="30" fill="#4E7FC6"/><rect x="64" y="112" width="32" height="14" rx="3" fill="#4E7FC6"/><path d="M64 113 L58 98 M96 113 L102 98" stroke="#3D69A8" stroke-width="5"/><circle cx="67" cy="116" r="2.4" fill="#FFC93D"/><circle cx="93" cy="116" r="2.4" fill="#FFC93D"/>`,
+  impermeable: () => `<rect x="40" y="100" width="80" height="50" fill="#FFD23F"/><path d="M80 100 v 48" stroke="#E0B41E" stroke-width="2.6"/>${[112, 124, 136].map(y => `<circle cx="85" cy="${y}" r="2.2" fill="#C99A12"/>`).join('')}`,
+  sueternav: () => `<rect x="40" y="100" width="80" height="50" fill="#2E9E5B"/><path d="M40 114 l 8 -6 l 8 6 l 8 -6 l 8 6 l 8 -6 l 8 6 l 8 -6 l 8 6 l 8 -6 l 8 6" fill="none" stroke="#fff" stroke-width="3"/>${STAR(80, 130, 6, '#FFD84D')}<circle cx="64" cy="128" r="2.6" fill="#E63946"/><circle cx="96" cy="128" r="2.6" fill="#E63946"/>`,
+};
+// Capas: van detrás del cuerpo
+const BACK = {
+  capa: () => `<path d="M54 104 C 38 126, 40 146, 54 150 L106 150 C 120 146, 122 126, 106 104 Z" fill="#E63946" ${sw()}/>`,
+  capaestrellas: () => `<path d="M54 104 C 38 126, 40 146, 54 150 L106 150 C 120 146, 122 126, 106 104 Z" fill="#26306B" ${sw()}/>${[[52, 132], [64, 144], [104, 134], [96, 146]].map(([x, y]) => STAR(x, y, 4, '#FFD84D')).join('')}`,
+};
+const BODY_ITEMS = ['camiseta', 'sueter', 'overol', 'impermeable', 'sueternav'];
 
 /* ---------- Mascota ---------- */
-// mood: feliz | hambre | triste | dormido · stage: 1..5 · wear: { head, face, neck, body }
-export function petSVG({ species = '🐱', mood = 'feliz', stage = 3, wear = {}, egg = false, ready = false } = {}) {
+// mood: feliz | amor | comiendo | hambre | aburrido | triste | dormido · stage: 1..5 · wear: { head, face, neck, body }
+// holding: 'carta' (tiene un recado en las manos) · party: gorrito de cumpleaños encima de todo
+export function petSVG({ species = '🐱', mood = 'feliz', stage = 3, wear = {}, egg = false, ready = false, holding = null, party = false } = {}) {
   if (egg) return eggSVG(ready);
-  const a = ART[species] || ART['🐱'], id = 'pa' + (++uidN);
-  const w = SIZE[stage] || 50, cx = 80, bottom = 142, top = bottom - w * 1.72;
-  const sad = mood === 'triste', sleep = mood === 'dormido', hungry = mood === 'hambre', happy = mood === 'feliz';
-  const L = cx - w, R = cx + w;
-  const body = `M ${L} ${bottom - 18} C ${L} ${top + 14}, ${cx - w * .55} ${top}, ${cx} ${top} C ${cx + w * .55} ${top}, ${R} ${top + 14}, ${R} ${bottom - 18} C ${R} ${bottom - 2}, ${cx + w * .6} ${bottom}, ${cx} ${bottom} C ${cx - w * .6} ${bottom}, ${L} ${bottom - 2}, ${L} ${bottom - 18} Z`;
-  const st = `stroke="${LINE}" stroke-width="3.5" stroke-linejoin="round"`;
-  const ey = top + (bottom - top) * .48, exs = w * .38, big = stage <= 1 ? 1.25 : stage === 2 ? 1.1 : 1;
-  const my = ey + 12 * big;
-
-  // Orejas (detrás del cuerpo)
-  let ears = '';
-  const droop = sad ? 1 : 0;
-  if (a.ear === 'cat' || a.ear === 'fox') ears = [-1, 1].map(k => {
-    const tip = a.ear === 'fox' ? `<path d="M ${cx + k * w * .66} ${top - 14 + droop * 8} L ${cx + k * w * .72} ${top - 18 + droop * 8} L ${cx + k * w * .78} ${top - 4 + droop * 8} Z" fill="${a.earTip}"/>` : `<path d="M ${cx + k * w * .45} ${top + 8} L ${cx + k * w * .69} ${top - 8 + droop * 8} L ${cx + k * w * .74} ${top + 12} Z" fill="${a.earIn}"/>`;
-    return `<path d="M ${cx + k * w * .33} ${top + 8} L ${cx + k * w * (.72 + droop * .12)} ${top - 18 + droop * 10} L ${cx + k * w * .84} ${top + 20} Z" fill="${a.fill}" ${st}/>${tip}`;
-  }).join('');
-  if (a.ear === 'dog') ears = [-1, 1].map(k => `<path d="M ${cx + k * w * .6} ${top + 8} q ${k * 22} 4 ${k * 18} ${34 + droop * 6} q ${k * -12} 2 ${k * -16} -14 z" fill="${a.earC}" ${st}/>`).join('');
-  if (a.ear === 'bunny') ears = [-1, 1].map(k => `<g transform="rotate(${k * (sad ? 40 : 10)} ${cx + k * w * .3} ${top + 8})"><ellipse cx="${cx + k * w * .3}" cy="${top - 18}" rx="9" ry="26" fill="${a.fill}" ${st}/><ellipse cx="${cx + k * w * .3}" cy="${top - 16}" rx="4" ry="16" fill="${a.earIn}"/></g>`).join('');
-  if (a.ear === 'round') ears = [-1, 1].map(k => `<circle cx="${cx + k * w * .64}" cy="${top + 8 + droop * 4}" r="12" fill="${a.earC}" ${a.earC === LINE ? '' : st}/>${a.earIn ? `<circle cx="${cx + k * w * .64}" cy="${top + 9 + droop * 4}" r="6" fill="${a.earIn}"/>` : ''}`).join('');
-  if (a.ear === 'fluffy') ears = [-1, 1].map(k => `<circle cx="${cx + k * w * .78}" cy="${top + 14 + droop * 5}" r="17" fill="${a.earC}" ${st}/><circle cx="${cx + k * w * .8}" cy="${top + 16 + droop * 5}" r="9" fill="${a.earIn}"/>`).join('');
-  if (a.ear === 'small') ears = [-1, 1].map(k => `<circle cx="${cx + k * w * .5}" cy="${top + 4}" r="9" fill="${a.earC}" ${st}/><circle cx="${cx + k * w * .5}" cy="${top + 5}" r="4.5" fill="${a.earIn}"/>`).join('');
-  if (a.ear === 'tiny') ears = [-1, 1].map(k => `<circle cx="${cx + k * w * .55}" cy="${top + 7}" r="6.5" fill="${a.earC}" ${st}/>`).join('');
-
-  // Detalles sobre el cuerpo (recortados a su forma)
+  const a = ART[species] || ART['🐱'], id = 'pa' + (++uidN), k = SCALE[stage] || .86;
+  const ol = a.line || shade(a.fill, .42), st = `stroke="${ol}" stroke-width="2.6" stroke-linejoin="round"`;
+  const limb = a.limb || a.fill, feet = a.feet || limb;
+  const head = `<ellipse cx="80" cy="74" rx="46" ry="40"/>`, body = `<ellipse cx="80" cy="123" rx="30" ry="23.5"/>`;
+  const sleep = mood === 'dormido', wearOn = { ...wear }; if (party) wearOn.head = 'gorrito';
+  // Cuerpo, bracitos y patitas
+  let bodyS = `<g>${BACK[wearOn.body]?.() || ''}${tailSVG(a, ol)}
+    <ellipse cx="66" cy="144" rx="10.5" ry="5.6" fill="${feet}" ${st}/><ellipse cx="94" cy="144" rx="10.5" ry="5.6" fill="${feet}" ${st}/>
+    <ellipse cx="80" cy="123" rx="30" ry="23.5" fill="${a.fill}" ${st}/>
+    <g clip-path="url(#${id}b)">${a.belly ? `<ellipse cx="80" cy="128" rx="18" ry="15" fill="${a.belly}"/>` : ''}${BODY_ITEMS.includes(wearOn.body) ? CLOTH[wearOn.body]() : ''}</g>
+    <ellipse cx="80" cy="123" rx="30" ry="23.5" fill="none" ${st}/>`;
+  if (holding === 'carta') bodyS += `<g class="pa-float"><rect x="64" y="110" width="32" height="22" rx="3" fill="#FFF8EC" ${st}/><path d="M64 112 L80 124 L96 112" fill="none" ${st}/>${HEART(80, 120, .55, '#FF4D7E')}</g>
+    <ellipse cx="62" cy="118" rx="7" ry="9" fill="${limb}" ${st}/><ellipse cx="98" cy="118" rx="7" ry="9" fill="${limb}" ${st}/>`;
+  else if (a.flippers) bodyS += [-1, 1].map(k2 => `<g class="pa-flap${k2 > 0 ? ' r' : ''}" style="transform-origin:${80 + k2 * 26}px 110px"><path d="M${80 + k2 * 26} 108 C ${80 + k2 * 40} 114, ${80 + k2 * 40} 130, ${80 + k2 * 34} 136 C ${80 + k2 * 30} 130, ${80 + k2 * 27} 120, ${80 + k2 * 25} 116 Z" fill="${a.fill}" ${st}/></g>`).join('');
+  else bodyS += [-1, 1].map(k2 => `<ellipse cx="${80 + k2 * 26}" cy="120" rx="7.5" ry="10.5" fill="${limb}" ${st} transform="rotate(${k2 * -24} ${80 + k2 * 26} 120)"/>`).join('');
+  bodyS += '</g>';
+  // Cabeza con su brillo y marcas
   let marks = '';
-  if (a.stripe) marks += `<path d="M ${cx - 10} ${top + 2} q 10 10 20 0" fill="none" stroke="${a.stripe}" stroke-width="6" stroke-linecap="round"/>`;
-  if (a.patch) marks += `<ellipse cx="${cx + exs + 2}" cy="${ey - 2}" rx="${w * .28}" ry="${w * .24}" fill="${a.patch}"/>`;
-  if (a.mask) marks += `<path d="M ${L - 4} ${ey + 4} Q ${cx - w * .5} ${ey - 10} ${cx} ${ey + 2} Q ${cx + w * .5} ${ey - 10} ${R + 4} ${ey + 4} L ${R + 4} ${bottom + 4} L ${L - 4} ${bottom + 4} Z" fill="${a.mask}"/>`;
-  if (a.face) marks += `<path d="M ${cx} ${ey + w * .9} C ${cx - w * 1.1} ${ey + w * .2}, ${cx - w * .7} ${ey - w * .75}, ${cx} ${ey - w * .3} C ${cx + w * .7} ${ey - w * .75}, ${cx + w * 1.1} ${ey + w * .2}, ${cx} ${ey + w * .9} Z" fill="${a.face}"/>`;
-  if (a.cheeks) marks += [-1, 1].map(k => `<ellipse cx="${cx + k * (exs + 6)}" cy="${my + 2}" rx="${w * .34}" ry="${w * .26}" fill="${a.cheeks}"/>`).join('') + `<ellipse cx="${cx}" cy="${bottom - 8}" rx="${w * .5}" ry="${w * .3}" fill="${a.cheeks}"/>`;
-  if (a.muzzle) marks += `<ellipse cx="${cx}" cy="${my + 1}" rx="${w * .34}" ry="${w * .24}" fill="${a.muzzle}"/>`;
-  if (a.patches) marks += [-1, 1].map(k => `<ellipse cx="${cx + k * exs}" cy="${ey + 1}" rx="${10 * big}" ry="${12 * big}" fill="${a.patches}" transform="rotate(${k * -20} ${cx + k * exs} ${ey})"/>`).join('');
-
-  // Ropa del cuerpo (debajo de la cara, recortada al cuerpo)
-  const neckY = my + 6 * big;
-  let clothes = '';
-  if (wear.body === 'camiseta') clothes += `<rect x="${L - 4}" y="${neckY}" width="${w * 2 + 8}" height="${bottom - neckY + 6}" fill="#6EC3FF"/>${[0, 1, 2, 3].map(i => `<rect x="${L - 4}" y="${neckY + 6 + i * 12}" width="${w * 2 + 8}" height="5" fill="#FFFFFF" opacity=".85"/>`).join('')}`;
-  if (wear.body === 'sueter') clothes += `<rect x="${L - 4}" y="${neckY}" width="${w * 2 + 8}" height="${bottom - neckY + 6}" fill="#E8456B"/><rect x="${L - 4}" y="${neckY}" width="${w * 2 + 8}" height="6" fill="#C7304F"/><path d="M ${cx} ${neckY + 26} c -9 -8 -9 -16 -3 -17 c 2 0 3 1 3 3 c 0 -2 1 -3 3 -3 c 6 1 6 9 -3 17 z" fill="#FFF0F4"/>`;
-
-  // Cara
-  const ink = a.patches ? '#FFFFFF' : LINE;
-  let face = '';
-  if (happy) face += [-1, 1].map(k => `<path d="M ${cx + k * exs - 6 * big} ${ey + 2} q ${6 * big} ${-8 * big} ${12 * big} 0" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`).join('');
-  else if (sleep) face += [-1, 1].map(k => `<path d="M ${cx + k * exs - 6} ${ey} h 12" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/>`).join('');
-  else face += [-1, 1].map(k => `<g class="pa-blink"><circle cx="${cx + k * exs}" cy="${ey}" r="${(hungry ? 6.5 : 5) * big}" fill="${ink}"/>${a.patches ? '' : `<circle cx="${cx + k * exs + 1.7}" cy="${ey - 2}" r="${1.8 * big}" fill="#fff"/>`}</g>`).join('');
-  if (sad) face += [-1, 1].map(k => `<path d="M ${cx + k * exs - k * 7} ${ey - 14} l ${k * 12} 4" stroke="${LINE}" stroke-width="3" stroke-linecap="round"/>`).join('') + `<path class="pa-tear" d="M ${cx - exs} ${ey + 8} q -4 7 0 9 q 4 -2 0 -9 z" fill="${TEAR}"/>`;
-  face += [-1, 1].map(k => `<ellipse cx="${cx + k * (exs + 10)}" cy="${ey + 10}" rx="7" ry="4" fill="${BLUSH}" opacity="${sad ? .35 : .8}"/>`).join('');
-  if (a.bigNose) face += `<ellipse cx="${cx}" cy="${ey + 8}" rx="${7 * big}" ry="${9 * big}" fill="${a.bigNose}"/>`;
-  else if (a.nose) face += `<ellipse cx="${cx}" cy="${my - 6}" rx="4" ry="3" fill="${a.nose}"/>`;
-  if (a.whiskers) face += [-1, 1].map(k => `<path d="M ${cx + k * 9} ${my - 3} l ${k * 14} -3 M ${cx + k * 9} ${my} l ${k * 14} 2" stroke="${LINE}" stroke-width="1.6" opacity=".6" stroke-linecap="round"/>`).join('');
-  if (a.beak) face += hungry ? `<path d="M ${cx - 7} ${my - 4} L ${cx + 7} ${my - 4} L ${cx} ${my + 1} Z" fill="${a.beak}" ${st}/><path d="M ${cx - 6} ${my + 3} L ${cx + 6} ${my + 3} L ${cx} ${my + 9} Z" fill="${a.beak}" ${st}/>` : `<path d="M ${cx - 7} ${my - 3} L ${cx + 7} ${my - 3} L ${cx} ${my + 5} Z" fill="${a.beak}" ${st}/>`;
-  else if (happy) face += `<path d="M ${cx - 6} ${my - 2} q 3 4 6 0 q 3 4 6 0" stroke="${LINE}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  else if (hungry) face += `<ellipse cx="${cx}" cy="${my + 1}" rx="4" ry="5" fill="${LINE}"/><path d="M ${cx + 6} ${my} q 2 7 0 10" stroke="${TEAR}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  else if (sad) face += `<path d="M ${cx - 6} ${my + 3} q 6 -6 12 0" stroke="${LINE}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  else face += `<path d="M ${cx - 3} ${my} h 6" stroke="${LINE}" stroke-width="3" stroke-linecap="round"/><circle cx="${cx + 11}" cy="${my - 1}" r="6" fill="rgba(170,215,255,.35)" stroke="#AAD7FF" stroke-width="2"/>`;
-  const wings = a.wings ? [-1, 1].map(k => `<path d="M ${cx + k * (w - 2)} ${ey + 14} q ${k * 16} 10 ${k * 6} 30 q ${k * -8} -6 ${k * -8} -24 z" fill="${a.fill}" ${st}/>`).join('') : '';
-
-  // Accesorios de cuello, cara y cabeza
-  let acc = '';
-  if (wear.neck === 'bufanda') acc += `<path d="M ${L + 2} ${neckY - 2} Q ${cx} ${neckY + 10} ${R - 2} ${neckY - 2} L ${R - 2} ${neckY + 8} Q ${cx} ${neckY + 20} ${L + 2} ${neckY + 8} Z" fill="#7B5CFF" ${st}/><path d="M ${cx + w * .3} ${neckY + 8} l 4 24 l 10 -2 l -4 -22 z" fill="#7B5CFF" ${st}/>`;
-  if (wear.neck === 'corbatin') acc += `<path d="M ${cx} ${neckY + 2} l -14 -8 l 0 16 z M ${cx} ${neckY + 2} l 14 -8 l 0 16 z" fill="#E8456B" ${st}/><circle cx="${cx}" cy="${neckY + 2}" r="4" fill="#C7304F" ${st}/>`;
-  if (wear.neck === 'collar') acc += `<path d="M ${cx - w * .7} ${neckY - 4} Q ${cx} ${neckY + 10} ${cx + w * .7} ${neckY - 4}" stroke="#E8456B" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="${cx}" cy="${neckY + 8}" r="6" fill="#FFC93D" ${st}/><circle cx="${cx}" cy="${neckY + 10}" r="1.6" fill="${LINE}"/>`;
-  if (wear.face === 'lentes' && !sleep) acc += `<g fill="rgba(255,255,255,.2)" ${st.replace('3.5', '3')}><circle cx="${cx - exs}" cy="${ey}" r="${10 * big}"/><circle cx="${cx + exs}" cy="${ey}" r="${10 * big}"/></g><path d="M ${cx - exs + 10 * big} ${ey} h ${2 * exs - 20 * big}" stroke="${LINE}" stroke-width="3"/>`;
-  if (wear.face === 'gafas') acc += `<g fill="${LINE}"><rect x="${cx - exs - 12 * big}" y="${ey - 7 * big}" width="${24 * big}" height="${14 * big}" rx="6"/><rect x="${cx + exs - 12 * big}" y="${ey - 7 * big}" width="${24 * big}" height="${14 * big}" rx="6"/></g><path d="M ${cx - exs + 12 * big} ${ey - 2} h ${2 * exs - 24 * big}" stroke="${LINE}" stroke-width="3"/><path d="M ${cx - exs - 7} ${ey - 3} l 5 -2 M ${cx + exs - 7} ${ey - 3} l 5 -2" stroke="#fff" stroke-width="2" opacity=".7" stroke-linecap="round"/>`;
-  const hy = a.ear === 'bunny' ? top + 2 : top + 4;
-  if (wear.head === 'mono') acc += `<g transform="translate(${cx - w * .45} ${hy + 4}) rotate(-15)"><path d="M 0 0 l -16 -10 l 0 20 z M 0 0 l 16 -10 l 0 20 z" fill="#FF7FA8" ${st}/><circle r="5" fill="#E8456B" ${st}/></g>`;
-  if (wear.head === 'flor') acc += `<g transform="translate(${cx + w * .45} ${hy + 4})">${[0, 72, 144, 216, 288].map(r => `<ellipse cx="0" cy="-8" rx="5.5" ry="8" fill="#FFFFFF" ${st.replace('3.5', '2.5')} transform="rotate(${r})"/>`).join('')}<circle r="5" fill="#FFC93D" ${st.replace('3.5', '2.5')}/></g>`;
-  if (wear.head === 'gorrito') acc += `<g transform="rotate(-12 ${cx} ${hy})"><path d="M ${cx - 15} ${hy + 4} L ${cx} ${hy - 32} L ${cx + 15} ${hy + 4} Z" fill="#7B5CFF" ${st}/><path d="M ${cx - 10} ${hy - 8} L ${cx + 10} ${hy - 8} M ${cx - 5} ${hy - 20} L ${cx + 5} ${hy - 20}" stroke="#FFB547" stroke-width="4"/><circle cx="${cx}" cy="${hy - 33}" r="5.5" fill="#FF5C8A" ${st.replace('3.5', '2.5')}/></g>`;
-  if (wear.head === 'sombrero') acc += `<ellipse cx="${cx}" cy="${hy + 4}" rx="${w * .9}" ry="8" fill="#F2D48B" ${st}/><path d="M ${cx - w * .45} ${hy + 3} C ${cx - w * .45} ${hy - 22}, ${cx + w * .45} ${hy - 22}, ${cx + w * .45} ${hy + 3} Z" fill="#F2D48B" ${st}/><path d="M ${cx - w * .44} ${hy - 2} Q ${cx} ${hy + 2} ${cx + w * .44} ${hy - 2}" stroke="#E8456B" stroke-width="5" fill="none"/>`;
-  if (wear.head === 'corona') acc += `<path d="M ${cx - 17} ${hy + 4} L ${cx - 19} ${hy - 16} L ${cx - 8} ${hy - 6} L ${cx} ${hy - 21} L ${cx + 8} ${hy - 6} L ${cx + 19} ${hy - 16} L ${cx + 17} ${hy + 4} Z" fill="#FFC93D" ${st}/><circle cx="${cx}" cy="${hy - 4}" r="3" fill="#FF5C8A"/>`;
-
-  const legend = stage >= 5 ? [[-1, .2], [1, .6], [-.8, 1.1]].map(([k, d]) => `<path class="pa-spark" style="animation-delay:${d}s" d="M ${cx + k * (w + 14)} ${top + 20 + d * 30} l 2 -6 l 2 6 l 6 2 l -6 2 l -2 6 l -2 -6 l -6 -2 z" fill="#FFE07A"/>`).join('') : '';
-  const squash = sad ? `transform="translate(${cx} ${bottom}) scale(1.04 .95) translate(${-cx} ${-bottom})"` : '';
-  return `<defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>
-    <ellipse cx="80" cy="146" rx="${w}" ry="5" fill="#000" opacity=".22"/>${legend}
-    <g class="${sleep || sad ? '' : 'pa-squish'}" ${squash}>${ears}${wings}<path d="${body}" fill="${a.fill}"/>
-      <g clip-path="url(#${id})">${marks}${clothes}</g><path d="${body}" fill="none" ${st}/>${face}${acc}</g>
-    ${sleep ? `<text class="pa-z" x="${cx + w - 4}" y="${top + 6}" font-family="Sora, sans-serif" font-weight="800" font-size="16" fill="#C9B8FF">z</text><text class="pa-z" style="animation-delay:1s" x="${cx + w + 8}" y="${top - 6}" font-family="Sora, sans-serif" font-weight="800" font-size="12" fill="#C9B8FF">z</text>` : ''}`;
+  if (a.stripe) marks += `<path d="M73 36 l 2 10 M80 34 v 12 M87 36 l -2 10" stroke="${a.stripe}" stroke-width="3.6" stroke-linecap="round"/>`;
+  if (a.patch) marks += `<ellipse cx="99" cy="78" rx="16" ry="14" fill="${a.patch}"/>`;
+  if (a.mask) marks += `<path d="M30 88 C 48 76, 68 84, 80 92 C 92 84, 112 76, 130 88 L130 120 L30 120 Z" fill="${a.mask}"/>`;
+  if (a.face) marks += `<path d="M80 112 C 38 106, 34 60, 60 50 C 70 47, 77 53, 80 61 C 83 53, 90 47, 100 50 C 126 60, 122 106, 80 112 Z" fill="${a.face}"/>`;
+  if (a.patches) marks += [-1, 1].map(k2 => `<ellipse cx="${80 + k2 * 18}" cy="81" rx="12" ry="14" fill="${a.patches}" transform="rotate(${k2 * -22} ${80 + k2 * 18} 81)"/>`).join('');
+  const cheeks = a.cheeks ? [-1, 1].map(k2 => `<ellipse cx="${80 + k2 * 36}" cy="98" rx="15" ry="12" fill="${a.cheeks}" ${st}/>`).join('') : '';
+  const headS = `${earsBack(a, ol, mood)}<ellipse cx="80" cy="74" rx="46" ry="40" fill="${a.fill}"/>
+    <g clip-path="url(#${id}h)">${marks}<ellipse cx="80" cy="74" rx="46" ry="40" fill="url(#${id}g)"/></g>
+    <ellipse cx="80" cy="74" rx="46" ry="40" fill="none" ${st}/>${cheeks}${earsFront(a, ol, mood)}${faceSVG(a, ol, mood)}`;
+  const acc = ['neck', 'face', 'head'].map(s => (s === 'face' && sleep) ? '' : CLOTH[wearOn[s]]?.() || '').join('');
+  // Efectos
+  let fx = '';
+  if (mood === 'amor') fx += [[34, 44, 0], [124, 34, .5], [118, 70, 1]].map(([x, y, d]) => `<g class="pa-heartup" style="animation-delay:${d}s">${HEART(x, y, 1, '#FF4D7E')}</g>`).join('');
+  if (sleep) fx += `<text class="pa-z" x="122" y="42" font-family="Sora, sans-serif" font-weight="800" font-size="18" fill="#B9A6F5">z</text><text class="pa-z" style="animation-delay:1.1s" x="134" y="26" font-family="Sora, sans-serif" font-weight="800" font-size="13" fill="#B9A6F5">z</text>`;
+  if (stage >= 5) fx += [[30, 60, .2], [132, 74, .7], [40, 120, 1.2], [126, 124, 1.6]].map(([x, y, d]) => `<path class="pa-spark" style="animation-delay:${d}s" d="M${x} ${y - 7} l 2 5 l 5 2 l -5 2 l -2 5 l -2 -5 l -5 -2 l 5 -2 z" fill="#FFE07A"/>`).join('');
+  const anim = sleep ? 'pa-breathe' : mood === 'triste' || mood === 'aburrido' ? 'pa-breathe slow' : mood === 'amor' ? 'pa-wiggle' : 'pa-squish';
+  return `<defs><radialGradient id="${id}g" cx=".32" cy=".22" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <clipPath id="${id}h">${head}</clipPath><clipPath id="${id}b">${body}</clipPath></defs>
+    <ellipse cx="80" cy="147" rx="${34 * k}" ry="${5 * k + 1}" fill="#000" opacity=".2"/>
+    <g transform="translate(80 146) scale(${k}) translate(-80 -146)"><g class="${anim}" style="transform-origin:80px 146px">${bodyS}${headS}${acc}</g>${fx}</g>`;
 }
 
-/* ---------- Escenario ---------- */
+/* ---------- Casita ---------- */
 export const timeOfDay = (h = new Date().getHours()) => h >= 6 && h < 17 ? 'dia' : h >= 17 && h < 19 ? 'tarde' : 'noche';
-export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = false, time = timeOfDay(), label = 'Su mascota' } = {}) {
-  const sky = { dia: ['#9ED8FF', '#DDF2FF'], tarde: ['#FF9478', '#FFD69A'], noche: ['#1E1640', '#3A2A6E'] }[time];
-  const ground = { dia: '#A6DB86', tarde: '#D2AA68', noche: '#3E5A4A' }[time];
-  const gid = 'sk' + (++uidN);
-  let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>
-    <rect width="200" height="200" fill="url(#${gid})"/>`;
-  if (time === 'dia') s += `<circle cx="165" cy="34" r="15" fill="#FFE07A"/><g fill="#fff" opacity=".9"><ellipse cx="44" cy="36" rx="18" ry="8"/><ellipse cx="57" cy="31" rx="11" ry="8"/></g>`;
-  if (time === 'tarde') s += `<circle cx="160" cy="120" r="22" fill="#FFE07A" opacity=".9"/>`;
-  if (time === 'noche') { s += `<circle cx="162" cy="34" r="13" fill="#FFF3C4"/><circle cx="168" cy="29" r="12" fill="#2A1F58"/>`; for (const [x, y] of [[22, 24], [58, 46], [96, 18], [122, 58], [34, 78], [182, 80], [76, 84]]) s += `<circle cx="${x}" cy="${y}" r="1.4" fill="#fff"/>`; }
-  s += `<path d="M0 148 Q 50 136 100 146 T 200 140 V200 H0 Z" fill="${ground}"/>`;
-  // Cuarto
-  if (wear.room === 'luces') s += `<path d="M 6 18 Q 100 46 194 18" stroke="#3B2A3A" stroke-width="1.5" fill="none"/>${[20, 44, 70, 100, 130, 156, 180].map((x, i) => `<circle class="pa-twinkle" style="animation-delay:${i * .3}s" cx="${x}" cy="${18 + Math.sin(x / 200 * Math.PI) * 26 + 6}" r="4" fill="${['#FF5C8A', '#FFE07A', '#7FE0B0', '#8FD3FF'][i % 4]}"/>`).join('')}`;
-  if (wear.room === 'globos') s += `<g class="pa-float"><path d="M 26 92 q -2 30 6 56" stroke="#3B2A3A" stroke-width="1.2" fill="none"/><ellipse cx="26" cy="80" rx="12" ry="14" fill="#FF5C8A" stroke="#3B2A3A" stroke-width="2"/><path d="M 44 98 q 0 26 -8 50" stroke="#3B2A3A" stroke-width="1.2" fill="none"/><ellipse cx="44" cy="86" rx="11" ry="13" fill="#FFB547" stroke="#3B2A3A" stroke-width="2"/></g>`;
-  if (wear.room === 'planta') s += `<path d="M 14 186 h 26 l -4 -24 h -18 z" fill="#E07F4E" stroke="#3B2A3A" stroke-width="2.5" stroke-linejoin="round"/><path d="M 27 162 q -14 -16 -8 -34 q 10 10 8 34 q 4 -22 16 -28 q 2 18 -16 28" fill="#5DBB6A" stroke="#3B2A3A" stroke-width="2.5" stroke-linejoin="round"/>`;
-  if (wear.room === 'cojin') s += `<ellipse cx="100" cy="186" rx="66" ry="12" fill="#FF8FA8" stroke="#3B2A3A" stroke-width="2.5"/><path d="M 44 184 q 56 10 112 0" stroke="#FFFFFF" stroke-width="2" fill="none" opacity=".6"/>`;
-  // Mascota (encima del cojín) y platito
-  s += `<g transform="translate(20 ${wear.room === 'cojin' ? 22 : 28})"><g class="pa-pet">${petSVG({ species, mood, stage, wear, egg, ready })}</g></g>`;
-  if (!egg) s += `${fed ? `<ellipse cx="170" cy="178" rx="13" ry="4" fill="#C8763A"/><circle cx="164" cy="176" r="3" fill="#A65A26"/><circle cx="172" cy="175" r="3" fill="#B86A30"/><circle cx="178" cy="177" r="2.6" fill="#A65A26"/>` : ''}
-    <path d="M 154 178 q 16 14 32 0 z" fill="#FF5C8A" stroke="#3B2A3A" stroke-width="2"/><rect x="153" y="176.5" width="34" height="3" rx="1.5" fill="#FF8FA8"/>`;
+// Clima de Open-Meteo (weather_code): despejado, nublado, niebla, lluvia, nieve, tormenta
+export const weatherKind = code => code == null ? null : code <= 1 ? 'sol' : code <= 3 ? 'nubes' : code <= 48 ? 'niebla' : code >= 95 ? 'tormenta' : (code >= 71 && code <= 77) || code === 85 || code === 86 ? 'nieve' : 'lluvia';
+const WALL = { '': ['#FBEFE6', null], rayas: ['#FFE3EC', 'rayas'], ladrillo: ['#E8B79E', 'ladrillo'], paredestrellas: ['#2F3A6B', 'estrellas'], madera: ['#E6C29B', 'madera'], nubes: ['#CDE9FF', 'nubes'] };
+const FLOOR = { '': '#D9A877', baldosa: '#EDEAF2', alfombrado: '#6F8FD8', cesped: '#8FCF6E', marmol: '#F4F1EC' };
+function wallSVG(id) {
+  const [c, p] = WALL[id] || WALL[''];
+  let s = `<rect width="200" height="152" fill="${c}"/>`;
+  if (p === 'rayas') s += [...Array(10)].map((_, i) => `<rect x="${i * 20 + 6}" y="0" width="8" height="152" fill="#FFF6F9"/>`).join('');
+  if (p === 'ladrillo') for (let r = 0; r < 8; r++) for (let c2 = -1; c2 < 7; c2++) s += `<rect x="${c2 * 32 + (r % 2) * 16 + 2}" y="${r * 19 + 2}" width="29" height="16" rx="2" fill="#D99B80"/>`;
+  if (p === 'estrellas') s += [[20, 30], [60, 16], [96, 40], [40, 70], [90, 100], [24, 120], [60, 132], [110, 120]].map(([x, y]) => STAR(x, y, 4, '#FFE07A')).join('');
+  if (p === 'madera') s += [...Array(9)].map((_, i) => `<rect x="${i * 23}" y="0" width="2" height="152" fill="#C99A6E"/>`).join('');
+  if (p === 'nubes') s += [[30, 40], [90, 20], [60, 100], [20, 130], [100, 80]].map(([x, y]) => `<g fill="#fff" opacity=".9"><ellipse cx="${x}" cy="${y}" rx="14" ry="6"/><ellipse cx="${x + 8}" cy="${y - 4}" rx="8" ry="6"/></g>`).join('');
+  return s;
+}
+function floorSVG(id) {
+  const c = FLOOR[id] || FLOOR[''];
+  let s = `<rect y="150" width="200" height="50" fill="${c}"/>`;
+  if (!id) s += [0, 1, 2].map(i => `<path d="M0 ${162 + i * 13} H200" stroke="#C4915F" stroke-width="1.4"/>`).join('') + [30, 90, 150, 60, 120, 180].map((x, i) => `<path d="M${x} ${i < 3 ? 150 : 163} v 12" stroke="#C4915F" stroke-width="1.4"/>`).join('');
+  if (id === 'baldosa') s += [...Array(10)].map((_, i) => `<path d="M${i * 22} 150 v 50" stroke="#D3CEDC" stroke-width="1.2"/>`).join('') + `<path d="M0 172 H200" stroke="#D3CEDC" stroke-width="1.2"/>`;
+  if (id === 'cesped') s += [...Array(24)].map((_, i) => `<path d="M${i * 9 + 3} 200 l 2 -8 l 2 8" fill="#6FB552"/>`).join('');
+  if (id === 'marmol') s += `<path d="M10 160 q 30 10 50 4 t 60 12 M90 190 q 30 -8 60 0" stroke="#D9D2C7" stroke-width="1.4" fill="none"/>`;
+  return s + `<rect y="148" width="200" height="5" fill="#fff" opacity=".55"/>`;
+}
+function windowSVG({ time, weather, wear, xmas }) {
+  const sky = { dia: ['#8FD1FF', '#D7F0FF'], tarde: ['#FF9478', '#FFD69A'], noche: ['#1E1640', '#3A2A6E'] }[time];
+  const w = weatherKind(weather?.code), gray = w === 'nubes' || w === 'lluvia' || w === 'tormenta' || w === 'niebla';
+  let s = `<rect x="130" y="26" width="54" height="58" rx="4" fill="${gray && time !== 'noche' ? '#AFC4D6' : sky[1]}"/><rect x="130" y="26" width="54" height="30" rx="4" fill="${gray && time !== 'noche' ? '#9DB2C6' : sky[0]}" opacity=".9"/>`;
+  if (time === 'noche') s += `<circle cx="168" cy="42" r="8" fill="#FFF3C4"/><circle cx="172" cy="39" r="7" fill="#2A1F58"/>` + [[140, 36], [150, 60], [176, 66], [142, 74]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" fill="#fff"/>`).join('');
+  else if (!gray) s += `<circle cx="168" cy="${time === 'tarde' ? 64 : 42}" r="9" fill="#FFE07A"/>`;
+  if (gray || w === 'nubes') s += `<g fill="#fff" opacity=".9"><ellipse cx="148" cy="44" rx="12" ry="5.5"/><ellipse cx="156" cy="40" rx="8" ry="6"/><ellipse cx="170" cy="56" rx="10" ry="4.5"/></g>`;
+  if (w === 'lluvia' || w === 'tormenta') s += `<g class="pa-rain">${[[140, 50], [152, 58], [164, 48], [176, 60], [146, 68], [170, 72]].map(([x, y]) => `<path d="M${x} ${y} l -2 6" stroke="#5B8CC9" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>`;
+  if (w === 'tormenta') s += `<path d="M160 46 l -5 10 h 5 l -4 10" fill="none" stroke="#FFE07A" stroke-width="2"/>`;
+  if (w === 'nieve' || xmas) s += `<g class="pa-snowfall">${[[138, 40], [150, 54], [162, 36], [174, 50], [144, 70], [168, 74], [180, 64]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`).join('')}</g>`;
+  s += `<rect x="130" y="26" width="54" height="58" rx="4" fill="none" stroke="#FFFFFF" stroke-width="5"/><path d="M157 26 V84 M130 55 H184" stroke="#FFFFFF" stroke-width="3.5"/><rect x="126" y="82" width="62" height="6" rx="3" fill="#E9D7C4"/>`;
+  if (wear.ventana === 'cortinarosa' || wear.ventana === 'cortinaazul') { const c = wear.ventana === 'cortinarosa' ? '#FF9DB8' : '#7FB5EA'; s += `<path d="M122 20 H192" stroke="#B48A64" stroke-width="3" stroke-linecap="round"/><path d="M124 22 C 132 40, 126 70, 134 88 L124 88 Z M190 22 C 182 40, 188 70, 180 88 L190 88 Z" fill="${c}" stroke="${shade(c, .25)}" stroke-width="1.6"/>`; }
+  if (wear.ventana === 'macetero') s += `<rect x="134" y="78" width="46" height="9" rx="2" fill="#E07F4E"/>${[140, 152, 164, 176].map((x, i) => `<circle cx="${x}" cy="75" r="4" fill="${['#FF5C8A', '#FFD84D', '#B99CFF', '#FF8FA8'][i]}"/>`).join('')}`;
+  if (weather?.temp != null) s += `<rect x="141" y="90" width="32" height="13" rx="6.5" fill="#fff" opacity=".85"/><text x="157" y="100" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="9" fill="#4A3346">${Math.round(weather.temp)}°</text>`;
+  return s;
+}
+const ROOM = {
+  cuadrocorazon: () => `<rect x="22" y="34" width="38" height="32" rx="3" fill="#FFF8EC" stroke="#B48A64" stroke-width="3"/>${HEART(41, 44, 1.1, '#FF4D7E')}`,
+  paisaje: () => `<rect x="22" y="34" width="38" height="32" rx="3" fill="#BFE6FF" stroke="#B48A64" stroke-width="3"/><path d="M24 62 L36 46 L44 56 L50 50 L58 62 Z" fill="#6FB552"/><circle cx="50" cy="42" r="3.5" fill="#FFE07A"/>`,
+  luna: () => `<rect x="22" y="34" width="38" height="32" rx="3" fill="#2A2458" stroke="#B48A64" stroke-width="3"/><circle cx="36" cy="48" r="7" fill="#FFF3C4"/><circle cx="39" cy="46" r="6" fill="#2A2458"/>${STAR(50, 44, 3, '#FFE07A')}${STAR(48, 58, 2.4, '#FFE07A')}`,
+  dorado: () => `<rect x="20" y="32" width="42" height="36" rx="3" fill="#FFF3C4" stroke="#E0A000" stroke-width="4.5"/>${STAR(41, 50, 10, '#FFC93D', 'stroke="#E0A000" stroke-width="1.6"')}`,
+  banderines: () => `<path d="M0 8 Q 100 30 200 8" stroke="#8A6A4E" stroke-width="1.4" fill="none"/>${[14, 38, 62, 86, 110, 134, 158, 182].map((x, i) => { const y = 8 + Math.sin(x / 200 * Math.PI) * 18; return `<path d="M${x - 8} ${y} L${x + 8} ${y} L${x} ${y + 13} Z" fill="${['#FF5C8A', '#FFD84D', '#7FD3FF', '#8FE0A6'][i % 4]}"/>`; }).join('')}`,
+  luces: () => `<path d="M0 8 Q 100 34 200 8" stroke="#3B2A3A" stroke-width="1.3" fill="none"/>${[16, 40, 64, 88, 112, 136, 160, 184].map((x, i) => `<circle class="pa-twinkle" style="animation-delay:${i * .3}s" cx="${x}" cy="${8 + Math.sin(x / 200 * Math.PI) * 22 + 5}" r="3.8" fill="${['#FF5C8A', '#FFE07A', '#7FE0B0', '#8FD3FF'][i % 4]}"/>`).join('')}`,
+  colgantes: () => [[30, 26], [70, 38], [110, 22], [150, 34]].map(([x, y], i) => `<path d="M${x} 0 V${y - 6}" stroke="#B9A6F5" stroke-width="1.2"/><g class="pa-float" style="animation-delay:${i * .4}s">${STAR(x, y, 7, '#FFE07A')}</g>`).join(''),
+  guirnalda: () => `<path d="M0 6 Q 100 32 200 6" stroke="#2E7D4F" stroke-width="8" fill="none" stroke-linecap="round"/>${[20, 60, 100, 140, 180].map((x, i) => `<circle cx="${x}" cy="${6 + Math.sin(x / 200 * Math.PI) * 20 + 4}" r="4" fill="${i % 2 ? '#FFD84D' : '#E63946'}"/>`).join('')}`,
+  cactus: () => `<path d="M16 186 h 22 l -3 -16 h -16 z" fill="#E07F4E" stroke="#4A3346" stroke-width="2"/><rect x="22" y="138" width="10" height="34" rx="5" fill="#5DBB6A" stroke="#4A3346" stroke-width="2"/><path d="M22 156 h -5 v -9" stroke="#5DBB6A" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="27" cy="137" r="3" fill="#FF8FA8"/>`,
+  planta: () => `<path d="M12 188 h 28 l -4 -22 h -20 z" fill="#E07F4E" stroke="#4A3346" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 166 q -16 -18 -8 -38 q 12 12 8 38 q 4 -24 18 -30 q 2 20 -18 30" fill="#5DBB6A" stroke="#4A3346" stroke-width="2.2" stroke-linejoin="round"/>`,
+  lampara: () => `<rect x="24" y="118" width="4" height="66" fill="#8A6A4E"/><ellipse cx="26" cy="186" rx="12" ry="4" fill="#8A6A4E"/><path d="M12 120 L40 120 L34 100 L18 100 Z" fill="#FFD27A" stroke="#4A3346" stroke-width="2"/><ellipse class="pa-twinkle" cx="26" cy="128" rx="18" ry="6" fill="#FFF1B8" opacity=".5"/>`,
+  estante: () => `<rect x="6" y="110" width="42" height="76" rx="3" fill="#C99A6E" stroke="#4A3346" stroke-width="2"/><path d="M6 136 h 42 M6 160 h 42" stroke="#4A3346" stroke-width="2"/>${[[10, '#FF5C8A'], [16, '#7FB5EA'], [22, '#FFD84D'], [30, '#8FE0A6']].map(([x, c]) => `<rect x="${x}" y="116" width="5" height="19" fill="${c}"/>`).join('')}${[[12, '#B99CFF'], [19, '#FF8FA8'], [36, '#7FD3FF']].map(([x, c]) => `<rect x="${x}" y="141" width="6" height="18" fill="${c}"/>`).join('')}`,
+  trofeo: () => `<rect x="18" y="176" width="18" height="10" fill="#8A6A4E"/><path d="M14 146 h 26 v 6 c 0 10 -6 16 -13 16 c -7 0 -13 -6 -13 -16 z" fill="#FFC93D" stroke="#B88A00" stroke-width="2"/><rect x="24" y="166" width="6" height="10" fill="#FFC93D"/>${STAR(27, 154, 5, '#fff')}`,
+  globos: () => `<g class="pa-float"><path d="M168 112 q -2 34 6 70" stroke="#4A3346" stroke-width="1.1" fill="none"/><ellipse cx="168" cy="98" rx="13" ry="15" fill="#FF5C8A" stroke="#4A3346" stroke-width="2"/><path d="M184 118 q 0 30 -8 64" stroke="#4A3346" stroke-width="1.1" fill="none"/><ellipse cx="184" cy="104" rx="11" ry="13" fill="#FFB547" stroke="#4A3346" stroke-width="2"/></g>`,
+  rascador: () => `<rect x="160" y="120" width="10" height="66" fill="#E9D1A8" stroke="#4A3346" stroke-width="2"/><rect x="152" y="112" width="34" height="10" rx="4" fill="#B99CFF" stroke="#4A3346" stroke-width="2"/><rect x="150" y="180" width="40" height="8" rx="3" fill="#B99CFF" stroke="#4A3346" stroke-width="2"/><path d="M180 122 v 14" stroke="#4A3346" stroke-width="1.2"/><circle cx="180" cy="139" r="4" fill="#FF5C8A"/>`,
+  pecera: () => `<rect x="152" y="170" width="40" height="16" fill="#B48A64" stroke="#4A3346" stroke-width="2"/><ellipse cx="172" cy="152" rx="20" ry="18" fill="rgba(143,211,255,.55)" stroke="#4A3346" stroke-width="2"/><g class="pa-swim"><path d="M166 152 q 6 -6 12 0 q -6 6 -12 0 z M166 152 l -5 -4 v 8 z" fill="#FF9C55"/></g><circle cx="182" cy="144" r="1.6" fill="#fff"/>`,
+  arbolito: () => `<rect x="168" y="172" width="8" height="12" fill="#8A6A4E"/><path d="M172 104 L192 140 H182 L194 166 H150 L162 140 H152 Z" fill="#2E9E5B" stroke="#1F6E3E" stroke-width="2" stroke-linejoin="round"/>${STAR(172, 104, 6, '#FFD84D')}${[[164, 136, '#E63946'], [180, 132, '#FFD84D'], [160, 158, '#7FD3FF'], [184, 156, '#E63946'], [172, 148, '#FF8FA8']].map(([x, y, c], i) => `<circle class="pa-twinkle" style="animation-delay:${i * .35}s" cx="${x}" cy="${y}" r="3" fill="${c}"/>`).join('')}`,
+  bola: () => `<rect x="160" y="176" width="24" height="10" rx="3" fill="#8A6A4E"/><circle cx="172" cy="160" r="17" fill="rgba(200,180,255,.45)" stroke="#4A3346" stroke-width="2"/><g class="pa-twinkle">${STAR(168, 156, 4, '#fff')}${STAR(178, 164, 3, '#FFE07A')}</g>`,
+  pelota: () => `<circle cx="44" cy="188" r="8" fill="#FF5C8A" stroke="#4A3346" stroke-width="2"/><path d="M36 188 h 16 M44 180 c 4 4 4 12 0 16" stroke="#fff" stroke-width="2" fill="none"/>`,
+  ovillo: () => `<circle cx="44" cy="188" r="8" fill="#B99CFF" stroke="#4A3346" stroke-width="2"/><path d="M38 184 q 6 6 12 0 M37 190 q 7 5 14 0" stroke="#8C6BE0" stroke-width="1.6" fill="none"/><path d="M52 190 q 10 4 18 -2" stroke="#B99CFF" stroke-width="2" fill="none"/>`,
+  peluche: () => `<circle cx="38" cy="180" r="6" fill="#C9946E" stroke="#4A3346" stroke-width="1.8"/><circle cx="50" cy="180" r="6" fill="#C9946E" stroke="#4A3346" stroke-width="1.8"/><circle cx="44" cy="186" r="10" fill="#C9946E" stroke="#4A3346" stroke-width="2"/><circle cx="40.5" cy="185" r="1.4" fill="#4A3346"/><circle cx="47.5" cy="185" r="1.4" fill="#4A3346"/><ellipse cx="44" cy="190" rx="3.4" ry="2.4" fill="#F0D6BA"/>`,
+};
+function rugSVG(id) {
+  if (id === 'redonda') return `<ellipse cx="100" cy="180" rx="62" ry="13" fill="#B99CFF" stroke="#8C6BE0" stroke-width="2"/><ellipse cx="100" cy="180" rx="48" ry="9" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  if (id === 'alfcorazon') return `<path d="M100 194 C 46 186, 52 164, 74 168 C 86 170, 96 172, 100 176 C 104 172, 114 170, 126 168 C 148 164, 154 186, 100 194 Z" fill="#FF8FA8" stroke="#E8456B" stroke-width="2"/>`;
+  if (id === 'arcoiris') return ['#FF5C8A', '#FFB547', '#FFE07A', '#8FE0A6', '#7FB5EA'].map((c, i) => `<ellipse cx="100" cy="180" rx="${64 - i * 9}" ry="${14 - i * 2}" fill="${c}"/>`).join('');
+  return '';
+}
+function bedSVG(id) {
+  if (id === 'cojin') return `<ellipse cx="100" cy="178" rx="54" ry="11" fill="#FF8FA8" stroke="#4A3346" stroke-width="2.2"/><path d="M52 176 q 48 9 96 0" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>`;
+  if (id === 'canasta') return `<path d="M44 168 C 46 190, 154 190, 156 168 Z" fill="#D9A15F" stroke="#4A3346" stroke-width="2.2"/><path d="M50 176 h 100 M54 184 h 92" stroke="#B88044" stroke-width="2"/><ellipse cx="100" cy="168" rx="56" ry="7" fill="#F7E0C0" stroke="#4A3346" stroke-width="2"/>`;
+  if (id === 'camita') return `<rect x="40" y="164" width="120" height="22" rx="10" fill="#7FB5EA" stroke="#4A3346" stroke-width="2.2"/><rect x="46" y="160" width="108" height="10" rx="5" fill="#fff" stroke="#4A3346" stroke-width="2"/><rect x="36" y="146" width="10" height="42" rx="4" fill="#C99A6E" stroke="#4A3346" stroke-width="2"/>`;
+  if (id === 'nube') return `<g fill="#fff" stroke="#C9D8EE" stroke-width="2"><ellipse cx="70" cy="176" rx="30" ry="13"/><ellipse cx="130" cy="176" rx="30" ry="13"/><ellipse cx="100" cy="170" rx="38" ry="15"/></g>`;
+  return '';
+}
+function bowlSVG(food) {
+  const lvl = food == null ? 0 : food > 55 ? 2 : food > 20 ? 1 : 0;
+  return `${lvl ? `<ellipse cx="170" cy="${lvl === 2 ? 179 : 182}" rx="${lvl === 2 ? 14 : 10}" ry="4.5" fill="#C8763A"/>${lvl === 2 ? '<circle cx="164" cy="177" r="3" fill="#A65A26"/><circle cx="173" cy="176" r="3" fill="#B86A30"/><circle cx="178" cy="178" r="2.6" fill="#A65A26"/>' : ''}` : ''}
+    <path d="M152 181 q 18 16 36 0 z" fill="#FF5C8A" stroke="#4A3346" stroke-width="2"/><rect x="151" y="179.5" width="38" height="3.4" rx="1.7" fill="#FF8FA8"/>`;
+}
+// time: dia | tarde | noche · weather: { code, temp } · food: 0..100 (cómo está el platito) · away: salió de paseo
+export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = false, food = null, time = timeOfDay(), weather = null, xmas = false, label = 'Su mascota', away = false, holding = null, party = false } = {}) {
+  const w = { ...wear }; if (w.room && LEGACY_ROOM[w.room] && !w[LEGACY_ROOM[w.room]]) w[LEGACY_ROOM[w.room]] = w.room;
+  let s = wallSVG(w.pared) + floorSVG(w.piso) + windowSVG({ time, weather, wear: w, xmas });
+  if (time === 'noche') s += `<rect width="200" height="200" fill="#1B1338" opacity=".28"/>`;
+  s += (ROOM[w.cuadro]?.() || '') + (ROOM[w.techo]?.() || '') + (ROOM[w.izq]?.() || '') + (ROOM[w.der]?.() || '') + rugSVG(w.alfombra) + bedSVG(w.cama);
+  if (party) s += `<g><rect x="52" y="168" width="26" height="16" rx="3" fill="#FFF0F4" stroke="#4A3346" stroke-width="2"/><rect x="52" y="168" width="26" height="5" fill="#FF8FA8"/><rect x="64" y="158" width="3" height="10" fill="#7FB5EA"/><path class="pa-twinkle" d="M65.5 152 q 3 3 0 6 q -3 -3 0 -6 z" fill="#FFB547"/></g>`;
+  const lift = w.cama === 'camita' || w.cama === 'nube' ? -8 : w.cama ? -4 : 0;
+  if (away) s += `<g transform="translate(100 172)"><rect x="-16" y="-10" width="32" height="20" rx="3" fill="#FFF8EC" stroke="#4A3346" stroke-width="2"/><path d="M-12 -3 h 24 M-12 3 h 16" stroke="#B9A6F5" stroke-width="2"/></g><text x="100" y="146" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="11" fill="#4A3346">🎒 De paseo</text>`;
+  else s += `<g transform="translate(20 ${32 + lift})"><g class="pa-pet">${petSVG({ species, mood, stage, wear: w, egg, ready, holding, party })}</g></g>`;
+  if (ROOM[w.juguete]) s += ROOM[w.juguete]();
+  if (!egg) s += bowlSVG(food != null ? food : fed ? 100 : 0);
   return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}">${s}</svg>`;
 }
 // La mascota sola como imagen (para los juegos, que la dibujan en un canvas)
@@ -155,4 +354,14 @@ export function petImage(opts, size = 160) {
   const img = new Image(size, size);
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="${size}" height="${size}">${petSVG(opts)}</svg>`);
   return img;
+}
+// Miniatura de una cosa de la tienda (la ropa puesta en la mascota; los muebles, en un pedacito de casita)
+export function itemSVG(species, it) {
+  if (CLOTH_SLOTS.some(([k]) => k === it.slot)) return `<svg class="pet-thumb" viewBox="10 0 140 160" role="img" aria-label="${it.name}">${petSVG({ species, mood: 'feliz', stage: 4, wear: { [it.slot]: it.id } })}</svg>`;
+  const vb = { pared: '0 0 200 150', piso: '0 140 200 60', ventana: '118 14 76 92', cama: '30 140 140 56', alfombra: '30 160 140 40', izq: '0 96 60 96', der: '140 80 60 112', cuadro: '14 26 54 48', techo: '0 0 200 44', juguete: '26 168 48 30' }[it.slot] || '0 0 200 200';
+  const w = { [it.slot]: it.id };
+  let s = it.slot === 'pared' ? wallSVG(it.id) : it.slot === 'piso' ? floorSVG(it.id) : it.slot === 'ventana' ? `<rect x="110" y="10" width="90" height="100" fill="#FBEFE6"/>${windowSVG({ time: 'dia', wear: w })}`
+    : it.slot === 'alfombra' ? `<rect x="20" y="150" width="160" height="50" fill="#D9A877"/>${rugSVG(it.id)}` : it.slot === 'cama' ? `<rect x="20" y="130" width="160" height="70" fill="#D9A877"/>${bedSVG(it.id)}`
+    : `<rect width="200" height="200" fill="#FBEFE6"/>${ROOM[it.id]?.() || ''}`;
+  return `<svg class="pet-thumb" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${it.name}">${s}</svg>`;
 }
