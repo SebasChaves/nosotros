@@ -50,6 +50,7 @@ html, body { overflow-x: clip; }
 body:not(.in) main, body:not(.in) .tabbar { display: none; }
 .gate { display: none; min-height: 100vh; align-items: center; justify-content: center; padding: 24px; }
 body.loading #loadingGate, body.out #loginGate, body.noconfig #configGate { display: flex; }
+#loadingGate { position: relative; overflow: hidden; }
 
 .screen { display: none; flex-direction: column; gap: 14px; }
 .screen.active { display: flex; }
@@ -436,9 +437,62 @@ body[data-theme="light"] .tour { background: rgba(40, 20, 50, .35); }
   animation: spWrite 1.25s ease-in-out .55s forwards, spFill .5s ease-out 1.55s forwards; }
 @keyframes spWrite { to { stroke-dashoffset: 0; } }
 @keyframes spFill { to { fill-opacity: 1; stroke-opacity: 0; } }
+.sp-logo { position: relative; display: flex; }
+/* Navidad (solo con body.xmas, del 15 de noviembre al 6 de enero): el gorrito cae y rebota sobre el corazón cuando ya
+   se juntaron las mitades, nieve, destellos alrededor y lucecitas bajo «Futari» */
+.sp-hat, .sp-star, .sp-snow, .sp-lights { display: none; }
+body.xmas .sp-hat { display: block; position: absolute; left: -14px; top: -22px; width: 62px; height: auto; z-index: 2; transform-origin: 30% 90%;
+  animation: spHat .9s cubic-bezier(.3,1.4,.5,1) .85s both, spHatSway 3s ease-in-out 2.2s infinite; }
+@keyframes spHat { from { transform: translateY(-140px) rotate(-60deg); opacity: 0; } 60% { opacity: 1; } to { transform: rotate(-22deg); opacity: 1; } }
+@keyframes spHatSway { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(-15deg); } }
+body.xmas .sp-star { display: block; position: absolute; width: 10px; height: 10px; z-index: 1; background: #F4C542;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: spStar 1.8s ease-in-out infinite both; }
+body.xmas .sp-star:nth-of-type(1) { right: -18px; top: 4px; animation-delay: 1.4s; }
+body.xmas .sp-star:nth-of-type(2) { left: -22px; bottom: 10px; width: 8px; height: 8px; animation-delay: 1.9s; }
+body.xmas .sp-star:nth-of-type(3) { right: -6px; bottom: -6px; width: 7px; height: 7px; background: #fff; animation-delay: 2.4s; }
+@keyframes spStar { 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(90deg); opacity: 1; } }
+body.xmas .sp-lights { display: flex; justify-content: space-between; width: 170px; height: 20px; position: relative; margin-top: -4px; }
+body.xmas .sp-lights::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 8px; border-bottom: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+body.xmas .sp-lights i { width: 8px; height: 11px; border-radius: 50% 50% 45% 45%; margin-top: 6px; opacity: 0;
+  animation: spLightOn .3s ease-out both, xmasBlink 1.6s ease-in-out infinite; }
+body.xmas .sp-lights i:nth-child(4n+1) { background: #E63946; box-shadow: 0 0 8px #E63946; }
+body.xmas .sp-lights i:nth-child(4n+2) { background: #F4C542; box-shadow: 0 0 8px #F4C542; }
+body.xmas .sp-lights i:nth-child(4n+3) { background: #2EC46B; box-shadow: 0 0 8px #2EC46B; }
+body.xmas .sp-lights i:nth-child(4n) { background: #5DADE2; box-shadow: 0 0 8px #5DADE2; }
+body.xmas .sp-lights i:nth-child(1) { animation-delay: 1.8s, 2.1s; } body.xmas .sp-lights i:nth-child(2) { animation-delay: 1.88s, 2.5s; }
+body.xmas .sp-lights i:nth-child(3) { animation-delay: 1.96s, 2.9s; } body.xmas .sp-lights i:nth-child(4) { animation-delay: 2.04s, 2.3s; }
+body.xmas .sp-lights i:nth-child(5) { animation-delay: 2.12s, 2.7s; } body.xmas .sp-lights i:nth-child(6) { animation-delay: 2.2s, 3.1s; }
+body.xmas .sp-lights i:nth-child(7) { animation-delay: 2.28s, 2.4s; } body.xmas .sp-lights i:nth-child(8) { animation-delay: 2.36s, 2.8s; }
+body.xmas .sp-lights i:nth-child(9) { animation-delay: 2.44s, 3.2s; }
+@keyframes spLightOn { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+body.xmas .sp-snow { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+body.xmas .sp-snow i { position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .75; animation: spSnow 6s linear infinite; }
+@keyframes spSnow { from { transform: translate(0, -10px); } 50% { transform: translate(14px, 50vh); } to { transform: translate(-6px, 105vh); } }
+body.xmas[data-theme="light"] .sp-snow i { background: #9DB4D0; }
+body.xmas .sp-snow i:nth-child(1) { left: 2%; width: 7px; height: 7px; animation-duration: 6.6s; animation-delay: -0.4s; opacity: 0.61; }
+body.xmas .sp-snow i:nth-child(2) { left: 9%; width: 3px; height: 3px; animation-duration: 7.8s; animation-delay: -5.9s; opacity: 0.83; }
+body.xmas .sp-snow i:nth-child(3) { left: 14%; width: 7px; height: 7px; animation-duration: 5.8s; animation-delay: -0.8s; opacity: 0.85; }
+body.xmas .sp-snow i:nth-child(4) { left: 18%; width: 7px; height: 7px; animation-duration: 5.3s; animation-delay: -6.1s; opacity: 0.46; }
+body.xmas .sp-snow i:nth-child(5) { left: 27%; width: 5px; height: 5px; animation-duration: 4.7s; animation-delay: -3.3s; opacity: 0.62; }
+body.xmas .sp-snow i:nth-child(6) { left: 28%; width: 7px; height: 7px; animation-duration: 4.1s; animation-delay: -3.4s; opacity: 0.77; }
+body.xmas .sp-snow i:nth-child(7) { left: 38%; width: 4px; height: 4px; animation-duration: 4.4s; animation-delay: -1.1s; opacity: 0.49; }
+body.xmas .sp-snow i:nth-child(8) { left: 39%; width: 7px; height: 7px; animation-duration: 4.6s; animation-delay: -3.8s; opacity: 0.87; }
+body.xmas .sp-snow i:nth-child(9) { left: 50%; width: 6px; height: 6px; animation-duration: 4.5s; animation-delay: -0.5s; opacity: 0.72; }
+body.xmas .sp-snow i:nth-child(10) { left: 56%; width: 6px; height: 6px; animation-duration: 6.3s; animation-delay: -5.8s; opacity: 0.52; }
+body.xmas .sp-snow i:nth-child(11) { left: 56%; width: 7px; height: 7px; animation-duration: 6.8s; animation-delay: -6.4s; opacity: 0.72; }
+body.xmas .sp-snow i:nth-child(12) { left: 66%; width: 6px; height: 6px; animation-duration: 4.7s; animation-delay: -4.7s; opacity: 0.6; }
+body.xmas .sp-snow i:nth-child(13) { left: 71%; width: 3px; height: 3px; animation-duration: 5.9s; animation-delay: -0.9s; opacity: 0.49; }
+body.xmas .sp-snow i:nth-child(14) { left: 73%; width: 7px; height: 7px; animation-duration: 5.1s; animation-delay: -0.2s; opacity: 0.82; }
+body.xmas .sp-snow i:nth-child(15) { left: 82%; width: 6px; height: 6px; animation-duration: 7.2s; animation-delay: -6.5s; opacity: 0.52; }
+body.xmas .sp-snow i:nth-child(16) { left: 83%; width: 5px; height: 5px; animation-duration: 4.4s; animation-delay: -6.2s; opacity: 0.64; }
+body.xmas .sp-snow i:nth-child(17) { left: 91%; width: 4px; height: 4px; animation-duration: 4.8s; animation-delay: -2.3s; opacity: 0.67; }
+body.xmas .sp-snow i:nth-child(18) { left: 100%; width: 5px; height: 5px; animation-duration: 4.8s; animation-delay: -4s; opacity: 0.57; }
 @media (prefers-reduced-motion: reduce) {
   .sp-l, .sp-r, .sp-beat { animation: none; }
   .sp-ink { animation: none; fill-opacity: 1; stroke: none; }
+  body.xmas .sp-hat { animation: none; transform: rotate(-22deg); }
+  body.xmas .sp-snow, body.xmas .sp-star { display: none; }
+  body.xmas .sp-lights i { animation: none; opacity: 1; }
 }
 
 /* Celebraciones */

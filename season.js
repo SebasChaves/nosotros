@@ -1,5 +1,6 @@
 // Estilo navideño (1.14.0): del 15 de noviembre al 6 de enero la app se viste de Navidad en los dos teléfonos (colores
-// rojo y dorado, nieve, guirnalda y gorrito en Inicio) y el 7 de enero vuelve sola a la normalidad. Cada uno lo puede
+// rojo y dorado, nieve, guirnalda y gorrito en Inicio; desde 1.23.1 también la pantalla de carga: gorrito que cae sobre
+// el corazón, nieve, destellos y lucecitas, todo en CSS con body.xmas, ver «.sp-hat» en styles.css) y el 7 de enero vuelve sola a la normalidad. Cada uno lo puede
 // apagar en su teléfono: Ajustes → Apariencia → «🎄 Estilo navideño» (prefs.season === false en su perfil).
 // body.xmas activa todo el CSS (styles.css, «Estilo navideño»). La copia en localStorage «futari-xmas» deja que el script
 // del inicio de index.html lo pinte antes de que cargue la app (sin parpadeo). Ver docs/ARQUITECTURA.md.
