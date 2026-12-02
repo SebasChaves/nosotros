@@ -131,8 +131,12 @@ function shopHTML() {
 function gotHTML(end) {
   const p = partnerUid(), pn = esc(partnerName());
   const got = DAYS.filter(d => openedAt(uid(), d) && gDoc(p, d));
-  const rows = got.map(d => { const g = gDoc(p, d); return `<div class="result-row" style="cursor:default">${dayChip(d)}
-      <span class="grow">${g.hint ? `📍 ${esc(g.hint)}` : '🎁 Regalito'}${g.found ? `<span class="tiny muted" style="display:block">🎉 Lo encontraste en ${mins(g.found.ms || 0)}${g.guess ? ` · 🔮 «${esc(g.guess)}» ${g.guessOk === true ? '✅' : g.guessOk === false ? '❌' : '⏳'}` : ''}</span>` : ''}${g.thanks ? `<span class="tiny muted" style="display:block">«${esc(g.thanks)}»</span>` : ''}</span>
+  const rows = got.map(d => { const g = gDoc(p, d), jt = Number(g.joinTo) || 0;
+    // Juntado con otro día y todavía sin encontrar: no se ha recibido (1.26.4)
+    if (jt && !foundIn(g)) return `<div class="result-row" style="cursor:default;opacity:.75">${dayChip(d)}
+      <span class="grow">🔗 Te lo da el ${esc(dayLong(jt))}<span class="tiny muted" style="display:block">Junto con el de ese día</span></span></div>`;
+    return `<div class="result-row" style="cursor:default">${dayChip(d)}
+      <span class="grow">${g.hint ? `📍 ${esc(g.hint)}` : '🎁 Regalito'}${!foundIn(g) ? `<span class="tiny muted" style="display:block">⏳ Todavía no lo encuentras</span>` : ''}${g.found ? `<span class="tiny muted" style="display:block">🎉 Lo encontraste en ${mins(g.found.ms || 0)}${g.guess ? ` · 🔮 «${esc(g.guess)}» ${g.guessOk === true ? '✅' : g.guessOk === false ? '❌' : '⏳'}` : ''}</span>` : ''}${g.thanks ? `<span class="tiny muted" style="display:block">«${esc(g.thanks)}»</span>` : ''}</span>
       ${g.moment ? `<img class="rg-thumb" data-photo="${thumbId(g.moment)}" alt="" onclick="viewPhoto(this)">` : ''}${g.react ? `<span style="font-size:22px">${esc(g.react)}</span>` : ''}${g.fav ? '⭐' : ''}</div>`; }).join('');
   return (end ? summaryHTML(got) : '') + `<div class="glass"><span class="label">🎁 Lo que te regaló ${pn}</span>${rows || '<p class="small muted" style="margin:6px 0 0">Todavía no has abierto casillas con regalito.</p>'}</div>`;
 }
@@ -151,7 +155,7 @@ function summaryHTML(got) {
   const love = {}; for (const x of given) { const c = x.m?.cat; if (c && (['😍', '🥹', '🔥'].includes(x.g.react) || x.g.fav)) love[c] = (love[c] || 0) + 1 + (x.g.fav ? 1 : 0); }
   const topCat = Object.entries(love).sort((a, b) => b[1] - a[1])[0], tc = topCat && CATS.find(c => c[0] === topCat[0]);
   return `<div class="glass stack"><span class="label">🎄 Sus 24 regalitos</span>
-    <p class="small" style="margin:0">Le diste <b>${L.length}</b> regalitos a ${pn} por <b>${crc(spent)}</b> y recibiste <b>${got.length}</b>.</p>
+    <p class="small" style="margin:0">Le diste <b>${L.length}</b> regalitos a ${pn} por <b>${crc(spent)}</b> y recibiste <b>${got.filter(d => { const g = gDoc(p, d); return !(g.joinTo && !foundIn(g)); }).length}</b>.</p>
     ${theirFav ? `<p class="small" style="margin:0">⭐ El favorito de ${pn}: tu regalito del ${dayLong(theirFav.d)}${theirFav.m?.text ? ` (${esc(theirFav.m.text)})` : ''} ${esc(theirFav.g.react || '')}</p>` : ''}
     ${myFav ? `<p class="small" style="margin:0">⭐ Tu favorito: el del ${dayLong(myFav)}</p>` : ''}
     ${theyGuessed.length || iGuessed.length ? `<p class="small" style="margin:0">🔮 ${pn} adivinó ${theyOk} de ${theyGuessed.length} · tú adivinaste ${iOk} de ${iGuessed.length}</p>` : ''}

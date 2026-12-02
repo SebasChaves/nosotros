@@ -69,7 +69,8 @@ Tercera pestaña «🎁 Regalitos» (`view = 'gifts'`). Los dos se dan un regali
 - **Juntar días** (1.22.0, `rgJoinAsk` / `rgJoin` / `rgUnjoin`): «🔗 Dárselo junto con otro» guarda `joinTo: t` en el doc
   compartido del día d (t > d, t ≥ hoy, con regalito). Quien regala lo ve como 🔗 Junto. En la casilla d la pareja ve «viene
   después, el …» (sin pista ni botones, y sin la pista de la noche anterior). En la casilla t le salen juntos, con las pistas
-  de los dos. «¡Lo encontré!», «Ya lo encontró» y «Se lo di en la mano» en t marcan también los días juntados. El Worker
+  de los dos. «¡Lo encontré!», «Ya lo encontró» y «Se lo di en la mano» en t marcan también los días juntados.
+  En «Recibidos» (1.26.4) un día juntado sin encontrar sale como «Te lo da el …» y no cuenta como recibido en el resumen. El Worker
   no cambia: el aviso de las 21:00 de preparar el de mañana sale igual.
 - **Presupuesto total** privado: `private/<uid>/regalitos/cfg-<año>.budget`, con barra de planeado.
 - **Día especial** (`special` en el doc compartido): rango aparte `adv.special` (por defecto ₡3.000 – ₡6.000) y casilla dorada para la pareja.
