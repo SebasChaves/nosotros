@@ -22,6 +22,8 @@ manifest.json   PWA (nombre, íconos, colores)
 | `home.js` | Inicio: contador de días, tarjeta urgente, tarjeta **Hoy** (resumen de pendientes), ánimo, pregunta del día, reto semanal, próximas fechas, rachas, "Pensando en ti" |
 | `decide.js` (+ `data.js`) | ¿Qué hacemos?: listas con modos al azar / por turnos / match, y ruleta de ideas de citas |
 | `moments.js`, `daily.js` | Momentos (línea de tiempo con fotos, galería) y Foto del día (la de la pareja se revela al subir la tuya) |
+| `toque.js` | 💓 Toque (1.23.0): «Pensando en ti» con tipos (`TOQUES`: corazón, latido, abrazo, beso, te extraño), vibración y animación propias, «🔥 al mismo tiempo» si los dos mandan uno en menos de un minuto; lo que llega con la app abierta. La vibración del aviso en Android sale de la etiqueta `toque-<tipo>` en `sw.js` |
+| `lejos.js` | 🛫 Modo lejos (1.23.0): tarjeta `lejos` de Inicio con cuenta regresiva, hora de cada uno, buenos días/noches y la foto del día de los dos; se activa desde esa tarjeta y se apaga sola |
 | `sorpresa.js` | ⚡ Momento sorpresa (1.19.0): hora al azar del día (`surpriseMin` en core.js, igual en el Worker v17), 10 minutos para subir una foto; tarjeta de Inicio (sale a su hora), avisos y álbum abajo de «Foto del día». `?emu&sorpHora=HH:MM` pone la hora en el emulador |
 | `racha.js` | 🔥 Hitos de la racha (3, 7, 14, 30… días): monedas para la mascota una vez (`liga/racha`, transacción), celebración una vez por persona (`prefs.hitoSeen`) y hoja «Su racha» (`openRacha`, al tocar la racha en «Hoy») |
 | `tree.js` | 🌳 Árbol de recuerdos (`s-tree`, botón en Momentos): SVG que crece con los meses juntos y los momentos (hoja / flor si tiene foto); no guarda nada |

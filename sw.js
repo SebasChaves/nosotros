@@ -1,9 +1,9 @@
 // Guarda la app en caché para que funcione sin internet.
 // Sube el número de versión cada vez que cambies archivos.
-const CACHE = 'nosotros-v1.22.1';
+const CACHE = 'nosotros-v1.23.0';
 const FILES = ['./', './index.html', './styles.css', './app.js', './core.js', './data.js', './home.js', './alerts.js', './decide.js',
   './love.js', './moments.js', './photo-save.js', './lists.js', './money.js', './places.js', './trips.js', './trips-extra.js', './trips-dreams.js', './us.js', './quiz.js',
-  './summary.js', './settings.js', './calendar.js', './shows.js', './tmdb-config.js', './games.js', './games-data.js', './booking.js', './search.js', './tour.js', './testing.js', './tracking.js', './admin.js', './admin-juegos.js', './recipes.js', './recipes-data.js', './daily.js', './map.js', './music.js', './badges.js', './lock.js', './location.js', './reminders.js', './snaps.js', './push.js', './push-config.js', './pet.js', './pet-art.js', './pet-games.js', './guess.js', './week.js', './cravings.js', './advent.js', './advent-gifts.js', './sorpresa.js', './racha.js', './tree.js', './diary.js', './liga.js', './mejengas.js', './vacations.js', './season.js', './menu.js', './arrows.js', './gifts.js', './bus.js', './fruta.js', './fruta-engine.js', './money-tour.js', './money-charts.js', './shows-finder.js', './firebase-config.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './icon-badge.png'];
+  './summary.js', './settings.js', './calendar.js', './shows.js', './tmdb-config.js', './games.js', './games-data.js', './booking.js', './search.js', './tour.js', './testing.js', './tracking.js', './admin.js', './admin-juegos.js', './recipes.js', './recipes-data.js', './daily.js', './map.js', './music.js', './badges.js', './lock.js', './location.js', './reminders.js', './snaps.js', './push.js', './push-config.js', './pet.js', './pet-art.js', './pet-games.js', './guess.js', './week.js', './cravings.js', './advent.js', './advent-gifts.js', './sorpresa.js', './racha.js', './tree.js', './diary.js', './liga.js', './mejengas.js', './toque.js', './lejos.js','./vacations.js', './season.js', './menu.js', './arrows.js', './gifts.js', './bus.js', './fruta.js', './fruta-engine.js', './money-tour.js', './money-charts.js', './shows-finder.js', './firebase-config.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png', './icon-badge.png'];
 // Además de la app: la librería de Firebase, la tipografía y los pósters de películas.
 const HOSTS = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'image.tmdb.org'];
 
@@ -43,9 +43,13 @@ self.addEventListener('push', e => {
   const loud = String(d.tag || '').startsWith('urgente-');
   // Salida en curso: la notificación queda fija (Android) con el botón «＋ Anotar gasto»; al terminar se quita
   const sticky = d.tag === 'outing-live';
+  // Toque (toque.js, 1.23.0): cada tipo vibra distinto en Android (en iPhone no se puede)
+  const TQ = { corazon: [70], latido: [90, 110, 90, 500, 90, 110, 90], abrazo: [600, 120, 600], beso: [40, 60, 40, 60, 220], extrano: [300, 200, 300, 200, 300], sync: [90, 110, 90, 300, 90, 110, 90, 300, 400] };
+  const tq = String(d.tag || '').startsWith('toque-') ? TQ[String(d.tag).slice(6)] : null;
   const before = d.tag === 'outing-done' ? self.registration.getNotifications({ tag: 'outing-live' }).then(l => l.forEach(n => n.close())) : Promise.resolve();
   e.waitUntil(before.then(() => self.registration.showNotification(d.title || 'Futari', {
     body: d.body || '', icon: 'icon-192.png', badge: 'icon-badge.png', tag: d.tag || undefined, renotify: !!d.tag,
+    ...(tq ? { vibrate: tq, silent: false } : {}),
     ...(loud ? { requireInteraction: true, vibrate: [400, 120, 400, 120, 800], silent: false } : {}),
     ...(sticky ? { requireInteraction: true, actions: [{ action: 'gasto', title: '＋ Anotar gasto' }] } : {}),
     data: { url: d.url || './' } })));

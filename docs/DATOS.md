@@ -30,7 +30,8 @@ Casi todos los docs llevan `by: uid` (quién lo creó) y `createdAt: ms`. Fechas
 | `moments` | `title, date, note, hasPhoto, place?{name,lat,lng,country}` — la foto está en `photos/<id del momento>` |
 | `daily` | id = día `'AAAA-MM-DD'`; `{ <uid>: { photo, caption, place?, at } }` |
 | `answers` | id = día; respuestas a la pregunta del día por uid |
-| `moods`, `thinks` | ánimo del día / contador de "Pensando en ti" por uid y día |
+| `moods`, `thinks` | ánimo del día / contador de "Pensando en ti" por uid y día. Desde 1.23.0 `thinks` también lleva `x` (un objeto, para que las sumas de corazones lo ignoren): `x.t.<uid> = { k, at }` (último toque: corazon, latido, abrazo, beso, extrano), `x.sync` (veces al mismo tiempo) y `x.syncAt`, y los saludos del modo lejos `x.gm.<uid>` / `x.gn.<uid>` (ms) |
+| `couples/nosotros.away` | modo lejos (1.23.0, `lejos.js`): `away.<uid> = { place, until, from, tz, home, at }`; se borra solo 12 h después de `until` |
 | `challenges` | reto de la semana cumplido (`doneAt`) |
 | `lists` | listas de Decidir: `name, emoji, options[], votes: { <uid>: { opción: true/false } }, match?{by, at}, history[]`. `match` = invitación a votar (al empezar a votar primero o con «Elegir juntos» de Pelis): a la pareja le aparece por 7 días aunque quien invitó no termine. Avisos tipo `decide` (te toca votar / en qué coincidieron) |
 | `ideas` | ideas de cita propias: `t, place: 'casa'|'afuera', cost: 0-3, e` |
