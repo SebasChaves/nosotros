@@ -59,6 +59,9 @@ Tercera pestaña «🎁 Regalitos» (`view = 'gifts'`). Los dos se dan un regali
 
 - **Los 24 de un vistazo** (`gridHTML`): cuadrícula con el estado de cada día (💡 🛒 🎀 📍 ✅ 🎉, ⭐ especial, borde rojo si ya pasó sin regalito).
 - **Escondido**: cuarto estado (`status: 'escondido'`) y `spot` = dónde lo escondí (privado).
+- **El estado no depende de la casilla del calendario** (1.21.1): que la pareja abra la casilla del día (reto, pista) no
+  cambia el regalito; solo sale «👀 vio la pista». Pasa a **🎉 Lo encontró** cuando ella toca «¡Lo encontré!» (o reacciona,
+  da las gracias o sube foto) y a **🤝 Entregado** cuando quien regala toca «Ya se lo di» (`status: 'entregado'`, se puede deshacer).
 - **Pasar a otro día** (`rgMoveAsk` / `rgMove`): si el otro día ya tiene regalito, se intercambian con sus pistas. Solo días que la pareja no abrió.
 - **Presupuesto total** privado: `private/<uid>/regalitos/cfg-<año>.budget`, con barra de planeado.
 - **Día especial** (`special` en el doc compartido): rango aparte `adv.special` (por defecto ₡3.000 – ₡6.000) y casilla dorada para la pareja.

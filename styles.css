@@ -1540,3 +1540,5 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .adv-box.special { border-color: #F4B400; box-shadow: inset 0 0 0 2px #F4B400; }
 .adv-box.special.ready { background: linear-gradient(135deg, #F4B400, #FF7A1A); }
 .adv-box.teaser { opacity: .9; border-style: dashed; border-color: var(--g1); }
+.rg-st.entregado { background: rgba(62,207,142,.18); color: #22B573; }
+.rg-cell.entregado { background: rgba(62,207,142,.16); }

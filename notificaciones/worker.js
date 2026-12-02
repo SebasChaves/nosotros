@@ -20,7 +20,7 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 19; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 20; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -586,7 +586,7 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
       const other = members.find(x => x !== u), r = mineDocs[`private/${u}/regalitos/r-${yr}-${dd}`];
       if (hour === 9 && r?.text && (r.status || 'idea') === 'idea')
         add(u, 'advent', { title: `🛒 Mañana toca el regalito ${tmDay}`, body: `${r.emoji || '🎁'} ${r.text}: todavía no está comprado`, url: './?open=advent', tag: `rg-buy-${tmKey}` });
-      if (hour === 21 && r?.text && !['envuelto', 'escondido'].includes(r.status))
+      if (hour === 21 && r?.text && !['envuelto', 'escondido', 'entregado'].includes(r.status))
         add(u, 'advent', { title: `🎀 Prepara el regalito de mañana`, body: `${r.emoji || '🎁'} ${r.text}: envuélvelo, escóndelo y pon la pista`, url: './?open=advent', tag: `rg-wrap-${tmKey}` });
       const t = shared[`advent/g-${yr}-${other}-${dd}`]?.teaser;
       if (hour === 19 && t) add(u, 'advent', { title: `🔮 Pista de ${nameFor(u, other)} para mañana`, body: `«${t}»`, url: './?open=advent', tag: `rg-teaser-${tmKey}` });
