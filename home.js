@@ -1,7 +1,7 @@
 // Inicio: contador, ánimo del día, pregunta del día, reto de la semana, próximas fechas y "un día como hoy".
 import { setDoc, increment } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import {
-  $, S, esc, icon, paint, on, expose, toast, openSheet, closeSheet, write, ref, newRef, coupleRef, loadPhotos, profile,
+  $, S, esc, icon, picon, paint, on, expose, toast, openSheet, closeSheet, write, ref, newRef, coupleRef, loadPhotos, profile,
   parseDate, today, daysBetween, fmtDate, fmtShort, dayKey, todayKey, whenText, addMonths, weekKey, epochDay, DAY,
   nameOf, partnerUid, partnerName, myName, plural, uid, avatar, ask, celebrate } from './core.js';
 import { QUESTIONS, MOODS, CHALLENGES } from './data.js';
@@ -95,7 +95,7 @@ function todayCard() {
   const mine = thinksToday(uid()), theirs = p ? thinksToday(p) : 0;
   return `<div class="glass stack">
     <div class="row"><span class="label">${icon('cal')} Hoy</span>
-      <button class="pill ${s ? 'hot' : ''}" onclick="openRacha()" title="Días seguidos en que los dos usaron la app" style="cursor:pointer">🔥 ${plural(s, 'día', 'días')}${nx ? ` · 🎁 en ${plural(nx - s, 'día', 'días')}` : best > s ? ` · récord ${best}` : ''}</button></div>
+      <button class="pill ${s ? 'hot' : ''}" onclick="openRacha()" title="Días seguidos en que los dos usaron la app" style="cursor:pointer">${picon('flame', 'pi sm')} ${plural(s, 'día', 'días')}${nx ? ` · 🎁 en ${plural(nx - s, 'día', 'días')}` : best > s ? ` · récord ${best}` : ''}</button></div>
     ${!meDone && p ? `<p class="small muted" style="margin:0">${s ? 'Para no perder la racha' : 'Para empezar una racha'}: marca tu ánimo, responde la pregunta o manda un corazón.${themDone ? `  ${pn} ya hizo lo suyo.` : ''}</p>` : ''}
     <div class="row">
       <button class="btn" style="flex:1" onclick="sendThink()">${icon('heart-f')} Pensando en ti</button>

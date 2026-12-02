@@ -1,0 +1,61 @@
+// Iconos propios de Futari, estilo «peluche» (1.26.0): formas rellenas con el degradado de la app (--g1 → --g2, así en
+// Navidad se ponen rojo y dorado), contorno oscuro y detalles blancos, como el dibujo de la mascota. Varios llevan el
+// corazoncito del logo escondido. Se meten como <symbol id="p-NOMBRE"> en el sprite de index.html al cargar.
+// Uso: picon('cal') → <svg class="pi"><use href="#p-cal"/></svg>. Si no hay versión peluche, sale el icono de línea (#i-).
+// Los iconos chicos de interfaz (volver, enviar, ajustes…) siguen siendo de línea (icon() en core.js).
+// Cada icono: partes [tipo, path] en 24×24 · m = forma principal (degradado) · a = acento (amarillo) · d = detalle (trazo blanco)
+const H = (x, y, s) => `M${x} ${y + 2.4 * s} c${-2.2 * s} ${-1.6 * s} ${-2.6 * s} ${-3.2 * s} ${-1.3 * s} ${-3.8 * s} c${.6 * s} ${-.3 * s} ${1.3 * s} 0 ${1.3 * s} ${.6 * s} c0 ${-.6 * s} ${.7 * s} ${-.9 * s} ${1.3 * s} ${-.6 * s} c${1.3 * s} ${.6 * s} ${.9 * s} ${2.2 * s} ${-1.3 * s} ${3.8 * s}Z`;
+const C = (x, y, r) => `M${x - r} ${y} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+const STAR = (x, y, s) => `M${x} ${y - 4 * s}l${1.1 * s} ${2.3 * s} ${2.5 * s} ${.4 * s}-${1.8 * s} ${1.8 * s}.4 ${2.5 * s}-${2.2 * s}-${1.2 * s}-${2.2 * s} ${1.2 * s}.4-${2.5 * s}-${1.8 * s}-${1.8 * s} ${2.5 * s}-${.4 * s}Z`;
+export const PICONS = {
+  heart: [['l', 'M11.4 7.2C11.4 4.6 9.5 3 7.4 3 4.9 3 3 5 3 8c0 5 4.8 9 8.4 13Z'], ['r', 'M12.6 7.2C12.6 4.6 14.5 3 16.6 3 19.1 3 21 5 21 8c0 5-4.8 9-8.4 13Z']], // las dos mitades del logo
+  photo: [['m', 'M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z'], ['d', C(12, 13.2, 3.6)], ['a', H(12, 11.6, 1)]],
+  gift: [['m', 'M4.5 11h15v9h-15Z'], ['a', 'M3 8h18v3H3Z'], ['d', 'M12 8v12M12 8C10.5 4.5 6.5 4.8 8.2 8M12 8c1.5-3.5 5.5-3.2 3.8 0']],
+  book: [['m', 'M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2Z'], ['d', 'M5 18a2 2 0 0 1 2-2h11'], ['a', H(11.5, 8.4, 1.1)]],
+  paw: [['m', 'M7.6 16.4c0-2.6 2-4.4 4.4-4.4s4.4 1.8 4.4 4.4c0 2-1.9 3.2-4.4 3.2s-4.4-1.2-4.4-3.2Z'], ['a', C(6.6, 10.6, 1.7) + C(9.8, 7.2, 1.8) + C(14.2, 7.2, 1.8) + C(17.4, 10.6, 1.7)]],
+  flame: [['m', 'M12 2.8c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4.2 3-6 0 2 1 3.2 2 3.2 0-3-.8-5-.8-8.2Z'], ['a', 'M12 13.2c1.6 1.4 2.6 2.6 2.6 4a2.6 2.6 0 0 1-5.2 0c0-1.4 1-2.6 2.6-4Z']],
+  coin: [['m', C(12, 12, 9)], ['d', C(12, 12, 6.2)], ['a', H(12, 10.4, 1.3)]],
+  cal: [['m', 'M4 6.5h16v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z'], ['a', 'M4 6.5h16v4H4Z'], ['d', 'M8 4v4.5M16 4v4.5'], ['a', H(12, 13.6, 1.1)]],
+  map: [['m', 'M12 21c-4-5-7-8-7-11.5a7 7 0 0 1 14 0c0 3.5-3 6.5-7 11.5Z'], ['a', H(12, 7.8, 1.2)]],
+  crave: [['m', 'M12 21c-5-2-7-6-7-10 0-2 2-3 4-3h6c2 0 4 1 4 3 0 4-2 8-7 10Z'], ['a', 'M8 8.4 9 5l3 2.2L15 5l1 3.4Z'], ['d', 'M9.5 12h.01M14.5 12h.01M12 15h.01M10 17.5h.01M14 17.5h.01']],
+  wallet: [['m', 'M4 7.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H4Z'], ['a', 'M4 7.5 14 4.2l1.2 3.3Z'], ['d', 'M15 12h5v4h-5a2 2 0 0 1 0-4Z']],
+  film: [['m', 'M4 11h16v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z'], ['a', 'M3.6 10.4 19 5.8l.9 2.6L4.5 13Z'], ['d', 'M8.3 9.1 9.6 11.6M12.6 7.8l1.3 2.5M16.9 6.5l1.3 2.5']],
+  toque: [['m', 'M12 20.5C5.5 15.5 3 12.5 3 9a4.5 4.5 0 0 1 9-1.2A4.5 4.5 0 0 1 21 9c0 3.5-2.5 6.5-9 11.5Z'], ['d', 'M5 12h3.2l1.5-2.6 2.6 5 1.6-2.4H19']],
+  letter: [['m', 'M3 6h18v12H3Z'], ['d', 'M3 6.3l9 6.7 9-6.7'], ['a', H(12, 13.4, 1.15)]],
+  trophy: [['m', 'M7 4h10v5a5 5 0 0 1-10 0Z'], ['d', 'M7 6H4.5a3 3 0 0 0 3 4.2M17 6h2.5a3 3 0 0 1-3 4.2M12 14v4.5M8.5 19.5h7'], ['a', STAR(12, 8.6, .9)]],
+  ball: [['m', C(12, 12, 9)], ['a', 'M12 8.2l3 2.2-1.1 3.6H10.1L9 10.4Z'], ['d', 'M12 8.2V3.4M15 10.4l4.5-1.5M13.9 14l2.8 3.9M10.1 14l-2.8 3.9M9 10.4 4.5 8.9']],
+  dice: [['m', 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z'], ['a', C(8.6, 8.6, 1.5) + C(12, 12, 1.5) + C(15.4, 15.4, 1.5)]],
+  cart: [['m', 'M5.5 8h15l-2 7.5h-11Z'], ['d', 'M2.5 4.5H5l2.5 11'], ['a', C(9, 19, 1.7) + C(16.5, 19, 1.7)]],
+  plane: [['m', 'M21 3 3 10.5l7 2.6 2.6 7.4Z'], ['d', 'M10 13.1 21 3']],
+  fork: [['m', C(12, 12.5, 8.5)], ['d', C(12, 12.5, 5.4)], ['a', H(12, 10.9, 1.2)]],
+  beach: [['m', 'M3 11.5a9 7.5 0 0 1 18 0Z'], ['d', 'M12 11.5V21M9 11.5c0-3.6 1.3-6 3-7.4M15 11.5c0-3.6-1.3-6-3-7.4'], ['a', 'M3 21c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0 3 1.2 4.5 0v1H3Z']],
+  bell: [['m', 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z'], ['a', C(12, 20.6, 1.8)], ['d', 'M12 3.4v1.8M9.2 9.6a3 3 0 0 1 2.2-2.2']],
+  pot: [['m', 'M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z'], ['a', 'M5 11a7 3.4 0 0 1 14 0Z'], ['d', 'M4 13H2M20 13h2M9 6.5c-.8-1 .8-2 0-3M15 6.5c-.8-1 .8-2 0-3']],
+  music: [['m', C(7, 17.5, 2.7) + C(17, 15.5, 2.7)], ['a', 'M9.7 6.2 19.7 4v3l-10 2.2Z'], ['d', 'M9.7 17.5V6.2l10-2.2v11.5']],
+  medal: [['d', 'M8 2.5l3 6.5M16 2.5 13 9'], ['m', C(12, 15, 6)], ['a', STAR(12, 15.4, .85)]],
+  user: [['m', C(12, 8, 4) + 'M4 21a8 7 0 0 1 16 0Z'], ['a', H(18.6, 3.2, 1)]],
+  brain: [['m', 'M4 4.5h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z'], ['d', 'M9.6 8.8a2.4 2.4 0 1 1 3.6 2c-.8.5-1.2.9-1.2 1.8M12 14.8h.01']],
+  list: [['m', 'M6 4.5h12v16.5H6Z'], ['a', 'M9 3h6v3.2H9Z'], ['d', 'M8.6 10.2l1.2 1.2 2-2.2M8.6 15.2l1.2 1.2 2-2.2M13.6 10.8h2.4M13.6 15.8h2.4']],
+  spark: [['m', 'M11 2c.9 5.2 2.2 6.6 7.4 7.4-5.2.9-6.5 2.2-7.4 7.4-.9-5.2-2.2-6.5-7.4-7.4C8.8 8.6 10.1 7.2 11 2Z'], ['a', 'M18.5 14.5c.3 2.1.9 2.7 2.9 3-2 .3-2.6.9-2.9 3-.3-2.1-.9-2.7-2.9-3 2-.3 2.6-.9 2.9-3Z']],
+  arrow: [['m', 'M3 10h11V6l7 6-7 6v-4H3Z'], ['a', 'M3 10 1.2 8.2V15.8L3 14Z']],
+  bus: [['m', 'M5 3.5h14a1 1 0 0 1 1 1v13H4v-13a1 1 0 0 1 1-1Z'], ['d', 'M6.2 6h11.6v5H6.2Z'], ['a', C(7.6, 19.2, 1.7) + C(16.4, 19.2, 1.7)]],
+  fruit: [['m', 'M12 21c-4 0-6-3-6-7s2-6 6-6 6 2 6 6-2 7-6 7Z'], ['a', 'M12 8 8.5 3.5 12 5.6l3.5-2.1Z'], ['d', 'M8.7 11.8l6.6 5M15.3 11.8l-6.6 5']],
+  admin: [['m', 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6Z'], ['a', H(12, 10.6, 1.5)]],
+  grid: [['m', 'M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4Z'], ['a', 'M13 13h7v7h-7Z']],
+  tree: [['m', 'M12 2.5 5.5 11.5h3L4.5 17.5h15l-4-6h3Z'], ['a', 'M10.5 17.5h3V21h-3Z'], ['d', 'M10 10h.01M14 12.8h.01M9 15h.01M15 15.6h.01']],
+  chat: [['m', 'M4 5h16a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'], ['d', 'M8.5 11h.01M12 11h.01M15.5 11h.01']],
+  star: [['m', STAR(12, 12.6, 2.1)]],
+};
+
+const GRAD = '<linearGradient id="pgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--g1, #FF5C8A)"/><stop offset="1" style="stop-color:var(--g2, #FFB547)"/></linearGradient>';
+const part = (k, d) => k === 'd' ? `<path d="${d}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+  : `<path d="${d}" fill="${k === 'm' ? 'url(#pgrad)' : k === 'l' ? 'var(--g1, #FF5C8A)' : k === 'r' ? 'var(--g2, #FFB547)' : '#FFD84D'}" stroke="#3B2A3A" stroke-width="1.5" stroke-linejoin="round"/>`;
+export const hasPicon = n => !!PICONS[n];
+export const picon = (name, cls = 'pi') => `<svg class="${cls}" aria-hidden="true"><use href="#${PICONS[name] ? 'p' : 'i'}-${name}"/></svg>`;
+// Mete los símbolos en el sprite (una vez, al cargar el módulo)
+(function inject() {
+  const defs = document.querySelector('svg defs'); if (!defs || document.getElementById('pgrad')) return;
+  const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  tmp.innerHTML = GRAD + Object.entries(PICONS).map(([n, parts]) => `<symbol id="p-${n}" viewBox="0 0 24 24" overflow="visible">${parts.map(([k, d]) => part(k, d)).join('')}</symbol>`).join('');
+  defs.append(...tmp.childNodes);
+})();

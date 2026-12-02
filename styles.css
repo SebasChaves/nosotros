@@ -1699,3 +1699,16 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .pet-album .ps.no { opacity: .4; }
 .pet-album .ps.no span { font-size: 16px; font-weight: 800; color: var(--muted); }
 #s-pet .seg button { font-size: 12px; padding-left: 4px; padding-right: 4px; }
+
+/* ---------- 1.26.0: iconos propios estilo peluche (icons.js) ---------- */
+svg.pi { overflow: visible; }
+.pi.sm { width: 15px; height: 15px; vertical-align: -3px; display: inline-block; }
+.tabbar button svg.pi { width: 30px; height: 30px; transition: transform .25s cubic-bezier(.3,1.5,.5,1), filter .2s, opacity .2s; }
+.tabbar button:not(.on) svg.pi { filter: saturate(.8); opacity: .82; }
+.tabbar button.on svg.pi { transform: scale(1.14) translateY(-1px); }
+.tabbar .pill { background: color-mix(in srgb, var(--g1) 24%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--g1) 45%, transparent); }
+.tile .badge-ic.pi-badge, .badge-ic.pi-badge { width: 44px; height: 44px; background: color-mix(in srgb, var(--g2) 16%, transparent); }
+.badge-ic.pi-badge svg.pi { width: 31px; height: 31px; }
+.badge-ic.small-ic.pi-badge { width: 34px; height: 34px; }
+.badge-ic.small-ic.pi-badge svg.pi { width: 24px; height: 24px; }
+.menu-preview svg.pi { width: 20px; height: 20px; }

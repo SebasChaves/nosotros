@@ -1,7 +1,7 @@
 // Ajustes: datos de la pareja, personalización, respaldo y sesión. También la pantalla "Más".
 import { setDoc, deleteDoc, writeBatch, getDocs } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { signOut } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { $, S, db, auth, esc, icon, paint, on, onShow, expose, toast, write, ref, col, privRef, coupleRef, go, openSheet, closeSheet,
+import { $, S, db, auth, esc, icon, picon, paint, on, onShow, expose, toast, write, ref, col, privRef, coupleRef, go, openSheet, closeSheet,
          COLLECTIONS, PRIVATE, cachePhoto, forgetPhoto, compressImage, photoError, loadPhotos, parseDate, today, dayKey,
          fmtMoney, nameOf, partnerUid, partnerName, myName, profile, plural, uid, avatar, ask, inBar, gateOn, softDelete, logHooks } from './core.js';
 import { ACCENTS, CURRENCIES, accentFromColor } from './data.js';
@@ -31,7 +31,7 @@ function renderMore() {
   const tk = dayKey(today());
   const nextPlan = S.data.events.filter(e => e.date >= tk).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
   // Con avisos: el mosaico dice qué es en rojo (de la lista única de alerts.js) en lugar de su subtítulo
-  const tile = (id, ic, title, sub, dot = 0) => `<button class="tile" onclick="go('${id}')"><span class="badge-ic">${icon(ic)}</span>
+  const tile = (id, ic, title, sub, dot = 0) => `<button class="tile" onclick="go('${id}')"><span class="badge-ic pi-badge">${picon(ic, 'ic pi')}</span>
     <div><b>${title}</b></div><span class="sub ${dot ? 'alert-sub' : ''}">${dot ? esc(sectionAlertText(id, items)) : sub}</span>${dot ? `<b class="dot">${dot > 9 ? '9+' : dot}</b>` : ''}</button>`;
   const items = alertItems(), alerts = sectionAlerts(items), pending = n => n ? plural(n, 'pendiente', 'pendientes') : 'Nada pendiente';
   const [bDone, bTotal] = badgeCount(), crav = partnerCravings().length;

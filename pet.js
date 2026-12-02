@@ -17,7 +17,7 @@
 //   stickers { s<i>: n }, missions { day, done { id: uid } }, city { name, lat, lng } }
 // Monedas = 10 por cada día que comió (los dos hicieron algo) + bonus − spent (son de los dos).
 import { setDoc, updateDoc, increment, deleteField } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { $, S, esc, paint, onShow, on, expose, toast, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
+import { $, S, esc, picon, paint, onShow, on, expose, toast, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
          plural, uid, celebrate, go, ask, fmtMoney, gateOn, weekKey } from './core.js';
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
@@ -244,7 +244,7 @@ export function petCard() {
   const ms = missions(p), left = ms.filter(m => !m.claimed).length, ready = ms.some(m => m.ok && !m.claimed);
   const act = (e, l, fn) => `<button class="pet-act" onclick="${fn}"><span>${e}</span><small>${l}</small></button>`;
   return `<div class="glass stack pet-card"><div class="row"><span class="label">${p.species} ${esc(p.name || 'Su mascota')}</span>
-      <span class="pill">${esc(STAGES[L.st][1])}${s ? ` · 🔥 ${s}` : ''} · 🪙 ${coins(p)}</span></div>
+      <span class="pill">${esc(STAGES[L.st][1])}${s ? ` · 🔥 ${s}` : ''} · ${picon('coin', 'pi sm')} ${coins(p)}</span></div>
     <button class="pet-stage" onclick="petTap('card')" aria-label="Abrir a ${Label(p)}">${petScene(p)}<div class="pet-talk" id="petTalk">${talkTxt()}</div></button>
     ${barsHTML(p)}
     <p class="small center" style="margin:0">${statusText(p)}</p>
@@ -509,7 +509,7 @@ function render() {
         <button class="btn small" onclick="startGame('${g.id}')">Jugar</button></div>`; }).join('')}${frutaRow()}${arrowsRow()}${busRow()}</div>`;
   }
   const away = isAway(p);
-  paint('s-pet', `${backBar(p.name || 'Su mascota', 's-home', `<span class="pill pet-coins" aria-label="Monedas">🪙 ${coins(p)}</span>`)}
+  paint('s-pet', `${backBar(p.name || 'Su mascota', 's-home', `<span class="pill pet-coins" aria-label="Monedas">${picon('coin', 'pi sm')} ${coins(p)}</span>`)}
     <div class="glass stack">
       <button class="pet-stage big touch" onclick="petTap('screen')" aria-label="Tocar o acariciar a ${Label(p)}">${petScene(p, 'big')}<div class="pet-talk" id="petTalk2">${talkTxt()}</div></button>
       ${away ? '' : '<p class="tiny muted center" style="margin:-4px 0 0">🤲 Pasa el dedo sobre él para acariciarlo</p>'}
