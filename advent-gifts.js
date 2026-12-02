@@ -13,7 +13,7 @@
 // - Rangos de los dos: couples/nosotros.adv.range = { min, max } (por defecto ₡1.000 – ₡2.000) y adv.special (₡3.000 – ₡6.000).
 // Avisos al teléfono del Worker (v19): 9:00 si el de mañana no está comprado, 19:00 la pista de la noche anterior a quien
 // recibe, 21:00 si el de mañana no está envuelto o escondido. Ver docs/ADVIENTO.md.
-import { setDoc, updateDoc, deleteDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { setDoc, updateDoc, deleteDoc, deleteField, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, expose, toast, openSheet, closeSheet, write, ref, newRef, privRef, coupleRef, uid, partnerUid, partnerName,
          nameOf, celebrate, cachePhoto, compressImage, makeThumb, photoError, thumbId, loadPhotos, plural, ask, profile, EMU } from './core.js';
 import { YEAR, now, inDec, pad, wdShort, dayLong, openedAt, canOpen, DAYS, adventSeason } from './advent.js';
@@ -180,6 +180,10 @@ function rgEdit(d, keep) {
     ${sh?.guess ? `<div class="glass stack" style="gap:6px;padding:10px"><span class="small">🔮 ${pn} cree que es: <b>«${esc(sh.guess)}»</b></span>
       ${sh.guessOk == null ? `<div class="grid2"><button class="btn small" style="width:100%" onclick="rgGuessOk(${d},true)">✅ Acertó</button><button class="btn ghost small" style="width:100%" onclick="rgGuessOk(${d},false)">❌ No era</button></div>`
         : `<span class="tiny muted">${sh.guessOk ? '✅ Le dijiste que acertó' : '❌ Le dijiste que no era'}</span>`}</div>` : ''}
+    ${g?.text && inDec() && d <= now().getDate() ? (isFound(d) ? (sh?.found?.by === uid() ? `<button class="btn ghost small" onclick="rgFoundBy(${d}, true)">↩️ Todavía no lo ha encontrado</button>` : '')
+      : `<div class="glass stack rg-ask" style="gap:6px;padding:10px"><span class="small"><b>¿${pn} ya lo encontró?</b></span>
+        <div class="grid2"><button class="btn small" style="width:100%" onclick="rgFoundBy(${d})">🎉 Ya lo encontró</button>
+        <button class="btn ghost small" style="width:100%" onclick="rgDelivered(${d})">${v.status === 'entregado' ? '↩️ No se lo he dado' : '🤝 Se lo di en la mano'}</button></div></div>`) : ''}
     ${sh?.moment ? `<img class="rg-thumb big" data-photo="${thumbId(sh.moment)}" alt="Foto del regalito" onclick="viewPhoto(this)">` : ''}
     <div class="add-row"><input id="rgEmoji" style="flex:0 0 60px;text-align:center" maxlength="4" value="${esc(v.emoji)}" aria-label="Emoji"><input id="rgText" maxlength="60" placeholder="¿Qué le vas a regalar?" value="${esc(v.text)}" aria-label="Regalito"></div>
     <div class="grid2"><button class="btn ghost small" style="width:100%" onclick="rgIdeas()">💡 Ideas</button><button class="btn ghost small" style="width:100%" onclick="rgSurprise()">🎲 Sorpréndeme</button></div>
@@ -197,7 +201,6 @@ function rgEdit(d, keep) {
     <div><label class="f" for="rgHint">🗺️ Pista del escondite (opcional)</label><input id="rgHint" maxlength="100" placeholder="Ej: Búscalo debajo de tu almohada" value="${esc(v.hint)}">
       <p class="tiny muted" style="margin:4px 0 0">${pn} la ve cuando abre la casilla ese día. Lo demás es solo tuyo.</p></div>
     <button class="btn" onclick="rgSave()">Guardar</button>
-    ${g?.text && !isFound(d) ? `<button class="btn ghost" onclick="rgDelivered(${d})">${v.status === 'entregado' ? '↩️ Todavía no se lo he dado' : '🤝 Ya se lo di'}</button>` : ''}
     ${g?.text && !isDone(d) ? `<button class="btn ghost" onclick="rgMoveAsk(${d})">↔️ Pasar a otro día</button>` : ''}
     ${g ? `<button class="btn ghost danger" onclick="rgClear(${d})">Vaciar este día</button>` : ''}</div>`);
   rgWarn(); loadPhotos($('sheet'));
@@ -259,7 +262,20 @@ async function rgClear(d) {
   const sh = mySh(d); if (sh && !sh.react && !sh.moment && !sh.found) write(deleteDoc(ref('advent', sh.id)));
   closeSheet(); draft = null; toast('Día vacío');
 }
-// «🤝 Ya se lo di»: para los que se dan en la mano (o si la pareja no tocó «¡Lo encontré!»). Se puede deshacer.
+// «🎉 Ya lo encontró»: lo marca quien regala si la pareja no tocó «¡Lo encontré!». Va en el doc compartido (found.by),
+// así a ella le sale «Encontraste el regalito» para reaccionar o subir la foto. Se puede deshacer si lo marcó él.
+function rgFoundBy(d, undo) {
+  const sh = mySh(d); if (!sh) return toast('Guarda primero el regalito');
+  if (undo) write(updateDoc(ref('advent', sh.id), { found: deleteField() }));
+  else {
+    const op = openedAt(partnerUid(), d);
+    write(updateDoc(ref('advent', sh.id), { found: { at: Date.now(), ms: op ? Math.max(0, Date.now() - op) : 0, by: uid() } }));
+    celebrate();
+  }
+  closeSheet(); draft = null;
+  toast(undo ? `El ${d} vuelve a su estado` : `Regalito del ${d}: lo encontró 🎉`);
+}
+// «🤝 Se lo di en la mano»: para los que se dan en la mano (o si la pareja no tocó «¡Lo encontré!»). Se puede deshacer.
 function rgDelivered(d) {
   const g = mine(d); if (!g) return;
   const back = g.status === 'entregado';
@@ -455,5 +471,5 @@ export function regalitosHomeLine() {
   return `<div class="row"><span class="small">🎁 ${txt}</span><button class="link" onclick="openAdvent('gifts')">Regalitos</button></div>${tz ? `<div class="small">🔮 Pista de ${esc(partnerName())} para mañana: «${esc(tz)}»</div>` : ''}`;
 }
 
-expose({ rgDelivered, rgPart, rgEdit, rgSt, rgCatPick, rgWarn, rgPic, rgIdeas, rgLike, rgPick, rgSurprise, rgSave, rgClear, rgBought, rgMoveAsk, rgMove, rgBudget, rgBudgetSave,
+expose({ rgDelivered, rgFoundBy,rgPart, rgEdit, rgSt, rgCatPick, rgWarn, rgPic, rgIdeas, rgLike, rgPick, rgSurprise, rgSave, rgClear, rgBought, rgMoveAsk, rgMove, rgBudget, rgBudgetSave,
   rgRange, rgRangeSave, rgReact, rgThanks, rgPhoto, rgFav, rgGuess, rgGuessOk, rgFound });

@@ -1,7 +1,8 @@
 {
-  "version": "1.21.1",
-  "notes": ["🎁 Regalitos: el estado ya no cambia solo porque tu pareja abrió la casilla del calendario. Ahora cambia cuando ella toca «🎉 ¡Lo encontré!» o cuando tú marcas «🤝 Ya se lo di»; mientras tanto dice «👀 vio la pista»."],
+  "version": "1.21.2",
+  "notes": ["🎁 Regalitos: al abrir el regalito de hoy o de un día pasado, arriba te pregunta si tu pareja ya lo encontró. Marca «🎉 Ya lo encontró» o «🤝 Se lo di en la mano» (y se puede deshacer)."],
   "history": [
+    { "version": "1.21.2", "notes": ["🎁 Regalitos: al abrir el regalito de hoy o de un día pasado, arriba te pregunta si tu pareja ya lo encontró. Marca «🎉 Ya lo encontró» o «🤝 Se lo di en la mano» (y se puede deshacer)."] },
     { "version": "1.21.1", "notes": ["🎁 Regalitos: el estado ya no cambia solo porque tu pareja abrió la casilla del calendario. Ahora cambia cuando ella toca «🎉 ¡Lo encontré!» o cuando tú marcas «🤝 Ya se lo di»; mientras tanto dice «👀 vio la pista»."] },
     { "version": "1.21.0", "notes": ["🎁 Regalitos con más funciones: los 24 días de un vistazo, el paso «📍 Escondido» con una nota de dónde lo dejaste y pasar un regalito a otro día.", "Presupuesto total, días especiales ⭐ con su propio rango, tipo de regalito, enlace y foto del producto, e ideas desde los gustos de tu pareja.", "🔮 Pista para la noche anterior y, al abrir la casilla, apuesten qué creen que es antes de buscarlo.", "🎉 «¡Lo encontré!» con foto: dice cuánto tardaste en encontrarlo y queda en el nuevo álbum de regalitos.", "Avisos al teléfono si el regalito de mañana no está comprado o envuelto."] },
     { "version": "1.20.0", "notes": ["⚽ Mejengas (en Más): agenden los partidos (salen en el calendario y en «Hoy»), y durante la mejenga quien está en la gradería lleva el marcador en vivo con cronómetro.", "¡GOOOL! con animación en cada gol, una especial para el golazo del jugador y el pitazo final; se ve al mismo tiempo en los dos teléfonos.", "Después del partido: calificación del 1 al 10, jugada de la noche, foto (también a Momentos), costo de la cancha a Gastos, estadísticas, goles por mes y logros. Las canchas salen en su mapa."] },
