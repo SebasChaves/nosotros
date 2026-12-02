@@ -45,6 +45,23 @@ export const PICONS = {
   tree: [['m', 'M12 2.5 5.5 11.5h3L4.5 17.5h15l-4-6h3Z'], ['a', 'M10.5 17.5h3V21h-3Z'], ['d', 'M10 10h.01M14 12.8h.01M9 15h.01M15 15.6h.01']],
   chat: [['m', 'M4 5h16a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'], ['d', 'M8.5 11h.01M12 11h.01M15.5 11h.01']],
   star: [['m', STAR(12, 12.6, 2.1)]],
+  // 1.26.2: para los títulos de las tarjetas y las filas de avisos
+  chart: [['m', 'M4 20v-9h4v9ZM10 20V5.5h4V20ZM16 20v-7h4v7Z'], ['d', 'M3 20.5h18']],
+  bag: [['m', 'M5 9a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19Z'], ['d', 'M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M5 11.5h14'], ['a', 'M9 14h6v3.2H9Z']],
+  piggy: [['m', 'M5 11.5C5 8 8 6 12 6s7 2 7 5.5c0 2-1 3.3-2 4.2V19h-2.5v-2h-5v2H7v-3.3c-1-.9-2-2.2-2-4.2Z'], ['d', 'M10 8.8h4M15.6 10.6h.01'], ['a', C(19.6, 12.2, 1.3)]],
+  crystal: [['m', C(12, 10.5, 7)], ['a', 'M7 20.5h10l-1.6-3.6H8.6Z'], ['d', 'M9.2 8.6c.6-1.3 1.5-2.1 2.8-2.4']],
+  bulb: [['m', 'M12 2.8a6 6 0 0 1 3.6 10.8c-.8.6-1.1 1.4-1.1 2.2v1H9.5v-1c0-.8-.3-1.6-1.1-2.2A6 6 0 0 1 12 2.8Z'], ['a', 'M9.5 18.5h5v1.3a1.7 1.7 0 0 1-1.7 1.7h-1.6a1.7 1.7 0 0 1-1.7-1.7Z'], ['d', 'M10.4 11.6 12 9.6l1.6 2']],
+  food: [['m', 'M3 12h18a9 7.5 0 0 1-18 0Z'], ['a', 'M7 12c0-3 2.2-5 5-5s5 2 5 5Z'], ['d', 'M9 4.8c-.6-.8.6-1.5 0-2.3M15 4.8c-.6-.8.6-1.5 0-2.3']],
+  house: [['m', 'M4.5 11 12 4.5l7.5 6.5v8.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z'], ['d', 'M2.5 12.3 12 4l9.5 8.3'], ['a', H(12, 13, 1.4)]],
+  party: [['m', 'M4 20.5 9 7l8.5 8.5Z'], ['d', 'M14 4.2l1 2M18.2 7l2-1M17.4 11.2l2 1M12 2.4V4'], ['a', C(19.6, 3.6, 1.2) + C(13.4, 9.6, 1)]],
+  gamepad: [['m', 'M7 8h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.2 2l-1.3-1.5h-5L8.2 17A3 3 0 0 1 3 15v-3a4 4 0 0 1 4-4Z'], ['d', 'M7 10.8v3.4M5.3 12.5h3.4'], ['a', C(16, 11.4, 1) + C(17.8, 13.6, 1)]],
+  lock: [['m', 'M5 11h14v9.5H5Z'], ['d', 'M8 11V8a4 4 0 0 1 8 0v3'], ['a', H(12, 14.4, 1.2)]],
+  check: [['m', C(12, 12, 9)], ['d', 'M8 12.3l2.7 2.7L16 9.5']],
+  ticket: [['m', 'M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2a2 2 0 0 0 0 4v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a2 2 0 0 0 0-4Z'], ['d', 'M15 7v10'], ['a', H(9.5, 10.4, 1.2)]],
+  egg: [['m', 'M12 3c3.5 0 6 5.5 6 10a6 6 0 0 1-12 0c0-4.5 2.5-10 6-10Z'], ['a', C(10, 12, 1.2) + C(14.2, 15, 1.4)]],
+  smile: [['m', C(12, 12, 9)], ['d', 'M8.5 14.3a4.5 4.5 0 0 0 7 0M9 9.6h.01M15 9.6h.01']],
+  bolt: [['m', 'M13.5 2 5 13.5h6L10 22l9-12h-6Z']],
+  swords: [['m', 'M3.5 3.5 6 3l8 8-1.5 1.5-8-8ZM20.5 3.5 18 3l-8 8 1.5 1.5 8-8Z'], ['d', 'M12.5 12.5 16 16M11.5 12.5 8 16M7 14.4l2.6 2.6M17 14.4 14.4 17'], ['a', C(5, 19, 1.5) + C(19, 19, 1.5)]],
 };
 
 // Color de cada sección (estilo «App», 1.26.1): el cuadrito de Más y el icono activo de la barra
@@ -52,7 +69,8 @@ const COLOR = { heart: '#FF5C8A', dice: '#9B6BF2', photo: '#3CA3F5', gift: '#FF8
   ball: '#3CA3F5', crave: '#FF5C8A', cart: '#22B5A8', wallet: '#FF8A3D', plane: '#3CA3F5', fork: '#FF6F61', film: '#9B6BF2', cal: '#FF5C8A', beach: '#22B5A8',
   bell: '#F2A900', pot: '#FF8A3D', map: '#2EB872', music: '#E2559F', paw: '#FF8A3D', medal: '#F2A900', flame: '#FF6F61', user: '#E2559F', brain: '#9B6BF2',
   list: '#22B5A8', spark: '#F2A900', arrow: '#3CA3F5', bus: '#F2A900', fruit: '#2EB872', admin: '#7A869A', coin: '#F2A900', toque: '#FF5C8A', letter: '#FF5C8A',
-  chat: '#3CA3F5', star: '#F2A900' };
+  chat: '#3CA3F5', star: '#F2A900', chart: '#3CA3F5', bag: '#FF8A3D', piggy: '#FF5C8A', crystal: '#9B6BF2', bulb: '#F2A900', food: '#FF8A3D', house: '#2EB872',
+  party: '#E2559F', gamepad: '#9B6BF2', lock: '#7A869A', check: '#2EB872', ticket: '#E2559F', egg: '#F2A900', smile: '#F2A900', bolt: '#F2A900', swords: '#FF6F61' };
 export const picolor = n => COLOR[n] || '#FF5C8A';
 // Los símbolos son de línea (currentColor); los rellenos salen de variables CSS, así el mismo dibujo sirve en blanco
 // sobre el cuadrito de color (Más) y de color en la barra o dentro de un texto (ver «iconos propios» en styles.css).
@@ -62,6 +80,44 @@ export const hasPicon = n => !!PICONS[n];
 export const picon = (name, cls = 'pi') => `<svg class="${cls}" style="--sec:${picolor(name)}" aria-hidden="true"><use href="#${PICONS[name] ? 'p' : 'i'}-${name}"/></svg>`;
 // Cuadrito de color con el dibujo en blanco (mosaicos de Más, editor del menú)
 export const pbadge = (name, cls = '') => `<span class="badge-ic pi-badge ${cls}" style="--sec:${picolor(name)}">${picon(name, 'ic pi')}</span>`;
+/* ---------- Decorador (1.26.2): los emojis de la interfaz pasan a iconos propios ----------
+   En vez de tocar cada pantalla, un observador cambia el emoji del principio de: los títulos de las tarjetas (.label),
+   las filas de avisos y listas (.result-row > .e) y las barras y botones de la mascota. Solo los emojis de esta tabla;
+   lo que escriben ustedes (ánimos, reacciones, el emoji de un regalito) va en otros lugares y no se toca.
+   Para que algo no se decore: data-pi="no" en el elemento. */
+export const EMOJI_ICON = { '📸': 'photo', '📷': 'photo', '🎁': 'gift', '💌': 'letter', '📮': 'letter', '⭐': 'star', '🌟': 'star', '🗓': 'cal', '📅': 'cal', '📆': 'cal',
+  '📊': 'chart', '📈': 'chart', '🎒': 'bag', '🧳': 'bag', '🔔': 'bell', '📖': 'book', '📝': 'book', '📒': 'book', '🐷': 'piggy', '💸': 'wallet', '💰': 'wallet', '🔮': 'crystal',
+  '🪙': 'coin', '🎄': 'tree', '🛒': 'cart', '🛍': 'cart', '💡': 'bulb', '🗺': 'map', '📌': 'map', '📍': 'map', '🧭': 'map', '🍿': 'film', '🎬': 'film', '🍖': 'food',
+  '🍽': 'fork', '🏖': 'beach', '🏠': 'house', '🏡': 'house', '🏹': 'arrow', '🎉': 'party', '🎈': 'party', '🎮': 'gamepad', '💬': 'chat', '🔒': 'lock', '✨': 'spark',
+  '🏅': 'medal', '🏆': 'trophy', '✅': 'check', '🎟': 'ticket', '🔥': 'flame', '🐾': 'paw', '🍓': 'crave', '🎵': 'music', '🎶': 'music', '⚽': 'ball', '🥚': 'egg',
+  '🐣': 'egg', '✈': 'plane', '🙂': 'smile', '⚡': 'bolt', '⚔': 'swords', '💓': 'toque', '🚏': 'bus', '🍍': 'fruit', '💕': 'heart', '💞': 'heart', '❤': 'heart', '🍳': 'pot' };
+const FIRST = /^\s*(\p{Extended_Pictographic})️?\s*/u;
+const SEL = '.label, .result-row > .e, .pm > .e, .pet-act > span, .pet-needs .pn > span, .btn, button.link';
+const svgNode = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstChild; };
+function decorateEl(el) {
+  if (el.dataset.pi) return;
+  el.dataset.pi = '1';
+  const tn = [...el.childNodes].find(n => n.nodeType === 3 ? n.textContent.trim() : n.nodeType === 1);
+  // Títulos que ya traían un icono de línea del sprite viejo (#i-cal…): el nuevo, con color
+  const old = tn?.nodeType === 1 && el.matches('.label') && tn.matches('svg') && tn.querySelector('use')?.getAttribute('href')?.match(/^#i-(.+)$/)?.[1];
+  if (old && PICONS[old]) { tn.replaceWith(svgNode(picon(old, 'pi sm lbl'))); return; }
+  if (!tn || tn.nodeType !== 3) return;
+  const m = tn.textContent.match(FIRST), name = m && EMOJI_ICON[m[1]];
+  if (!name) return;
+  tn.textContent = tn.textContent.slice(m[0].length);
+  // Filas de avisos: cuadrito de color; lo demás: icono de línea de color dentro del texto
+  el.insertBefore(svgNode(el.matches('.result-row > .e, .pm > .e') ? pbadge(name, 'row-ic') : picon(name, el.matches('.label') ? 'pi sm lbl' : 'pi sm')), tn);
+}
+export function decorate(root = document.body) {
+  if (!root?.querySelectorAll) return;
+  if (root.matches?.(SEL)) decorateEl(root);
+  root.querySelectorAll(SEL).forEach(decorateEl);
+}
+// Se corre antes de que el navegador pinte (los observadores van en microtarea), así no se alcanza a ver el emoji
+new MutationObserver(list => {
+  for (const r of list) for (const n of r.addedNodes) if (n.nodeType === 1 && n.isConnected) decorate(n);
+}).observe(document.documentElement, { childList: true, subtree: true });
+
 // Mete los símbolos en el sprite (una vez, al cargar el módulo)
 (function inject() {
   const defs = document.querySelector('svg defs'); if (!defs || document.getElementById('p-heart')) return;
