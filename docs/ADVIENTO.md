@@ -65,7 +65,12 @@ Tercera pestaña «🎁 Regalitos» (`view = 'gifts'`). Los dos se dan un regali
 - **Quien regala también lo marca** (1.21.2): en la hoja del regalito de hoy o de un día pasado sale «¿… ya lo encontró?»
   con «🎉 Ya lo encontró» (`rgFoundBy`: escribe `found = { at, ms, by }` en el doc compartido, así a la pareja le sale
   para reaccionar o subir la foto; se deshace solo si lo marcó quien regala) y «🤝 Se lo di en la mano».
-- **Pasar a otro día** (`rgMoveAsk` / `rgMove`): si el otro día ya tiene regalito, se intercambian con sus pistas. Solo días que la pareja no abrió.
+- **Cambiar de día** (`rgMoveAsk` / `rgMove`, botón arriba en la hoja): si el otro día ya tiene regalito, se intercambian con sus pistas. Solo hoy o días que vienen, que no estén encontrados, entregados ni juntados.
+- **Juntar días** (1.22.0, `rgJoinAsk` / `rgJoin` / `rgUnjoin`): «🔗 Dárselo junto con otro» guarda `joinTo: t` en el doc
+  compartido del día d (t > d, t ≥ hoy, con regalito). Quien regala lo ve como 🔗 Junto. En la casilla d la pareja ve «viene
+  después, el …» (sin pista ni botones, y sin la pista de la noche anterior). En la casilla t le salen juntos, con las pistas
+  de los dos. «¡Lo encontré!», «Ya lo encontró» y «Se lo di en la mano» en t marcan también los días juntados. El Worker
+  no cambia: el aviso de las 21:00 de preparar el de mañana sale igual.
 - **Presupuesto total** privado: `private/<uid>/regalitos/cfg-<año>.budget`, con barra de planeado.
 - **Día especial** (`special` en el doc compartido): rango aparte `adv.special` (por defecto ₡3.000 – ₡6.000) y casilla dorada para la pareja.
 - **Tipo** (`cat`: comida, detalle, hecho a mano, experiencia), **enlace** (`link`) y **foto del producto** (`pic`, miniatura en el doc privado, no va a `photos`).
