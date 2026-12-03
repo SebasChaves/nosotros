@@ -141,10 +141,10 @@ evento `change`, así que no hace falta hacer nada extra.
   primera foto de todas las colecciones o a los 4 s). Juegos, mapa, ajustes y buscador no lo usan (`SKEL_SKIP`).
 - **Tamaño de letra**: `prefs.textSize` n/g/xg → `--tz` y `html[data-ts]`; zoom de CSS en pantallas, hojas y
   ventanas, menos juegos y mapa (styles.css, «Tamaño de letra»).
-- **Diseño «Arcilla»** (1.27.1, prueba): `prefs.skin` arcilla/clasico → `body[data-skin="arcilla"]` (`applySkin` en
+- **Diseño «Arcilla»** (1.27.2, prueba; en 1.27.1 era con relieve y se simplificó a minimalista): `prefs.skin` arcilla/clasico → `body[data-skin="arcilla"]` (`applySkin` en
   settings.js; `futari-skin` en el teléfono para pintarlo antes de cargar, script de index.html). Es una capa al final de
   styles.css que por ahora **solo cambia Inicio**: redefine las variables dentro de `#s-home` (crema/coral/salvia, en
-  oscuro cacao), tarjetas «infladas» (`--clay-out` / `--clay-in`), botones con relieve y letra Fredoka (se descarga solo
+  oscuro cacao), tarjetas blancas con sombra apenas (`--card-sh`), contador sin fondo de color, botones planos y letra Fredoka (se descarga solo
   con este diseño). El fondo cambia con `:has(#s-home.active)`. Solo el dueño ve la opción hasta compartirla en
   Administración → Pruebas (`features.skin.on`, `skinAdminCard`). 1.27.0 probó «Noche suave» (azul, Inicio en mosaico):
   no gustó y se quitó; `prefs.skin = 'noche'` cuenta como el de siempre.
