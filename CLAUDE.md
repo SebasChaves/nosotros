@@ -40,6 +40,10 @@ Los juegos sorpresa comparten `gifts.js` (regalo envuelto, `gates`). Ver [docs/P
 **Vacaciones** (1.16.0) por ahora **solo la ve el dueño**: no la menciones en las notas de `version.json` hasta que se
 comparta (Administración → Pruebas). Su paso de la guía ya filtra por `gate`. Ver [docs/VACACIONES.md](docs/VACACIONES.md).
 
+**Diseño «Noche suave»** (1.27.0, Ajustes → Tu estilo → Diseño) por ahora **solo lo ve el dueño**: no lo menciones en
+`version.json` ni en la guía hasta que lo comparta (Administración → Pruebas). El diseño de siempre sigue siendo el
+predeterminado. Ver docs/ARQUITECTURA.md.
+
 **Bitácoras** (Administración → 📒 Bitácoras): sus mejoras no se anuncian en `version.json` ni en la guía (en
 Novedades salen como «Mejoras y arreglos»). Lo que se guarda sí va siempre en el aviso de Ajustes (regla 7).
 

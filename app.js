@@ -41,7 +41,7 @@ import './summary.js';
 import './calendar.js';
 import './shows.js';
 import './games.js';
-import { applyAccent, applyTheme, applyTextSize, uploadData } from './settings.js';
+import { applyAccent, applyTheme, applyTextSize, applySkin, uploadData } from './settings.js';
 import './search.js';
 import './admin.js';
 import './recipes.js';
@@ -54,7 +54,7 @@ import { logVisit, logActions, logError } from './tracking.js';
 import { maybeStartTour, resetTourCheck } from './tour.js';
 
 // Versión de esta copia de la app. Súbela junto con version.json y la caché de sw.js al publicar.
-export const APP_VERSION = '1.26.4';
+export const APP_VERSION = '1.27.0';
 window.FUTARI_VERSION = APP_VERSION; // lo guarda el registro de ingresos (panel de administración)
 
 // Si la app estuvo abierta hace poco (Android la cierra sola al salir), se vuelve rápido a la misma pantalla.
@@ -191,6 +191,7 @@ function listen() {
     logHooks.perf?.(snap.metadata.fromCache ? 'cache' : 'server');
     logActions('_couple', snap); // ajustes de los dos (nombres, rango de regalitos, vacaciones…)
     S.settings = Object.assign({ start: '', members: {}, currency: 'USD' }, snap.data());
+    if (S.data.profiles?.length) applySkin(); // si se comparte o se esconde el diseño nuevo
     rerenderAll(); updateBadges();
     if (!snap.metadata.fromCache) maybeMigrate();
   }, fail('pareja')));
@@ -205,7 +206,7 @@ function listen() {
       S.data[name] = byDay ? [...(oldDays[name] || []), ...docs] : docs;
       if (byDay) recent[name] = docs;
       if (pending.delete(name) && !pending.size) setTimeout(dataReady, 0);
-      if (name === 'profiles') { applyAccent(profile(uid()).prefs?.accent, profile(uid()).prefs?.customAccent); applyTheme(profile(uid()).prefs?.theme); applyTextSize(profile(uid()).prefs?.textSize); if (!s.metadata.fromCache || profile(uid()).prefs) maybeStartTour(); }
+      if (name === 'profiles') { applyAccent(profile(uid()).prefs?.accent, profile(uid()).prefs?.customAccent); applyTheme(profile(uid()).prefs?.theme); applyTextSize(profile(uid()).prefs?.textSize); applySkin(); if (!s.metadata.fromCache || profile(uid()).prefs) maybeStartTour(); }
       if (name === 'profiles') rerenderAll(); else rerender(name); // los apodos cambian nombres en toda la app
       updateBadges();
     }, fail(name)));

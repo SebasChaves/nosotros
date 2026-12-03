@@ -186,6 +186,7 @@ const OPEN = {
   'cravings-done': () => window.openCravings?.('done'),
   advent: () => window.openAdvent?.(),
   vac: () => window.openVacations?.(),
+  settings: () => go('s-settings'),
   sorpresa: () => { go('s-home'); setTimeout(() => document.querySelector('.sp-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); },
   diary: () => go('s-diary'),
   liga: () => go('s-liga'),

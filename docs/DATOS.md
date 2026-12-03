@@ -67,7 +67,7 @@ Casi todos los docs llevan `by: uid` (quién lo creó) y `createdAt: ms`. Fechas
 | `pins` | lugares del mapa: `title, kind (emoji), lat, lng, place, country, date, note` |
 | `recipes`, `recipefav`, `menu` | recetas propias; favoritas (id = id de receta); menú: id = lunes de la semana, `{ days: { fecha: { almuerzo|cena: {id}|{text} } } }` |
 | `quiz`, `games`, `cards` | rondas del quiz; partidas del juego; cartas propias del juego |
-| `profiles` | id = uid: `avatar` (id en photos), `prefs { accent, theme, bg, myNick, partnerNick, counter{unit days|weeks|months|hours, from start|custom, date, label}, home[{id,on}], menu{order[pantallas], bar[hasta 4], hidden[]}, watch{type, styles[], providers[ids TMDB], extras[], gustos} (buscador de pelis), moneyTour (ya vio la guía de Gastos) }` — todo es personal de quien lo configura; `partnerNick` cambia `nameOf()` de la pareja solo en su teléfono |
+| `profiles` | id = uid: `avatar` (id en photos), `prefs { accent, theme, skin (noche|clasico, diseño «Noche suave», 1.27.0), bg, myNick, partnerNick, counter{unit days|weeks|months|hours, from start|custom, date, label}, home[{id,on}], menu{order[pantallas], bar[hasta 4], hidden[]}, watch{type, styles[], providers[ids TMDB], extras[], gustos} (buscador de pelis), moneyTour (ya vio la guía de Gastos) }` — todo es personal de quien lo configura; `partnerNick` cambia `nameOf()` de la pareja solo en su teléfono |
 
 ## Lecturas: días viejos guardados en el teléfono (v73)
 
@@ -128,7 +128,7 @@ dueño en la consola: dale el texto, no lo publiques tú.
 
 ## Datos locales del teléfono (localStorage)
 
-`nosotros-accent`, `nosotros-theme` (tema antes de cargar), `futari-xmas` (estilo navideño encendido, season.js), `futari-pin-<uid>` (huella del PIN), `futari-badges-<uid>`
+`nosotros-accent`, `nosotros-theme` (tema antes de cargar), `futari-skin` (diseño antes de cargar), `futari-xmas` (estilo navideño encendido, season.js), `futari-pin-<uid>` (huella del PIN), `futari-badges-<uid>`
 (logros ya avisados), `futari-version` (última versión vista, para las novedades), `futari-resume` (pantalla para
 volver rápido), `futari-last-visit-<uid>`. Firestore además usa su caché persistente (IndexedDB) para funcionar sin internet.
 

@@ -86,6 +86,17 @@ export function moneyCard() {
     <p class="tiny muted center" style="margin:0">Este mes en gustos: <b class="num">${fmtMoney(month)}</b> · <button class="link tiny" onclick="moneyCharts()">📈 Gráficos</button> · <button class="link tiny" onclick="moneyTour()">📖 Cómo funciona</button></p></div>`;
 }
 
+// Versión mini para Inicio en mosaico (diseño «Noche suave»): lo de la semana y «Anotar». Con una salida en curso va la tarjeta normal.
+export function moneyMini() {
+  if (outing()) return '';
+  const w = weekState(), mk = todayKey().slice(0, 7), month = spends().filter(e => e.date?.startsWith(mk) && weekCats().includes(e.cat)).reduce((s, e) => s + e.amount, 0);
+  return `<div class="glass stack money-card mini-card" style="gap:8px"><span class="label" role="button" onclick="go('s-money')" style="cursor:pointer">💸 Gastos</span>
+    ${w.budget ? `<div><b class="num" style="font-size:20px">${fmtMoney(Math.max(0, w.left))}</b><div class="tiny muted">${w.left >= 0 ? 'quedan esta semana' : `se pasaron ${fmtMoney(-w.left)}`}</div></div>
+      <div class="thermo ${tone(w.pct)}"><i style="width:${Math.min(100, Math.round(w.pct * 100))}%"></i></div>`
+      : `<div><b class="num" style="font-size:20px">${fmtMoney(month)}</b><div class="tiny muted">este mes en gustos</div></div>`}
+    <button class="btn small" style="width:100%;margin-top:auto" onclick="quickSpend()">${icon('plus')} Anotar</button></div>`;
+}
+
 /* ---------- Pantalla Gastos ---------- */
 function render() {
   const bal = balance(), pn = esc(partnerName());

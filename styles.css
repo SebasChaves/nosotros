@@ -1724,3 +1724,69 @@ svg.pi.em.lbl { margin: 0 6px 0 0; width: 15px; height: 15px; vertical-align: -3
 h1 svg.pi.em, h2 svg.pi.em { vertical-align: -.15em; }
 .btn:not(.ghost) svg.pi.em, .grad svg.pi.em, .pill.hot svg.pi.em { color: currentColor; --pi-fill: currentColor; --pi-acc: currentColor; }
 .rg-cell > span svg.pi.em { width: 18px; height: 18px; margin: 0; }
+
+/* ===== Diseño «Noche suave» (1.27.0, Ajustes → Tu estilo → Diseño; body[data-skin="noche"]) =====
+   Capa encima del diseño de siempre: solo cambia variables y unas piezas, así «El de siempre» queda igual.
+   Azul noche, tarjetas sólidas (sin vidrio), títulos con el color de su sección y el degradado solo en lo importante. */
+body[data-skin="noche"]:not([data-theme="light"]) {
+  --bg: #0F1424; --glass: #182036; --glass-2: #222B44; --line: rgba(150, 165, 225, .13); --panel: #151C30;
+  --field: #0D1222; --soft: rgba(150, 165, 225, .08); --bar: rgba(20, 26, 44, .9); --shade: rgba(15, 20, 36, .9);
+  --text: #EEF1FB; --muted: #9AA3C2;
+}
+body[data-skin="noche"][data-theme="light"] {
+  --bg: #F2F4FA; --glass: #FFFFFF; --glass-2: #E8EBF5; --line: rgba(30, 40, 90, .1); --panel: #FFFFFF;
+  --field: #F2F4FA; --soft: rgba(30, 40, 90, .05); --bar: rgba(255, 255, 255, .92); --shade: rgba(242, 244, 250, .92);
+  --text: #19203A; --muted: #626B8A;
+}
+body[data-skin="noche"] { --radius: 20px; }
+html:has(body[data-skin="noche"]) { background: var(--bg); }
+body[data-skin="noche"] #bgfx { background: radial-gradient(70vmax 50vmax at 50% -12%, color-mix(in srgb, var(--g3) 14%, transparent), transparent 70%), var(--bg); }
+/* Tarjetas sólidas: sin desenfoque (también más livianas para el teléfono) */
+body[data-skin="noche"] :is(.glass, .tile, .seg, .icon-btn, .chip, .mode) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="noche"] .glass { border-color: transparent; }
+body[data-skin="noche"][data-theme="light"] :is(.glass, .tile, .tabbar) { box-shadow: 0 1px 2px rgba(30, 40, 90, .06), 0 6px 18px -12px rgba(30, 40, 90, .25); }
+body[data-skin="noche"] .tile { border-color: transparent; border-radius: 20px; }
+/* Títulos de tarjeta: en minúscula normal, con el icono en un cuadrito del color de su sección */
+body[data-skin="noche"] .label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+body[data-skin="noche"] .label > svg.pi.em.lbl { width: 26px; height: 26px; padding: 5px; flex-shrink: 0; margin-right: 4px; border-radius: 9px; vertical-align: middle;
+  background: color-mix(in srgb, var(--sec) 18%, transparent); }
+body[data-skin="noche"] .glass > .label:first-child, body[data-skin="noche"] .glass > .row:first-child > .label { color: var(--text); }
+/* Botones: el principal en color sólido; el degradado queda para el nombre, el contador y la pastilla de la barra */
+body[data-skin="noche"] .btn { background: var(--g1); border-radius: 14px; font-weight: 600; }
+body[data-skin="noche"] .btn.ghost { background: var(--glass-2); border-color: transparent; }
+body[data-skin="noche"] .btn.danger { background: rgba(255, 92, 120, .14); border-color: transparent; }
+body[data-skin="noche"] .icon-btn { border-color: transparent; background: var(--glass); }
+body[data-skin="noche"] .chip { border-color: transparent; background: var(--glass); }
+body[data-skin="noche"] .chip.on { background: color-mix(in srgb, var(--g1) 22%, var(--glass)); color: var(--text); }
+body[data-skin="noche"] .chip.solid { background: var(--g1); }
+body[data-skin="noche"] .seg { border-color: transparent; background: var(--glass); }
+body[data-skin="noche"] .seg button.on { background: var(--glass-2); box-shadow: inset 0 -2px 0 var(--g1); }
+body[data-skin="noche"] .mode { border-color: transparent; }
+body[data-skin="noche"] :is(input, textarea, select) { border-color: var(--line); border-radius: 12px; }
+body[data-skin="noche"] input[type=checkbox]:checked, body[data-skin="noche"] li.done .check-btn, body[data-skin="noche"] .check-btn.on { background: var(--g1); }
+body[data-skin="noche"] .progress i { background: var(--g1); }
+body[data-skin="noche"] .cal button.sel { background: var(--g1); }
+body[data-skin="noche"] .vote button.yes { background: var(--g1); }
+body[data-skin="noche"] .list li { border-top-color: var(--line); }
+/* Hojas, ventanas y barra */
+body[data-skin="noche"] .sheet { background: rgba(4, 7, 16, .62); }
+body[data-skin="noche"] .sheet .panel { border-color: transparent; border-radius: 26px 26px 0 0; }
+body[data-skin="noche"] .dialog { background: rgba(4, 7, 16, .66); }
+body[data-skin="noche"] .dialog .box { border-color: transparent; border-radius: 22px; }
+body[data-skin="noche"] .tabbar { border-color: var(--line); border-radius: 22px; }
+body[data-skin="noche"] .tabbar .pill { background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none; }
+body[data-skin="noche"] .avatars .av { border-color: var(--bg); }
+body[data-skin="noche"] .dot { border-color: var(--bg); }
+/* Contador: número grande con degradado sobre tarjeta lisa */
+body[data-skin="noche"] .hero { border-radius: 24px; }
+body[data-skin="noche"] .parts span { background: var(--soft); }
+/* Inicio en mosaico: dos columnas; las tarjetas cortas van de a dos (MOSAIC en home.js) y el resto ocupa todo el ancho */
+body[data-skin="noche"] #s-home.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; gap: 12px; }
+body[data-skin="noche"] #s-home.active > * { grid-column: 1 / -1; }
+body[data-skin="noche"] #s-home.active > .hc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+body[data-skin="noche"] #s-home.active > .hc:empty { display: none; }
+body[data-skin="noche"] #s-home.active > .hc.half { grid-column: auto; }
+body[data-skin="noche"] #s-home .hc.half > .glass { height: 100%; padding: 14px; }
+body[data-skin="noche"] #s-home .hc.half .label { font-size: 12.5px; }
+.mini-card .pet-stage.mini { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; padding: 0; border: 0; background: none; }
+.mini-card .pet-stage.mini svg { width: 100%; height: 100%; display: block; }

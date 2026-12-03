@@ -21,6 +21,7 @@ import { menuOrder, hiddenInMore, sectionName, sectionIcon, menuPrefsCard } from
 import { alertItems, sectionAlerts, sectionAlertText } from './alerts.js';
 import { partnerCravings } from './cravings.js';
 import { giftTile, isOwner } from './gifts.js';
+import { notify } from './push.js';
 import { NOTIF_TYPES, pushConfigured, pushSupported, iosNeedsInstall, pushPermission, pushHere, subsOf, enablePush, disablePush, testPush } from './push.js';
 
 /* ---------- Más ---------- */
@@ -85,6 +86,9 @@ function renderSettings() {
         <label class="swatch-custom ${accent === 'custom' ? 'on' : ''}" title="Elegir mi color" aria-label="Elegir mi color"${accent === 'custom' ? ` style="background:linear-gradient(135deg,${esc(prefs.customAccent || '#FF5C8A')},${accentFromColor(prefs.customAccent)[1]})"` : ''}>
           <span>${accent === 'custom' ? '' : '+'}</span><input type="color" value="${esc(prefs.customAccent || '#FF5C8A')}" oninput="previewCustomAccent(this.value)" onchange="setCustomAccent(this.value)"></label></div>
       <p class="tiny muted" style="margin:0">${esc((ACCENTS.find(x => x[0] === accent) || [, 'Tu color'])[1])} · toca el último cuadro para elegir tu propio color.</p>
+      ${skinOpen() ? `<span class="label" style="margin-top:6px">Diseño</span>
+      <div class="seg">${SKINS.map(([k, l]) => `<button class="${curSkin() === k ? 'on' : ''}" onclick="setSkin('${k}')">${l}</button>`).join('')}</div>
+      <p class="tiny muted" style="margin:0">«Noche suave»: más limpio, con el color de cada sección e Inicio en mosaico.${isOwner() && !skinShared() ? ' 🧪 Por ahora solo tú ves esta opción.' : ''}</p>` : ''}
       <span class="label" style="margin-top:6px">Apariencia</span>
       <div class="seg">${[['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']].map(([k, l]) => `<button class="${(prefs.theme || 'dark') === k ? 'on' : ''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div>
       ${xmasSeason() ? `<label class="row" style="cursor:pointer"><span class="small">🎄 Estilo navideño <span class="tiny muted">(hasta el 6 de enero, solo en tu teléfono)</span></span><input type="checkbox" ${prefs.season !== false ? 'checked' : ''} onchange="setSeason(this.checked)" aria-label="Estilo navideño"></label>` : ''}
@@ -225,8 +229,56 @@ export function applyTheme(th) {
   th = th || localStorage.getItem('nosotros-theme') || 'dark';
   const real = th === 'auto' ? (darkMQ.matches ? 'dark' : 'light') : th;
   document.body.dataset.theme = real;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', real === 'light' ? '#FBF6F8' : '#140C1C');
+  themeColor();
   try { localStorage.setItem('nosotros-theme', th); } catch {}
+}
+// Color de la barra de estado del teléfono según tema y diseño
+function themeColor() {
+  const light = document.body.dataset.theme === 'light', noche = document.body.dataset.skin === 'noche';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', noche ? (light ? '#F2F4FA' : '#0F1424') : (light ? '#FBF6F8' : '#140C1C'));
+}
+
+/* ---------- Diseño (1.27.0): «Noche suave» o «El de siempre» ----------
+   prefs.skin = 'noche' | 'clasico' (cada uno en su teléfono). Mientras el dueño no lo comparta desde Administración → Pruebas
+   (couples/nosotros.features.skin.on), solo él ve la opción. Se guarda también en el teléfono (futari-skin) para pintarlo
+   antes de que cargue la app (script al inicio de index.html). */
+const SKINS = [['noche', 'Noche suave'], ['clasico', 'El de siempre']];
+const skinShared = () => !!S.settings.features?.skin?.on;
+const skinOpen = () => isOwner() || skinShared();
+const curSkin = () => (profile(uid()).prefs?.skin === 'noche' && skinOpen()) ? 'noche' : 'clasico';
+export function applySkin() {
+  if (!S.me) return;
+  // Hasta que lleguen los ajustes de los dos no se sabe si está compartido: no se quita lo que ya estaba
+  if (!Object.keys(S.settings.members || {}).length && !isOwner()) return;
+  const k = curSkin();
+  if (k === 'noche') document.body.dataset.skin = 'noche'; else delete document.body.dataset.skin;
+  themeColor();
+  try { localStorage.setItem('futari-skin', k); } catch {}
+}
+function setSkin(k) {
+  write(setDoc(ref('profiles', uid()), { prefs: { skin: k } }, { merge: true }));
+  if (k === 'noche') document.body.dataset.skin = 'noche'; else delete document.body.dataset.skin;
+  themeColor(); try { localStorage.setItem('futari-skin', k); } catch {}
+  renderSettings();
+}
+// Administración → Pruebas: compartir la opción con la pareja
+export function skinAdminCard() {
+  if (!isOwner()) return '';
+  const f = S.settings.features?.skin || {}, pn = esc(nameOf(partnerUid()) || 'tu pareja');
+  return `<div class="glass stack" style="${f.on ? '' : 'border-color:rgba(124,140,255,.55)'}"><span class="label">${icon('spark')} Diseño «Noche suave»</span>
+    <label class="row" style="cursor:pointer"><span>Que ${pn} también pueda elegirlo</span><input type="checkbox" ${f.on ? 'checked' : ''} onchange="skinShare(this.checked)" aria-label="Compartir el diseño nuevo"></label>
+    <p class="tiny muted" style="margin:0">${f.on ? `${pn} lo puede elegir desde el ${esc(new Date(f.at).toLocaleDateString('es', { day: 'numeric', month: 'long' }))} (Ajustes → Tu estilo → Diseño). Cada uno elige el suyo.`
+      : `🔒 Ahora solo tú ves la opción (Ajustes → Tu estilo → Diseño). ${pn} sigue con el de siempre y no ve nada.`}</p>
+    ${f.on ? '' : `<label class="check"><input type="checkbox" id="skinShareNotify" checked> Avisarle con una notificación al compartirlo</label>`}</div>`;
+}
+async function skinShare(on) {
+  const pn = nameOf(partnerUid()) || 'tu pareja';
+  if (!(await ask(on ? `¿Dejar que ${pn} elija el diseño «Noche suave»? Le aparece en Ajustes → Tu estilo.` : `¿Volver a esconder el diseño nuevo? ${pn} vuelve al de siempre (no se borra nada).`, { ok: on ? 'Compartir' : 'Esconder' }))) return window.admRender?.();
+  const n = on && $('skinShareNotify')?.checked;
+  write(setDoc(coupleRef, { features: { skin: { on, at: Date.now(), by: uid() } } }, { merge: true }));
+  if (n) notify('news', { title: '✨ Futari tiene un diseño nuevo', body: 'Pruébalo en Ajustes → Tu estilo → Diseño: «Noche suave»', url: './?open=settings', tag: 'skin-share' });
+  toast(on ? 'Listo: ya lo puede elegir ✨' : 'Escondido otra vez 🔒');
+  setTimeout(() => window.admRender?.(), 150);
 }
 darkMQ.addEventListener?.('change', () => { if ((localStorage.getItem('nosotros-theme') || 'dark') === 'auto') applyTheme('auto'); });
 function setTheme(th) { applyTheme(th); write(setDoc(ref('profiles', uid()), { prefs: { theme: th } }, { merge: true })); }
@@ -470,4 +522,4 @@ on('ideas profiles push', () => { if ($('s-settings').classList.contains('active
 onShow('s-settings', renderSettings);
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
 onShow('s-more', renderMore);
-expose({ backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+expose({ setSkin, skinShare, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });

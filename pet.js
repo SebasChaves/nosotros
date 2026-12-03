@@ -252,6 +252,16 @@ export function petCard() {
     ${left ? `<button class="link" style="align-self:center" onclick="openPet()">${ready ? '⭐ ¡Hay una misión lista para cobrar!' : `⭐ ${plural(left, 'misión', 'misiones')} para hoy`}</button>` : ''}</div>`;
 }
 
+// Versión mini para Inicio en mosaico (diseño «Noche suave»): escena chica, nombre y cómo está. Si no ha nacido, va la tarjeta normal.
+export function petMini() {
+  const p = pet(); if (!p || look(p).egg) return '';
+  const mood = isAway(p) ? 'De paseo' : isBack(p) ? '¡Volvió del paseo!' : letterForMe(p) ? 'Te trae un recado' : { hambre: 'Tiene hambre', dormido: 'Está dormido', triste: 'Está triste', aburrido: 'Quiere jugar', feliz: 'Está feliz' }[petMood(p)] || '';
+  return `<div class="glass stack pet-card mini-card" role="button" tabindex="0" onclick="openPet()" style="gap:8px;cursor:pointer"><span class="label">${p.species} ${esc(p.name || 'Su mascota')}</span>
+    <div class="pet-stage mini">${petScene(p)}</div>
+    <div class="small" style="font-weight:600">${mood}</div>
+    <span class="tiny muted">${picon('coin', 'pi sm')} ${coins(p)}</span></div>`;
+}
+
 /* ---------- Pantalla de la mascota ---------- */
 let tab = 'casita', shopCat = 'comida', slotSel = 'head';
 function openPet(t) { if (t) tab = t === 'vestir' ? 'casita' : t; go('s-pet'); }

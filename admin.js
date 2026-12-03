@@ -13,6 +13,7 @@ import { GAMES, playGame } from './pet-games.js';
 import { juegosHTML } from './admin-juegos.js';
 import { mascotaHTML } from './admin-pet.js';
 import { vacAdminCard } from './vacations.js';
+import { skinAdminCard } from './settings.js';
 
 let range = 14, selDay = null, visits = [], errors = [], usage = [], stats = [], photoCount = null, loading = false, tab = 'ingresos';
 const COLORS = ['var(--g1)', 'var(--g2)'];
@@ -256,7 +257,7 @@ function labGame(id) {
 }
 
 function testsHTML() {
-  return `${vacAdminCard()}
+  return `${vacAdminCard()}${skinAdminCard()}
     ${giftAdminCards()}
     ${labHTML()}
     <div class="glass stack"><span class="label">🔔 Notificaciones</span>
@@ -359,7 +360,7 @@ const COL_SCREEN = { moments: 's-moments', expenses: 's-money', money: 's-money'
 // Nombre en español de cada campo: primero la ruta completa (o su comienzo), después la última parte
 const FIELD = {
   'prefs.myNick': 'su apodo', 'prefs.partnerNick': 'el apodo de su pareja', 'prefs.accent': 'el color', 'prefs.customAccent': 'el color propio',
-  'prefs.theme': 'el tema', 'prefs.textSize': 'el tamaño de letra', 'prefs.bg': 'la foto de fondo', 'prefs.season': 'el estilo navideño',
+  'prefs.theme': 'el tema', 'prefs.skin': 'el diseño','prefs.textSize': 'el tamaño de letra', 'prefs.bg': 'la foto de fondo', 'prefs.season': 'el estilo navideño',
   'prefs.menu.bar': 'la barra de abajo', 'prefs.menu.order': 'el orden de Más', 'prefs.menu.hidden': 'lo escondido en Más', 'prefs.home': 'las tarjetas de Inicio',
   'prefs.notif': 'las notificaciones', 'prefs.counter': 'el contador', 'prefs.watch': 'el buscador de pelis', avatar: 'la foto de perfil', likes: 'sus gustos',
   superAt: '«Voy al súper»', 'prefs.tour': 'la guía', 'prefs.tourV': 'la guía (versión vista)', 'prefs.tourGates': 'la guía', 'prefs.unwrapped': 'los regalos abiertos',

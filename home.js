@@ -12,12 +12,12 @@ import { myDailyDone, partnerDailyDone } from './daily.js';
 import { dueReminders, urgentReminders, whenTxt } from './reminders.js';
 import { songDedication } from './music.js';
 import { snapsCard } from './snaps.js';
-import { petCard } from './pet.js';
+import { petCard, petMini } from './pet.js';
 import { guessCard } from './guess.js';
 import { weekCard } from './week.js';
 import { cravingsCard, partnerCravings } from './cravings.js';
 import { giftCard } from './gifts.js';
-import { moneyCard, moneyTodayRows } from './money.js';
+import { moneyCard, moneyMini, moneyTodayRows } from './money.js';
 import { notify, meForPartner } from './push.js';
 import { adventCard } from './advent.js';
 import { xmasGreeting } from './season.js';
@@ -271,11 +271,26 @@ function renderHome() {
       <button class="icon-btn" onclick="openSearch()" aria-label="Buscar">${icon('search')}</button>
       <button class="icon-btn" onclick="go('s-settings')" aria-label="Ajustes">${icon('gear')}</button></div></div>
     ${giftCard()}
-    ${layout.map(c => { const h = cards[c.id]?.() || ''; return h && `<div class="hc" data-card="${c.id}">${h}</div>`; }).join('\n')}
+    ${homeCardsHTML(layout, cards)}
     ${hidden.length ? `<p class="tiny muted center" style="margin:0">🙈 Escondimos ${hidden.map(id => `«${esc(cardName(id))}»`).join(', ')} porque no la${hidden.length > 1 ? 's' : ''} usaban · <button class="link" onclick="homeUnhide()">Mostrar</button></p>`
       : layout.length < 3 ? '<p class="tiny muted center" style="margin:0">Puedes mostrar más tarjetas en Ajustes → Tu Inicio</p>' : ''}
   `);
   loadPhotos($('s-home'));
+}
+
+// Diseño «Noche suave» (styles.css): Inicio en mosaico. Estas tarjetas van de a dos por fila (la mascota y Gastos en su
+// versión mini); si queda una sola sin pareja, sale completa. En el diseño de siempre no cambia nada.
+const MINI = { pet: petMini, money: moneyMini }, HALF = ['liga', 'memory'];
+function homeCardsHTML(layout, cards) {
+  const noche = document.body.dataset.skin === 'noche';
+  const list = layout.map(c => {
+    const mini = noche ? MINI[c.id]?.() || '' : '';
+    const full = () => cards[c.id]?.() || '';
+    return { id: c.id, mini, full, half: noche && (!!mini || HALF.includes(c.id)) };
+  });
+  const halves = list.filter(x => x.half && (x.mini || x.full()));
+  if (halves.length % 2) halves[halves.length - 1].half = false;
+  return list.map(x => { const h = x.half ? (x.mini || x.full()) : x.full(); return h && `<div class="hc${x.half ? ' half' : ''}" data-card="${x.id}">${h}</div>`; }).join('\n');
 }
 
 /* ---------- Tarjetas que no usan: se esconden solas ----------
