@@ -148,7 +148,11 @@ evento `change`, así que no hace falta hacer nada extra.
   en Fredoka (las dos se descargan solo con este diseño). **Dos colores**: `--p1` coral = quien entró primero a la pareja
   (primer avatar), `--p2` lila = el otro; van en las cintas, los avatares, el contador (mitad y mitad), el botón principal
   y las barras. El fondo cambia con `:has(#s-home.active)`. Solo el dueño ve la opción hasta compartirla en
-  Administración → Pruebas (`features.skin.on`, `skinAdminCard`).
+  Administración → Pruebas (`features.skin.on`, `skinAdminCard`, que también dice cuál tiene puesto la pareja).
+  **1.29.0** suma tres más del mismo estilo (lista `SKINS` en settings.js y la de index.html): «Carta de amor» (`carta`:
+  papel crema, doble filete, títulos en Caveat, sello de cera en el contador), «Sakura» (`sakura`: pétalos en `#bgfx`, sello
+  «二人») y «Cuaderno» (`cuaderno`: renglones y margen, Patrick Hand, resaltador, botones con trazo). Lo común a esos tres
+  va en un bloque con `body:is(...)`. El cuerpo de la página va transparente en Inicio para que se vea `#bgfx`.
   Pruebas anteriores que no gustaron (sus valores de `prefs.skin` cuentan como el de siempre): 1.27.0 «Noche suave»
   (azul, Inicio en mosaico); 1.27.1–1.27.2 «Arcilla» (crema y coral, primero con relieve y después minimalista). Lo que sí
   gustó: la letra redondeada.
