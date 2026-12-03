@@ -40,7 +40,7 @@ Los juegos sorpresa comparten `gifts.js` (regalo envuelto, `gates`). Ver [docs/P
 **Vacaciones** (1.16.0) por ahora **solo la ve el dueño**: no la menciones en las notas de `version.json` hasta que se
 comparta (Administración → Pruebas). Su paso de la guía ya filtra por `gate`. Ver [docs/VACACIONES.md](docs/VACACIONES.md).
 
-**Diseños de prueba «Álbum», «Carta de amor», «Sakura» y «Cuaderno»** (1.28.0–1.29.0, solo en Inicio; Ajustes → Tu estilo → Diseño) por ahora **solo lo ve el dueño**: no lo menciones en
+**Diseños de prueba de la familia «Álbum»: Álbum, Scrapbook, Fotos colgadas y Fotomatón** (1.28.0–1.30.0, solo en Inicio; Ajustes → Tu estilo → Diseño) por ahora **solo lo ve el dueño**: no lo menciones en
 `version.json` ni en la guía hasta que lo comparta (Administración → Pruebas). El diseño de siempre sigue siendo el
 predeterminado. Ver docs/ARQUITECTURA.md.
 

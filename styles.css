@@ -1725,13 +1725,13 @@ h1 svg.pi.em, h2 svg.pi.em { vertical-align: -.15em; }
 .btn:not(.ghost) svg.pi.em, .grad svg.pi.em, .pill.hot svg.pi.em { color: currentColor; --pi-fill: currentColor; --pi-acc: currentColor; }
 .rg-cell > span svg.pi.em { width: 18px; height: 18px; margin: 0; }
 
-/* ===== Diseño «Álbum» (1.28.0, prueba: solo Inicio; Ajustes → Tu estilo → Diseño; body[data-skin="album"]) =====
+/* ===== Diseño «Álbum» (1.28.0, prueba: solo Inicio; Ajustes → Tu estilo → Diseño; body[data-skin^="album"]) =====
    Como un álbum de fotos de los dos: fondo crema tipo corcho, cada tarjeta es una polaroid pegada con cinta, títulos
    escritos a mano (Caveat) y el resto con letra redondeada (Fredoka); las dos letras se cargan solo con este diseño.
    Dos colores: cada uno tiene el suyo (--p1 coral = quien entró primero a la pareja, --p2 lila = el otro), igual en los
    dos teléfonos: cintas, avatares, contador y botón principal. En oscuro el corcho es oscuro y las polaroids siguen claras.
    Por ahora solo cambia Inicio (#s-home): las variables se redefinen ahí. */
-body[data-skin="album"] #s-home {
+body[data-skin^="album"] #s-home {
   --p1: #FF7A6B; --p2: #9D7BF2;
   --glass: #FFFFFF; --glass-2: #F4EEE6; --line: rgba(70, 50, 40, .1); --soft: #F6F0E8; --field: #F6F0E8;
   --text: #2F2A26; --muted: #8C8075; --g1: var(--p1); --g2: var(--p2); --on-grad: #FFFFFF; --ok: #3F9A72; --shade: rgba(255, 255, 255, .85);
@@ -1739,171 +1739,132 @@ body[data-skin="album"] #s-home {
   color: var(--text); font-family: var(--font); gap: 22px;
 }
 /* Lo que va suelto sobre el corcho (saludo, botones de arriba, textos entre tarjetas) */
-body[data-skin="album"] #s-home > :not(.hc), body[data-skin="album"] #s-home > .hc > :not(.glass) { --text: #3B302A; --muted: #8C7A6C; }
-body[data-skin="album"]:not([data-theme="light"]) #s-home > :not(.hc), body[data-skin="album"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) { --text: #F3E9E0; --muted: #B8A79A; }
+body[data-skin^="album"] #s-home > :not(.hc), body[data-skin^="album"] #s-home > .hc > :not(.glass) { --text: #3B302A; --muted: #8C7A6C; }
+body[data-skin^="album"]:not([data-theme="light"]) #s-home > :not(.hc), body[data-skin^="album"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) { --text: #F3E9E0; --muted: #B8A79A; }
 /* Corcho */
-html:has(body[data-skin="album"] #s-home.active), body[data-skin="album"]:has(#s-home.active) { background: #EFE4D3; }
-html:has(body[data-skin="album"]:not([data-theme="light"]) #s-home.active), body[data-skin="album"]:not([data-theme="light"]):has(#s-home.active) { background: #2A221E; }
-body[data-skin="album"]:has(#s-home.active) #bgfx { background: radial-gradient(circle at 20% 30%, rgba(150, 110, 70, .07) 0 1.5px, transparent 2px) 0 0 / 22px 22px,
+html:has(body[data-skin^="album"] #s-home.active), body[data-skin^="album"]:has(#s-home.active) { background: #EFE4D3; }
+html:has(body[data-skin^="album"]:not([data-theme="light"]) #s-home.active), body[data-skin^="album"]:not([data-theme="light"]):has(#s-home.active) { background: #2A221E; }
+body[data-skin^="album"]:has(#s-home.active) #bgfx { background: radial-gradient(circle at 20% 30%, rgba(150, 110, 70, .07) 0 1.5px, transparent 2px) 0 0 / 22px 22px,
   radial-gradient(circle at 70% 80%, rgba(150, 110, 70, .06) 0 1.5px, transparent 2px) 0 0 / 31px 31px, #EFE4D3; }
-body[data-skin="album"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: radial-gradient(circle at 20% 30%, rgba(255, 220, 190, .05) 0 1.5px, transparent 2px) 0 0 / 22px 22px, #2A221E; }
+body[data-skin^="album"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: radial-gradient(circle at 20% 30%, rgba(255, 220, 190, .05) 0 1.5px, transparent 2px) 0 0 / 22px 22px, #2A221E; }
 /* Polaroids con cinta: la cinta alterna el color de cada uno; un poquito torcidas */
-body[data-skin="album"] #s-home .glass { position: relative; overflow: visible; background: var(--glass); border: 0; border-radius: 4px; padding: 20px 16px 18px;
+body[data-skin^="album"] #s-home .glass { position: relative; overflow: visible; background: var(--glass); border: 0; border-radius: 4px; padding: 20px 16px 18px;
   box-shadow: 0 1px 1px rgba(60, 40, 20, .08), 0 10px 22px -12px rgba(60, 40, 20, .45); backdrop-filter: none; -webkit-backdrop-filter: none; }
-body[data-skin="album"]:not([data-theme="light"]) #s-home .glass { box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .7); }
-body[data-skin="album"] #s-home > .hc > .glass::before { content: ""; position: absolute; top: -9px; left: 50%; width: 74px; height: 20px; margin-left: -37px; z-index: 2;
+body[data-skin^="album"]:not([data-theme="light"]) #s-home .glass { box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .7); }
+body[data-skin^="album"] #s-home > .hc > .glass::before { content: ""; position: absolute; top: -9px; left: 50%; width: 74px; height: 20px; margin-left: -37px; z-index: 2;
   background: color-mix(in srgb, var(--p1) 62%, transparent); transform: rotate(-3deg); pointer-events: none;
   clip-path: polygon(3% 0, 97% 4%, 100% 100%, 0 94%); }
-body[data-skin="album"] #s-home > .hc:nth-of-type(even) > .glass::before { background: color-mix(in srgb, var(--p2) 62%, transparent); transform: rotate(2.5deg); }
-body[data-skin="album"] #s-home > .hc:nth-of-type(odd) > .glass { transform: rotate(-.5deg); }
-body[data-skin="album"] #s-home > .hc:nth-of-type(even) > .glass { transform: rotate(.45deg); }
+body[data-skin^="album"] #s-home > .hc:nth-of-type(even) > .glass::before { background: color-mix(in srgb, var(--p2) 62%, transparent); transform: rotate(2.5deg); }
+body[data-skin^="album"] #s-home > .hc:nth-of-type(odd) > .glass { transform: rotate(-.5deg); }
+body[data-skin^="album"] #s-home > .hc:nth-of-type(even) > .glass { transform: rotate(.45deg); }
 /* Títulos escritos a mano */
-body[data-skin="album"] #s-home .label { text-transform: none; letter-spacing: 0; font-family: var(--hand); font-size: 23px; font-weight: 600; color: var(--text); line-height: 1; }
-body[data-skin="album"] #s-home .label > svg.pi.em.lbl { width: 20px; height: 20px; margin-right: 6px; vertical-align: -2px; }
-body[data-skin="album"] #s-home h1.brand { font-family: "Pacifico", cursive; background: linear-gradient(100deg, var(--p1), var(--p2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: none; }
-body[data-skin="album"] #s-home .hi { font-family: var(--hand); font-size: 19px; white-space: nowrap; line-height: 1.1; }
+body[data-skin^="album"] #s-home .label { text-transform: none; letter-spacing: 0; font-family: var(--hand); font-size: 23px; font-weight: 600; color: var(--text); line-height: 1; }
+body[data-skin^="album"] #s-home .label > svg.pi.em.lbl { width: 20px; height: 20px; margin-right: 6px; vertical-align: -2px; }
+body[data-skin^="album"] #s-home h1.brand { font-family: "Pacifico", cursive; background: linear-gradient(100deg, var(--p1), var(--p2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: none; }
+body[data-skin^="album"] #s-home .hi { font-family: var(--hand); font-size: 19px; white-space: nowrap; line-height: 1.1; }
 /* Contador: la «foto» de la polaroid es mitad del color de cada uno; con foto de fondo, la foto es la de la polaroid */
-body[data-skin="album"] #s-home .hero { padding: 12px 12px 14px; transform: rotate(-1deg) !important; }
-body[data-skin="album"] #s-home .hero .big { display: block; padding: 26px 10px; border-radius: 2px; text-align: center; color: #fff; -webkit-text-fill-color: #fff; filter: none;
+body[data-skin^="album"] #s-home .hero { padding: 12px 12px 14px; transform: rotate(-1deg) !important; }
+body[data-skin^="album"] #s-home .hero .big { display: block; padding: 26px 10px; border-radius: 2px; text-align: center; color: #fff; -webkit-text-fill-color: #fff; filter: none;
   background: linear-gradient(110deg, var(--p1) 0 50%, var(--p2) 50% 100%); -webkit-background-clip: border-box; background-clip: border-box; font-weight: 700; letter-spacing: -1px; text-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
-body[data-skin="album"] #s-home .hero > .in > .muted { font-family: var(--hand); font-size: 22px; text-align: center; color: var(--text); margin-top: 8px; line-height: 1.1; }
-body[data-skin="album"] #s-home .hero .parts { margin-top: 8px; gap: 0; }
-body[data-skin="album"] #s-home .hero .parts span { background: none; padding: 0; }
-body[data-skin="album"] #s-home .hero .parts span:nth-child(1) b { color: var(--p1); }
-body[data-skin="album"] #s-home .hero .parts span:nth-child(3) b { color: var(--p2); }
-body[data-skin="album"] #s-home .hero:has(.bgimg) { display: flex; flex-direction: column; }
-body[data-skin="album"] #s-home .hero .bgimg { position: static; height: 170px; opacity: 1; border-radius: 2px; }
-body[data-skin="album"] #s-home .hero .bgshade { display: none; }
-body[data-skin="album"] #s-home .hero:has(.bgimg) .big { background: none; color: transparent; -webkit-text-fill-color: transparent; padding: 10px 0 0; text-shadow: none;
+body[data-skin^="album"] #s-home .hero > .in > .muted { font-family: var(--hand); font-size: 22px; text-align: center; color: var(--text); margin-top: 8px; line-height: 1.1; }
+body[data-skin^="album"] #s-home .hero .parts { margin-top: 8px; gap: 0; }
+body[data-skin^="album"] #s-home .hero .parts span { background: none; padding: 0; }
+body[data-skin^="album"] #s-home .hero .parts span:nth-child(1) b { color: var(--p1); }
+body[data-skin^="album"] #s-home .hero .parts span:nth-child(3) b { color: var(--p2); }
+body[data-skin^="album"] #s-home .hero:has(.bgimg) { display: flex; flex-direction: column; }
+body[data-skin^="album"] #s-home .hero .bgimg { position: static; height: 170px; opacity: 1; border-radius: 2px; }
+body[data-skin^="album"] #s-home .hero .bgshade { display: none; }
+body[data-skin^="album"] #s-home .hero:has(.bgimg) .big { background: none; color: transparent; -webkit-text-fill-color: transparent; padding: 10px 0 0; text-shadow: none;
   background: linear-gradient(100deg, var(--p1), var(--p2)); -webkit-background-clip: text; background-clip: text; }
 /* Los dos: avatares con el color de cada uno */
-body[data-skin="album"] #s-home .avatars .av { border: 3px solid var(--p1); background: var(--p1); color: #fff; }
-body[data-skin="album"] #s-home .avatars .av + .av { border-color: var(--p2); background: var(--p2); }
+body[data-skin^="album"] #s-home .avatars .av { border: 3px solid var(--p1); background: var(--p1); color: #fff; }
+body[data-skin^="album"] #s-home .avatars .av + .av { border-color: var(--p2); background: var(--p2); }
 /* Botones: el principal con los dos colores; los demás claros */
-body[data-skin="album"] #s-home .btn { background: linear-gradient(100deg, var(--p1), var(--p2)); color: #fff; border-radius: 12px; font-weight: 600; font-size: 15px; padding-left: 12px; padding-right: 12px; box-shadow: none; }
-body[data-skin="album"] #s-home .btn.ghost { background: var(--glass-2); color: var(--text); border: 0; }
-body[data-skin="album"] #s-home .link { color: color-mix(in srgb, var(--p1) 80%, #6B2010); font-weight: 600; }
-body[data-skin="album"]:not([data-theme="light"]) #s-home > :not(.hc) .link, body[data-skin="album"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) .link { color: #FFB3A8; }
-body[data-skin="album"] #s-home .icon-btn { border: 0; border-radius: 4px; background: var(--glass); color: #2F2A26; box-shadow: 0 6px 14px -8px rgba(60, 40, 20, .5); backdrop-filter: none; -webkit-backdrop-filter: none; }
-body[data-skin="album"] #s-home .pill { background: var(--glass-2); color: var(--muted); border: 0; font-weight: 500; border-radius: 4px; }
-body[data-skin="album"] #s-home .chip { border: 0; background: var(--glass-2); backdrop-filter: none; border-radius: 6px; }
-body[data-skin="album"] #s-home :is(.moods button, .pet-act, .answer, .seg) { border: 0; }
-body[data-skin="album"] #s-home .moods button { background: var(--glass-2); border-radius: 8px; }
-body[data-skin="album"] #s-home .moods button.on { background: color-mix(in srgb, var(--p2) 25%, #fff); }
-body[data-skin="album"] #s-home .event { border-top: 1px dashed var(--line); }
-body[data-skin="album"] #s-home .when { color: var(--p2); font-weight: 600; }
-body[data-skin="album"] #s-home input:not([type=checkbox]), body[data-skin="album"] #s-home textarea { border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0; background: transparent; }
-body[data-skin="album"] #s-home .progress { background: var(--glass-2); height: 6px; }
-body[data-skin="album"] #s-home .progress i { background: linear-gradient(90deg, var(--p1), var(--p2)); }
+body[data-skin^="album"] #s-home .btn { background: linear-gradient(100deg, var(--p1), var(--p2)); color: #fff; border-radius: 12px; font-weight: 600; font-size: 15px; padding-left: 12px; padding-right: 12px; box-shadow: none; }
+body[data-skin^="album"] #s-home .btn.ghost { background: var(--glass-2); color: var(--text); border: 0; }
+body[data-skin^="album"] #s-home .link { color: color-mix(in srgb, var(--p1) 80%, #6B2010); font-weight: 600; }
+body[data-skin^="album"]:not([data-theme="light"]) #s-home > :not(.hc) .link, body[data-skin^="album"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) .link { color: #FFB3A8; }
+body[data-skin^="album"] #s-home .icon-btn { border: 0; border-radius: 4px; background: var(--glass); color: #2F2A26; box-shadow: 0 6px 14px -8px rgba(60, 40, 20, .5); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin^="album"] #s-home .pill { background: var(--glass-2); color: var(--muted); border: 0; font-weight: 500; border-radius: 4px; }
+body[data-skin^="album"] #s-home .chip { border: 0; background: var(--glass-2); backdrop-filter: none; border-radius: 6px; }
+body[data-skin^="album"] #s-home :is(.moods button, .pet-act, .answer, .seg) { border: 0; }
+body[data-skin^="album"] #s-home .moods button { background: var(--glass-2); border-radius: 8px; }
+body[data-skin^="album"] #s-home .moods button.on { background: color-mix(in srgb, var(--p2) 25%, #fff); }
+body[data-skin^="album"] #s-home .event { border-top: 1px dashed var(--line); }
+body[data-skin^="album"] #s-home .when { color: var(--p2); font-weight: 600; }
+body[data-skin^="album"] #s-home input:not([type=checkbox]), body[data-skin^="album"] #s-home textarea { border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0; background: transparent; }
+body[data-skin^="album"] #s-home .progress { background: var(--glass-2); height: 6px; }
+body[data-skin^="album"] #s-home .progress i { background: linear-gradient(90deg, var(--p1), var(--p2)); }
 
-/* ===== Diseños «Carta de amor», «Sakura» y «Cuaderno» (1.29.0, prueba: solo Inicio; body[data-skin="carta|sakura|cuaderno"]) =====
-   Parecidos a «Álbum» (hechos a mano, de pareja). Primero lo común a los tres y después lo de cada uno. Letras: Fredoka
-   (redondeada, el texto), Caveat (a mano, Carta) y Patrick Hand (a mano, Cuaderno); se cargan solo con estos diseños. */
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home {
-  --font: "Fredoka", "Sora", -apple-system, sans-serif; color: var(--text); font-family: var(--font); gap: 20px; --on-grad: #FFFFFF; --shade: rgba(255, 255, 255, .85);
-}
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .glass { position: relative; overflow: visible; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .label { text-transform: none; letter-spacing: 0; color: var(--text); }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .hero .big { background: none; color: var(--g1); -webkit-text-fill-color: var(--g1); filter: none; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .hero .parts span { background: none; padding: 0; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .btn { background: var(--g1); color: var(--on-grad); box-shadow: none; font-weight: 600; font-size: 15px; padding-left: 12px; padding-right: 12px; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .btn.ghost { background: var(--glass-2); color: var(--text); border: 0; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .link, body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .when { color: var(--g1); font-weight: 600; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .icon-btn { border: 0; background: var(--glass); color: var(--text); backdrop-filter: none; -webkit-backdrop-filter: none; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home :is(.pill, .chip, .moods button, .pet-act, .answer, .seg) { border: 0; backdrop-filter: none; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .pill { background: var(--glass-2); color: var(--muted); }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .chip, body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .moods button { background: var(--glass-2); }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .moods button.on { background: color-mix(in srgb, var(--g1) 25%, var(--glass)); }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .progress i { background: var(--g1); }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home .avatars .av { border-color: var(--glass); background: var(--g1); color: #fff; }
-body:is([data-skin="carta"], [data-skin="sakura"], [data-skin="cuaderno"]) #s-home h1.brand { background: none; color: var(--g1); -webkit-text-fill-color: var(--g1); filter: none; }
+/* ===== Familia «Álbum» (1.30.0, prueba: solo Inicio; body[data-skin="album-scrap|album-hilo|album-tira"]) =====
+   Toman todo lo de «Álbum» de arriba (body[data-skin^="album"]) y aquí solo cambian lo suyo: colores de cada uno, fondo,
+   cómo va pegada cada foto y un detalle en el contador. Cada regla de oscuro repite el :not([data-theme="light"]) de
+   «Álbum» para ganarle. */
 
-/* --- Carta de amor: papel crema, hojas con doble filete, títulos a mano y sello de cera rojo --- */
-body[data-skin="carta"] #s-home {
-  --glass: #FFFBF3; --glass-2: #F3E8D6; --line: rgba(120, 80, 40, .14); --soft: #F7EEDF; --field: #F7EEDF;
-  --text: #3B2B22; --muted: #9B8574; --g1: #B0303C; --g2: #B0303C; --on-grad: #FFF3E6; --hand: "Caveat", cursive;
-}
-body[data-skin="carta"] #s-home > :not(.hc), body[data-skin="carta"] #s-home > .hc > :not(.glass) { --text: #4A3428; --muted: #8E7563; }
-body[data-skin="carta"]:not([data-theme="light"]) #s-home > :not(.hc), body[data-skin="carta"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) { --text: #F4E6D6; --muted: #BFA792; --g1: #F08A8F; }
-html:has(body[data-skin="carta"] #s-home.active), body[data-skin="carta"]:has(#s-home.active) { background: #F1E5D2; }
-html:has(body[data-skin="carta"]:not([data-theme="light"]) #s-home.active), body[data-skin="carta"]:not([data-theme="light"]):has(#s-home.active) { background: #2E1F1A; }
-body[data-skin="carta"]:has(#s-home.active) #bgfx { background: radial-gradient(120% 70% at 50% 0%, #F8EFE0, transparent 70%), #F1E5D2; }
-body[data-skin="carta"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: radial-gradient(120% 70% at 50% 0%, #432C24, transparent 70%), #2E1F1A; }
-body[data-skin="carta"] #s-home .glass { border-radius: 6px; padding: 20px 18px; outline: 1px solid rgba(176, 48, 60, .18); outline-offset: -7px;
-  box-shadow: 0 2px 0 #E2D3BC, 0 12px 24px -16px rgba(80, 50, 20, .5); }
-body[data-skin="carta"]:not([data-theme="light"]) #s-home .glass { box-shadow: 0 2px 0 #BFAF97, 0 14px 26px -14px rgba(0, 0, 0, .7); }
-body[data-skin="carta"] #s-home .label { font-family: var(--hand); font-size: 24px; font-weight: 600; line-height: 1; }
-body[data-skin="carta"] #s-home .label > svg.pi.em.lbl { width: 18px; height: 18px; margin-right: 6px; vertical-align: -2px; }
-body[data-skin="carta"] #s-home .hi { font-family: var(--hand); font-size: 19px; white-space: nowrap; }
-body[data-skin="carta"] #s-home h1.brand { font-family: var(--hand); font-size: 36px !important; }
-body[data-skin="carta"] #s-home .hero { padding: 22px 20px 18px; background-image: repeating-linear-gradient(transparent 0 27px, rgba(176, 48, 60, .1) 27px 28px); }
-body[data-skin="carta"] #s-home .hero::after { content: "♥"; position: absolute; top: -12px; right: 18px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-  background: radial-gradient(circle at 35% 30%, #D9545F, #9A1F2C 70%); color: #F9D4C4; font-size: 18px; transform: rotate(-12deg);
-  box-shadow: 0 3px 0 #7A1622, 0 6px 12px -4px rgba(90, 10, 20, .5), inset 0 0 0 4px rgba(255, 255, 255, .08); }
-body[data-skin="carta"] #s-home .hero .big { font-family: var(--hand); font-weight: 600; font-size: 74px; letter-spacing: 0; }
-body[data-skin="carta"] #s-home .hero > .in > .muted { font-family: var(--hand); font-size: 21px; }
-body[data-skin="carta"] #s-home .hero .parts { border-top: 1px dashed var(--line); padding-top: 10px; }
-body[data-skin="carta"] #s-home .btn { border-radius: 10px; }
-body[data-skin="carta"] #s-home .icon-btn { border-radius: 50%; box-shadow: 0 2px 0 #E2D3BC; color: #3B2B22; }
-body[data-skin="carta"] #s-home .event { border-top: 1px dashed var(--line); }
+/* --- Scrapbook: papel kraft, cartulina de color detrás de cada foto, washi tape con rayas o puntos y una calcomanía --- */
+body[data-skin="album-scrap"] #s-home { --p1: #FF6B9A; --p2: #1FAE8C; }
+html:has(body[data-skin="album-scrap"] #s-home.active) { background: #D9C2A0; }
+html:has(body[data-skin="album-scrap"]:not([data-theme="light"]) #s-home.active) { background: #2B241E; }
+body[data-skin="album-scrap"]:has(#s-home.active) #bgfx { background: radial-gradient(circle at 30% 40%, rgba(110, 70, 30, .12) 0 1px, transparent 1.5px) 0 0 / 9px 9px,
+  radial-gradient(circle at 70% 20%, rgba(255, 255, 255, .22) 0 1px, transparent 1.5px) 0 0 / 13px 13px, #D9C2A0; }
+body[data-skin="album-scrap"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: radial-gradient(circle at 30% 40%, rgba(255, 225, 190, .05) 0 1px, transparent 1.5px) 0 0 / 9px 9px, #2B241E; }
+body[data-skin="album-scrap"] #s-home .glass, body[data-skin="album-scrap"]:not([data-theme="light"]) #s-home .glass { border-radius: 3px;
+  box-shadow: 7px 7px 0 var(--paper, color-mix(in srgb, var(--p1) 70%, #fff)), 0 14px 24px -14px rgba(40, 25, 10, .6); }
+body[data-skin="album-scrap"] #s-home > .hc:nth-of-type(even) > .glass { --paper: color-mix(in srgb, var(--p2) 65%, #fff); }
+body[data-skin="album-scrap"] #s-home > .hc > .glass::before { left: 8px; margin-left: 0; width: 66px; height: 18px; top: -8px; transform: rotate(-9deg);
+  clip-path: polygon(0 8%, 100% 0, 97% 100%, 3% 92%);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--p1) 80%, transparent) 0 6px, color-mix(in srgb, var(--p1) 40%, transparent) 6px 12px); }
+body[data-skin="album-scrap"] #s-home > .hc:nth-of-type(even) > .glass::before { left: auto; right: 8px; transform: rotate(8deg);
+  background: radial-gradient(circle, rgba(255, 255, 255, .8) 0 2px, transparent 2.5px) 0 0 / 9px 9px, color-mix(in srgb, var(--p2) 72%, transparent); }
+/* Títulos en un recorte de papel */
+body[data-skin="album-scrap"] #s-home .glass .label { width: fit-content; padding: 3px 10px 1px; background: color-mix(in srgb, var(--p2) 16%, #fff);
+  transform: rotate(-1.2deg); box-shadow: 1px 2px 0 rgba(60, 40, 20, .12); }
+body[data-skin="album-scrap"] #s-home > .hc:nth-of-type(even) .glass .label { background: color-mix(in srgb, var(--p1) 14%, #fff); transform: rotate(1deg); }
+/* Contador con puntitos y una calcomanía de corazón */
+body[data-skin="album-scrap"] #s-home .hero .big { background: radial-gradient(circle, rgba(255, 255, 255, .2) 0 1.5px, transparent 2px) 0 0 / 10px 10px,
+  linear-gradient(110deg, var(--p1) 0 50%, var(--p2) 50% 100%); }
+body[data-skin="album-scrap"] #s-home .hero::after { content: "♥"; position: absolute; top: -14px; right: 12px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--p1); color: #fff; font-size: 19px; border: 3px solid #fff; box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .35); transform: rotate(12deg); z-index: 3; }
 
-/* --- Sakura: blanco con pétalos de cerezo, borde rosado finito y el sello «二人» (futari) --- */
-body[data-skin="sakura"] #s-home {
-  --glass: #FFFFFF; --glass-2: #FCEEF1; --line: rgba(232, 83, 107, .16); --soft: #FFF3F5; --field: #FFF3F5;
-  --text: #3A2A2E; --muted: #A58A90; --g1: #E8536B; --g2: #E8536B;
-}
-body[data-skin="sakura"]:not([data-theme="light"]) #s-home {
-  --glass: #33232A; --glass-2: #422D35; --line: rgba(247, 182, 194, .16); --soft: #2E1F25; --field: #2E1F25;
-  --text: #FBEDEF; --muted: #C9A9B0; --g1: #FF7A90; --g2: #FF7A90; --on-grad: #3A0A14;
-}
-html:has(body[data-skin="sakura"] #s-home.active), body[data-skin="sakura"]:has(#s-home.active) { background: #FFF6F7; }
-html:has(body[data-skin="sakura"]:not([data-theme="light"]) #s-home.active), body[data-skin="sakura"]:not([data-theme="light"]):has(#s-home.active) { background: #24171C; }
-body[data-skin="sakura"]:has(#s-home.active) #bgfx { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23F7B6C2' opacity='.6'%3E%3Cpath d='M22 30c7-9 18-7 18 2s-11 11-18-2z'/%3E%3Cpath d='M128 62c8-6 18-2 16 7s-13 9-16-7z'/%3E%3Cpath d='M70 140c6-9 17-8 17 1s-11 10-17-1z'/%3E%3Cpath d='M150 150c5-6 13-4 12 3s-9 7-12-3z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 180px 180px, #FFF6F7; }
-body[data-skin="sakura"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23F7B6C2' opacity='.16'%3E%3Cpath d='M22 30c7-9 18-7 18 2s-11 11-18-2z'/%3E%3Cpath d='M128 62c8-6 18-2 16 7s-13 9-16-7z'/%3E%3Cpath d='M70 140c6-9 17-8 17 1s-11 10-17-1z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 180px 180px, #24171C; }
-body[data-skin="sakura"] #s-home .glass { border-radius: 22px; padding: 18px; box-shadow: inset 0 0 0 1px var(--line), 0 8px 22px -18px rgba(200, 60, 90, .45); }
-body[data-skin="sakura"] #s-home .label { font-size: 15px; font-weight: 600; }
-body[data-skin="sakura"] #s-home .label > svg.pi.em.lbl { width: 18px; height: 18px; margin-right: 8px; }
-body[data-skin="sakura"] #s-home .hero { padding: 22px 20px 18px; }
-body[data-skin="sakura"] #s-home .hero::after { content: "二人"; position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center;
-  background: #D93A4F; color: #FFF1F3; font-size: 14px; font-weight: 700; letter-spacing: -1px; transform: rotate(-7deg); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
-body[data-skin="sakura"] #s-home .hero .big { font-weight: 600; letter-spacing: -1.5px; }
-body[data-skin="sakura"] #s-home .hero .parts { border-top: 1px solid var(--line); padding-top: 10px; }
-body[data-skin="sakura"] #s-home .btn { border-radius: 14px; }
-body[data-skin="sakura"] #s-home .icon-btn { border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+/* --- Fotos colgadas: cada foto cuelga de un hilo con una pinza de madera pintada del color de cada uno --- */
+body[data-skin="album-hilo"] #s-home { --p1: #F0922B; --p2: #4A84E6; --string: rgba(90, 70, 50, .6); gap: 36px; padding-top: 6px; }
+body[data-skin="album-hilo"]:not([data-theme="light"]) #s-home { --string: rgba(240, 228, 210, .65); }
+html:has(body[data-skin="album-hilo"] #s-home.active) { background: #EEE7DC; }
+html:has(body[data-skin="album-hilo"]:not([data-theme="light"]) #s-home.active) { background: #232B28; }
+body[data-skin="album-hilo"]:has(#s-home.active) #bgfx { background: repeating-linear-gradient(0deg, rgba(120, 90, 60, .035) 0 2px, transparent 2px 5px),
+  repeating-linear-gradient(90deg, rgba(120, 90, 60, .03) 0 2px, transparent 2px 6px), #EEE7DC; }
+body[data-skin="album-hilo"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: radial-gradient(120% 60% at 30% 10%, rgba(255, 255, 255, .05), transparent 60%), #232B28; }
+body[data-skin="album-hilo"] #s-home > .hc > .glass::before, body[data-skin="album-hilo"] #s-home > .hc:nth-of-type(even) > .glass::before { top: -22px; width: 13px; height: 34px; margin-left: -6.5px;
+  border-radius: 3px; clip-path: none; z-index: 3; transform: rotate(-4deg); box-shadow: 0 2px 3px rgba(0, 0, 0, .25);
+  background: linear-gradient(transparent 0 45%, rgba(0, 0, 0, .25) 45% 51%, transparent 51%), linear-gradient(90deg, rgba(255, 255, 255, .25) 0 3px, transparent 3px), var(--pin, var(--p1)); }
+body[data-skin="album-hilo"] #s-home > .hc:nth-of-type(even) > .glass { --pin: var(--p2); }
+body[data-skin="album-hilo"] #s-home > .hc:nth-of-type(even) > .glass::before { transform: rotate(5deg); }
+body[data-skin="album-hilo"] #s-home > .hc > .glass::after { content: ""; position: absolute; top: -27px; left: -12px; right: -12px; height: 22px; z-index: 1; pointer-events: none;
+  border-bottom: 2px solid var(--string); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+body[data-skin="album-hilo"] #s-home > .hc:nth-of-type(odd) > .glass { transform: rotate(-1.1deg); }
+body[data-skin="album-hilo"] #s-home > .hc:nth-of-type(even) > .glass { transform: rotate(1deg); }
+body[data-skin="album-hilo"] #s-home .link { color: color-mix(in srgb, var(--p2) 80%, #10305F); }
+body[data-skin="album-hilo"]:not([data-theme="light"]) #s-home > :not(.hc) .link, body[data-skin="album-hilo"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) .link { color: #A9C6FA; }
 
-/* --- Cuaderno: hojas de diario con renglones y margen rosado, títulos a mano subrayados con resaltador --- */
-body[data-skin="cuaderno"] #s-home {
-  --glass: #FFFEFA; --glass-2: #F1EEF6; --line: rgba(80, 70, 120, .12); --soft: #F6F3FA; --field: #F6F3FA;
-  --text: #34304A; --muted: #8C87A2; --g1: #E2556F; --g2: #E2556F; --pen: #34304A; --mark: rgba(255, 214, 90, .65);
-  --rule: rgba(120, 110, 170, .13); --margin: rgba(232, 110, 140, .45); --hand: "Patrick Hand", "Fredoka", cursive;
-}
-body[data-skin="cuaderno"]:not([data-theme="light"]) #s-home {
-  --glass: #2A2733; --glass-2: #363241; --line: rgba(220, 210, 255, .1); --soft: #24212C; --field: #24212C;
-  --text: #F1EDF7; --muted: #A9A3BC; --g1: #FF7D96; --g2: #FF7D96; --on-grad: #3A0B16; --pen: #F1EDF7; --mark: rgba(255, 196, 70, .35);
-  --rule: rgba(220, 210, 255, .07); --margin: rgba(255, 125, 150, .35);
-}
-html:has(body[data-skin="cuaderno"] #s-home.active), body[data-skin="cuaderno"]:has(#s-home.active) { background: #EDE7DC; }
-html:has(body[data-skin="cuaderno"]:not([data-theme="light"]) #s-home.active), body[data-skin="cuaderno"]:not([data-theme="light"]):has(#s-home.active) { background: #1C1A22; }
-body[data-skin="cuaderno"]:has(#s-home.active) #bgfx { background: #EDE7DC; }
-body[data-skin="cuaderno"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: #1C1A22; }
-body[data-skin="cuaderno"] #s-home .glass { border-radius: 4px 14px 14px 4px; padding: 18px 16px 18px 34px;
-  background: linear-gradient(90deg, transparent 22px, var(--margin) 22px 23.5px, transparent 23.5px), repeating-linear-gradient(transparent 0 25px, var(--rule) 25px 26px), var(--glass);
-  box-shadow: -3px 0 0 color-mix(in srgb, var(--g1) 55%, transparent), 0 10px 22px -16px rgba(40, 30, 70, .45); }
-body[data-skin="cuaderno"]:not([data-theme="light"]) #s-home .glass { box-shadow: -3px 0 0 color-mix(in srgb, var(--g1) 55%, transparent), 0 12px 24px -14px rgba(0, 0, 0, .7); }
-body[data-skin="cuaderno"] #s-home .label { font-family: var(--hand); font-size: 22px; font-weight: 400; line-height: 1.1; width: fit-content; padding: 0 4px;
-  background: linear-gradient(transparent 55%, var(--mark) 55% 92%, transparent 92%); }
-body[data-skin="cuaderno"] #s-home .label > svg.pi.em.lbl { width: 18px; height: 18px; margin-right: 6px; vertical-align: -2px; }
-body[data-skin="cuaderno"] #s-home .hi { font-family: var(--hand); font-size: 19px; white-space: nowrap; }
-body[data-skin="cuaderno"] #s-home .hero .big { font-family: var(--hand); font-weight: 400; font-size: 76px; letter-spacing: 0; width: fit-content; padding: 0 6px;
-  background: linear-gradient(transparent 58%, var(--mark) 58% 90%, transparent 90%); -webkit-background-clip: border-box; background-clip: border-box; }
-body[data-skin="cuaderno"] #s-home .hero::after { content: "♡ ♡"; position: absolute; right: 16px; top: 14px; color: var(--g1); font-size: 20px; transform: rotate(8deg); letter-spacing: 4px; }
-body[data-skin="cuaderno"] #s-home .hero > .in > .muted { font-family: var(--hand); font-size: 19px; }
-body[data-skin="cuaderno"] #s-home .hero .parts b { font-family: var(--hand); font-weight: 400; font-size: 24px; }
-body[data-skin="cuaderno"] #s-home .btn { border-radius: 12px; border: 2px solid var(--pen); box-shadow: 2px 3px 0 var(--pen); }
-body[data-skin="cuaderno"] #s-home .btn.ghost { border: 2px solid var(--pen); box-shadow: 2px 3px 0 var(--pen); background: var(--glass); }
-body[data-skin="cuaderno"] #s-home .btn:active { transform: translate(2px, 3px); box-shadow: none; }
-body[data-skin="cuaderno"] #s-home .icon-btn { border-radius: 12px; border: 2px solid var(--pen); box-shadow: 2px 2px 0 var(--pen); }
-body[data-skin="cuaderno"] #s-home .event { border-top: 1px dashed var(--line); }
+/* --- Fotomatón: tiras de fotos con marco negro, clavadas con una tachuela de color sobre papel tapiz de rayas --- */
+body[data-skin="album-tira"] #s-home { --p1: #E8457A; --p2: #149DB3; --frame: #1F1D22; gap: 30px; padding-top: 4px; }
+body[data-skin="album-tira"]:not([data-theme="light"]) #s-home { --frame: #050507; }
+html:has(body[data-skin="album-tira"] #s-home.active) { background: #F7F1E8; }
+html:has(body[data-skin="album-tira"]:not([data-theme="light"]) #s-home.active) { background: #24222A; }
+body[data-skin="album-tira"]:has(#s-home.active) #bgfx { background: repeating-linear-gradient(90deg, rgba(232, 69, 122, .07) 0 18px, transparent 18px 36px), #F7F1E8; }
+body[data-skin="album-tira"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .03) 0 18px, transparent 18px 36px), #24222A; }
+body[data-skin="album-tira"] #s-home .glass, body[data-skin="album-tira"]:not([data-theme="light"]) #s-home .glass { border-radius: 2px;
+  box-shadow: 0 0 0 7px var(--frame), 0 16px 28px -12px rgba(0, 0, 0, .55); }
+body[data-skin="album-tira"] #s-home > .hc > .glass::before, body[data-skin="album-tira"] #s-home > .hc:nth-of-type(even) > .glass::before { top: -17px; width: 20px; height: 20px; margin-left: -10px;
+  border-radius: 50%; clip-path: none; transform: none; z-index: 3;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .75) 0 3px, transparent 4px), var(--pin, var(--p1));
+  box-shadow: 0 3px 4px rgba(0, 0, 0, .35), inset 0 -2px 3px rgba(0, 0, 0, .2); }
+body[data-skin="album-tira"] #s-home > .hc:nth-of-type(even) > .glass { --pin: var(--p2); }
+/* Contador: la foto en el marco negro con una franja de los dos colores, y abajo el pie impreso de la tira */
+body[data-skin="album-tira"] #s-home .hero .big { background: linear-gradient(90deg, var(--p1) 0 50%, var(--p2) 50% 100%) 0 100% / 100% 7px no-repeat, var(--frame); }
+body[data-skin="album-tira"] #s-home .hero::after { content: "✦ L O S  D O S ✦"; display: block; text-align: center; font: 600 11px var(--font); letter-spacing: 2px;
+  color: var(--muted); margin-top: 10px; white-space: pre; }
+body[data-skin="album-tira"] #s-home .link { color: color-mix(in srgb, var(--p1) 80%, #5A0F2A); }
 
 /* Diseños de prueba: el cuerpo de la página va transparente para que se vea la capa de fondo (#bgfx: corcho, pétalos…) */
 body[data-skin]:has(#s-home.active) { background: transparent !important; }

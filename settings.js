@@ -237,15 +237,16 @@ function themeColor() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', document.body.dataset.theme === 'light' ? '#FBF6F8' : '#140C1C');
 }
 
-/* ---------- Diseños de prueba (1.28.0 Álbum; 1.29.0 Carta de amor, Sakura y Cuaderno), por ahora solo en Inicio ----------
-   prefs.skin = 'album' | 'carta' | 'sakura' | 'cuaderno' | 'clasico' (cada uno en su teléfono; los de pruebas anteriores,
-   'noche' de 1.27.0 y 'arcilla' de 1.27.1–1.27.2, ya no existen y cuentan como el de siempre). Mientras el dueño no los
+/* ---------- Diseños de prueba (1.28.0 Álbum; 1.30.0 Scrapbook, Fotos colgadas y Fotomatón), por ahora solo en Inicio ----------
+   prefs.skin = 'album' | 'album-scrap' | 'album-hilo' | 'album-tira' | 'clasico' (cada uno en su teléfono; todos los «album…»
+   comparten la base de Álbum en styles.css. Los de pruebas anteriores, 'noche' de 1.27.0, 'arcilla' de 1.27.1–1.27.2 y
+   'carta', 'sakura' y 'cuaderno' de 1.29.0, ya no existen y cuentan como el de siempre). Mientras el dueño no los
    comparta desde Administración → Pruebas (couples/nosotros.features.skin.on), solo él ve la opción. Se guarda también en el
    teléfono (futari-skin) para pintarlo antes de que cargue la app (index.html, que tiene su propia lista de diseños). */
 const SKINS = [['album', 'Álbum', '«Álbum»: cada tarjeta es una polaroid pegada con cinta y cada uno tiene su color (coral y lila).'],
-  ['carta', 'Carta de amor', '«Carta de amor»: papel crema, títulos escritos a mano y un sello de cera rojo.'],
-  ['sakura', 'Sakura', '«Sakura»: blanco con pétalos de cerezo y el sello «二人» (futari, «dos personas» en japonés).'],
-  ['cuaderno', 'Cuaderno', '«Cuaderno»: hojas de diario con renglones, títulos a mano y subrayados con resaltador.'],
+  ['album-scrap', 'Scrapbook', '«Scrapbook»: papel kraft, cartulina de color detrás de cada foto, washi tape y calcomanías (rosa y menta).'],
+  ['album-hilo', 'Fotos colgadas', '«Fotos colgadas»: cada foto cuelga de un hilo con una pinza pintada del color de cada uno (naranja y azul).'],
+  ['album-tira', 'Fotomatón', '«Fotomatón»: fotos con marco negro como las tiras del fotomatón, clavadas con tachuelas de color (frambuesa y turquesa).'],
   ['clasico', 'El de siempre', 'El diseño de siempre de Futari.']];
 const skinShared = () => !!S.settings.features?.skin?.on;
 const skinOpen = () => isOwner() || skinShared();
@@ -254,7 +255,7 @@ function putSkin(k) {
   if (k && k !== 'clasico' && SKINS.some(s => s[0] === k)) {
     document.body.dataset.skin = k;
     // Letra redondeada y letras a mano: solo se descargan con los diseños nuevos
-    if (!document.getElementById('fontSkin')) document.head.insertAdjacentHTML('beforeend', '<link id="fontSkin" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600&family=Patrick+Hand&display=swap">');
+    if (!document.getElementById('fontSkin')) document.head.insertAdjacentHTML('beforeend', '<link id="fontSkin" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600&display=swap">');
   } else delete document.body.dataset.skin;
   try { localStorage.setItem('futari-skin', k); } catch {}
 }

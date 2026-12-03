@@ -149,13 +149,18 @@ evento `change`, así que no hace falta hacer nada extra.
   (primer avatar), `--p2` lila = el otro; van en las cintas, los avatares, el contador (mitad y mitad), el botón principal
   y las barras. El fondo cambia con `:has(#s-home.active)`. Solo el dueño ve la opción hasta compartirla en
   Administración → Pruebas (`features.skin.on`, `skinAdminCard`, que también dice cuál tiene puesto la pareja).
-  **1.29.0** suma tres más del mismo estilo (lista `SKINS` en settings.js y la de index.html): «Carta de amor» (`carta`:
-  papel crema, doble filete, títulos en Caveat, sello de cera en el contador), «Sakura» (`sakura`: pétalos en `#bgfx`, sello
-  «二人») y «Cuaderno» (`cuaderno`: renglones y margen, Patrick Hand, resaltador, botones con trazo). Lo común a esos tres
-  va en un bloque con `body:is(...)`. El cuerpo de la página va transparente en Inicio para que se vea `#bgfx`.
+  **1.30.0: familia Álbum** (a la pareja le gustó Álbum): las reglas de Álbum usan `body[data-skin^="album"]`, así que
+  todo diseño cuyo valor empiece con `album` hereda la base, y su bloque propio (después) solo cambia colores, fondo, cómo
+  se pega cada foto y un detalle del contador. Las reglas de oscuro de cada uno repiten `:not([data-theme="light"])` para
+  ganarle a las de Álbum. Son «Scrapbook» (`album-scrap`: kraft, cartulina de color detrás, washi tape con rayas/puntos,
+  calcomanía; rosa y menta), «Fotos colgadas» (`album-hilo`: hilo con `::after` y pinza pintada con `::before`; naranja y
+  azul) y «Fotomatón» (`album-tira`: marco negro, tachuela de color, papel tapiz de rayas, pie «los dos»; frambuesa y
+  turquesa). Para agregar otro: valor `album-…` en `SKINS` (settings.js) y en la lista de index.html, y su bloque en
+  styles.css. El cuerpo de la página va transparente en Inicio para que se vea `#bgfx`.
   Pruebas anteriores que no gustaron (sus valores de `prefs.skin` cuentan como el de siempre): 1.27.0 «Noche suave»
-  (azul, Inicio en mosaico); 1.27.1–1.27.2 «Arcilla» (crema y coral, primero con relieve y después minimalista). Lo que sí
-  gustó: la letra redondeada.
+  (azul, Inicio en mosaico); 1.27.1–1.27.2 «Arcilla» (crema y coral, primero con relieve y después minimalista); 1.29.0
+  «Carta de amor», «Sakura» y «Cuaderno» (se quitaron en 1.30.0: no se parecían a Álbum). Lo que sí gustó: la letra
+  redondeada y Álbum (polaroids, un color para cada uno).
 
 ## Cómo agregar una pantalla nueva (lista de pasos)
 
