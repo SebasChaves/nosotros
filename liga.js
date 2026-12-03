@@ -8,6 +8,7 @@
 import { setDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, esc, icon, paint, on, onShow, expose, write, ref, todayKey, parseDate, nameOf, partnerUid, uid, plural, avatar, gateOn, openSheet, closeSheet } from './core.js';
 import { backBar } from './lists.js';
+import { spMoments } from './sorpresa.js';
 
 const arrowsScore = r => r.ms + (r.errors ?? r.e ?? 0) * 5000 + (r.hints || 0) * 10000; // igual que arrows.js (menos es mejor)
 const ym = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -27,8 +28,12 @@ export function ligaScores(month = ym()) {
   };
   if (gateOn('s-arrows')) for (const [day, d] of days('arrows', 'd-')) duelDay(day, d, r => r.ms != null ? arrowsScore(r) : null, (x, y) => x < y, '🏹 Flechas');
   if (gateOn('s-fruta')) for (const [day, d] of days('fruta', 'd-')) duelDay(day, d, r => r.score ?? null, (x, y) => x > y, '🍍 Pura fruta');
-  for (const [day, d] of days('sorpresa')) for (const u of ids) if (d[u]) give(day, u, d[u].late ? 1 : 2, d[u].late ? '⚡ Momento sorpresa (tarde)' : '⚡ Momento sorpresa a tiempo');
+  for (const [day, doc] of days('sorpresa')) for (const [, d] of spMoments(doc)) for (const u of ids) if (d[u]) give(day, u, d[u].late ? 1 : 2, d[u].late ? '⚡ Momento sorpresa (tarde)' : '⚡ Momento sorpresa a tiempo');
   for (const [day, d] of days('diary')) for (const u of ids) if (d[u]) give(day, u, 1, '📖 Escribió en el diario');
+  // Ajuste escondido del dueño (Administración → Juegos, 1.31.0): liga/adj-<AAAA-MM> = { <uid>: n }. Solo cambia el
+  // total (no sale en la lista de puntos) y cuenta para el cierre del mes.
+  const adj = (S.data.liga || []).find(d => d.id === 'adj-' + month) || {};
+  for (const u of ids) pts[u] += Number(adj[u]) || 0;
   return { pts, rows: rows.sort((a, b) => b.day.localeCompare(a.day)) };
 }
 const leader = pts => { const v = Object.values(pts), mx = Math.max(0, ...v); return mx ? Object.keys(pts).filter(u => pts[u] === mx) : []; };
@@ -89,4 +94,21 @@ let t = null;
 on('arrows fruta sorpresa diary liga', () => { if ($('s-liga')?.classList.contains('active')) render(); clearTimeout(t); t = setTimeout(closePrev, 3000); });
 onShow('s-liga', render);
 export const ligaSub = () => { const p = partnerUid(); if (!p) return 'Puntos del mes'; const { pts } = ligaScores(); return `Tú ${pts[uid()] || 0} · ${esc(nameOf(p))} ${pts[p] || 0}`; };
-expose({});
+/* ---------- Administración → Juegos: ajuste escondido del marcador de este mes ---------- */
+export function ligaAdminCard() {
+  const p = partnerUid(); if (!p) return '';
+  const m = ym(), { pts } = ligaScores(m), adj = (S.data.liga || []).find(d => d.id === 'adj-' + m) || {};
+  const row = u => { const a = Number(adj[u]) || 0; return `<div class="row" style="gap:6px;flex-wrap:wrap"><span class="small">${avatar(u, 22)} ${esc(u === uid() ? 'Tú' : nameOf(u))} <b class="num">${pts[u] || 0}</b>
+      <span class="tiny muted">${a ? `(ajuste ${a > 0 ? '+' : ''}${a})` : ''}</span></span>
+    <span class="row" style="gap:4px">${[-5, -1, 1, 5].map(n => `<button class="chip" onclick="ligaAdj('${u}',${n})">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</span></div>`; };
+  return `<div class="glass stack"><span class="label">${icon('trophy')} Liga de ${monthName(m)}: ajuste escondido</span>
+    <p class="small muted" style="margin:0">Suma o resta puntos sin que salga ningún motivo: solo cambia el marcador. Cuenta para el cierre del mes.</p>
+    ${row(uid())}${row(p)}
+    ${Object.values(adj).some(v => typeof v === 'number' && v) ? `<button class="btn ghost small" onclick="ligaAdj(null,0)">Quitar el ajuste de este mes</button>` : ''}</div>`;
+}
+function ligaAdj(u, n) {
+  const id = 'adj-' + ym(), cur = (S.data.liga || []).find(d => d.id === id) || {};
+  const data = u ? { [u]: (Number(cur[u]) || 0) + n } : Object.fromEntries(people().map(x => [x, 0]));
+  write(setDoc(ref('liga', id), { ...data, at: Date.now() }, { merge: true }));
+}
+expose({ ligaAdj });

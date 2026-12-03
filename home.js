@@ -21,7 +21,7 @@ import { moneyCard, moneyTodayRows } from './money.js';
 import { notify, meForPartner } from './push.js';
 import { adventCard } from './advent.js';
 import { xmasGreeting } from './season.js';
-import { sorpresaCard } from './sorpresa.js';
+import { sorpresaCard, spAny } from './sorpresa.js';
 import { ligaCard } from './liga.js';
 import { mejengaCard } from './mejengas.js';
 import { sendToque, toqueRow } from './toque.js';
@@ -35,7 +35,7 @@ const XMAS_HAT = `<svg class="xmas-hat" viewBox="0 0 30 26" aria-hidden="true"><
 // subir la foto del día o (vía markActive) mandar una historia, nota, cupón o canción.
 // (1.19.0: también el momento sorpresa y el diario de los dos)
 export const didSomething = (key, who) => !!(S.data.moods.find(x => x.id === key)?.[who] || S.data.answers.find(x => x.id === key)?.answers?.[who] || S.data.thinks.find(x => x.id === key)?.[who] || S.data.daily.find(x => x.id === key)?.[who] || S.data.activity.find(x => x.id === key)?.[who]
-  || S.data.sorpresa?.find(x => x.id === key)?.[who] || S.data.diary?.find(x => x.id === key)?.[who]);
+  || spAny(S.data.sorpresa?.find(x => x.id === key), who) || S.data.diary?.find(x => x.id === key)?.[who]);
 export const bothDid = key => { const p = partnerUid(); return !!p && didSomething(key, uid()) && didSomething(key, p); };
 const prevDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
 // Hitos de la racha (los premios están en racha.js, HITOS; aquí solo los días para la pastilla de «Hoy»)

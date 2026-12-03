@@ -20,7 +20,7 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 20; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 21; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -141,12 +141,20 @@ async function logRead(env, from) {
 const BACKUP_COLS = ['bucket', 'ideas', 'notes', 'coupons', 'dates', 'moments', 'lists', 'answers', 'moods', 'challenges', 'groceries', 'expenses', 'places',
   'trips', 'quiz', 'profiles', 'shows', 'events', 'cards', 'games', 'thinks', 'daily', 'pins', 'recipes', 'recipefav', 'menu', 'songs', 'reminders', 'snaps',
   'activity', 'pet', 'guess', 'cravings', 'arrows', 'bus', 'money', 'cooked', 'dreams', 'vacations', 'fruta', 'advent', 'sorpresa', 'diary', 'liga', 'mejengas'];
-// Momento sorpresa: la misma cuenta que surpriseMin en core.js (minuto del día entre las 10:00 y las 20:59)
-function surpriseMin(day) {
-  let h = 2166136261;
-  for (const c of 'futari-sorpresa-' + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return 600 + ((h >>> 0) % 660);
+// Momento sorpresa: la misma cuenta que surpriseMins en core.js (minutos del día entre las 10:00 y las 20:59; 1 a 3 al
+// día, v21) y spCount en sorpresa.js (couples/nosotros.features.sorpresa = { n, prev, from })
+function surpriseMins(day, n = 1) {
+  n = Math.max(1, Math.min(3, Math.floor(n) || 1));
+  const len = Math.floor(660 / n), out = [];
+  for (let i = 0; i < n; i++) {
+    let h = 2166136261;
+    for (const c of 'futari-sorpresa-' + day + (i ? '-' + i : '')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    out.push(600 + i * len + ((h >>> 0) % (n > 1 ? len - 10 : 660)));
+  }
+  return out;
 }
+const spCount = (couple, day) => { const f = couple?.features?.sorpresa; return !f?.n ? 1 : Math.max(1, Math.min(3, (f.from && day < f.from ? f.prev : f.n) || 1)); };
+const spDid = (d, u) => !!(d && (d[u] || d.m2?.[u] || d.m3?.[u]));
 const kvJSON = async (env, k, d = null) => { const v = await env.RESPALDOS.get(k); return v ? JSON.parse(v) : d; };
 // KV deja escribir la misma clave como máximo una vez por segundo: si choca (429), espera y reintenta
 const kvPut = async (env, k, v, o) => { for (let i = 0; ; i++) { try { return await env.RESPALDOS.put(k, v, o); } catch (e) { if (i >= 3 || !/429|too many/i.test(String(e.message || e))) throw e; await new Promise(r => setTimeout(r, 1100)); } } };
@@ -453,7 +461,7 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
     calDue = kv ? plan.filter(p => p.m === 0) : plan;
   } else if (kv) calDue = (await kvJSON(env, calKey, [])).filter(p => p.m === Number(L.minute));
   // Momento sorpresa y diario (1.19.0)
-  const curMin = hour * 60 + Number(L.minute), spTime = curMin === surpriseMin(today), diaryTime = hhmm === '21:30';
+  const curMin = hour * 60 + Number(L.minute), spTime = [1, 2, 3].some(n => surpriseMins(today, n).includes(curMin)), diaryTime = hhmm === '21:30';
   if (!due.length && !notesDue.length && !onTheHour && !moneyTime && !calDue.length && !spTime && !diaryTime) return [];
   const couple = await db.get('');
   if (!couple) return [];
@@ -474,7 +482,7 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
       const docs = await db.getMany(keys.flatMap(k => COLS.map(c => `${c}/${k}`)));
       for (const [path, d] of Object.entries(docs)) { const [c, k] = path.split('/'); (days[k] ||= {})[c] = d; }
     };
-    const did = (k, u) => { const x = days[k] || {}; return !!(x.moods?.[u] || x.answers?.answers?.[u] || x.thinks?.[u] || x.daily?.[u] || x.activity?.[u] || x.sorpresa?.[u] || x.diary?.[u]); };
+    const did = (k, u) => { const x = days[k] || {}; return !!(x.moods?.[u] || x.answers?.answers?.[u] || x.thinks?.[u] || x.daily?.[u] || x.activity?.[u] || spDid(x.sorpresa, u) || x.diary?.[u]); };
     const both = k => members.every(u => did(k, u));
     await load([today, ...Array.from({ length: 30 }, (_, i) => shift(yesterday, -i))]);
     let streak = 0, k = yesterday;
@@ -562,8 +570,10 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
   }
 
   // 3c. Momento sorpresa (sorpresa.js, 1.19.0): a la hora del día (surpriseMin), a los dos
-  if (spTime && members.length === 2) {
-    for (const u of members) add(u, 'sorpresa', { title: '⚡ ¡Momento sorpresa!', body: 'Tienen 10 minutos: foto de lo que estás haciendo ahora mismo 📸', url: './?open=sorpresa', tag: `sorpresa-${today}` });
+  //     (v21: 1 a 3 al día; solo se manda si este minuto es de uno de los momentos que de verdad tocan hoy)
+  const spN = spCount(couple, today), spI = surpriseMins(today, spN).indexOf(curMin);
+  if (spTime && spI >= 0 && members.length === 2) {
+    for (const u of members) add(u, 'sorpresa', { title: spN > 1 ? `⚡ ¡Momento sorpresa ${spI + 1} de ${spN}!` : '⚡ ¡Momento sorpresa!', body: 'Tienen 10 minutos: foto de lo que estás haciendo ahora mismo 📸', url: './?open=sorpresa', tag: `sorpresa-${today}${spI ? '-' + (spI + 1) : ''}` });
   }
   // 3d. Diario de los dos (diary.js, 1.19.0): a las 21:30, a quien todavía no escribió su línea de hoy
   if (diaryTime && members.length === 2) {

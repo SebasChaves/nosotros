@@ -1,7 +1,8 @@
 {
-  "version": "1.30.0",
+  "version": "1.31.0",
   "notes": ["🔧 Mejoras y arreglos."],
   "history": [
+    { "version": "1.31.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.30.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.29.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.26.4", "notes": ["🎁 Regalitos: en «Recibidos», un regalito que tu pareja juntó con otro día ya no sale como recibido; dice qué día te lo da. Y los que todavía no encuentras dicen «Todavía no lo encuentras»."] },

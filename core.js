@@ -630,11 +630,19 @@ export const COLLECTIONS = ['bucket', 'ideas', 'notes', 'coupons', 'dates', 'mom
 export const PRIVATE = ['gifts', 'regalitos'];
 // Momento sorpresa (sorpresa.js): minuto del día (desde las 00:00) en que toca, entre las 10:00 y las 20:59. Sale de la
 // fecha, así que los dos teléfonos y el Worker (misma función en notificaciones/worker.js) lo saben sin guardarlo.
-export function surpriseMin(day) {
-  let h = 2166136261;
-  for (const c of 'futari-sorpresa-' + day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return 600 + ((h >>> 0) % 660);
+// 1.31.0: puede haber 1 a 3 al día (Administración → Juegos). Con n > 1 el día (10:00–21:00) se parte en n tramos
+// iguales y cada momento cae al azar en el suyo (con sus 10 minutos dentro del tramo). Con n = 1 es la hora de siempre.
+export function surpriseMins(day, n = 1) {
+  n = Math.max(1, Math.min(3, Math.floor(n) || 1));
+  const len = Math.floor(660 / n), out = [];
+  for (let i = 0; i < n; i++) {
+    let h = 2166136261;
+    for (const c of 'futari-sorpresa-' + day + (i ? '-' + i : '')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    out.push(600 + i * len + ((h >>> 0) % (n > 1 ? len - 10 : 660)));
+  }
+  return out;
 }
+export const surpriseMin = day => surpriseMins(day, 1)[0];
 export const S = {
   me: null,
   settings: { start: '', members: {}, currency: 'USD' },
