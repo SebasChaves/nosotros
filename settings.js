@@ -88,7 +88,7 @@ function renderSettings() {
       <p class="tiny muted" style="margin:0">${esc((ACCENTS.find(x => x[0] === accent) || [, 'Tu color'])[1])} · toca el último cuadro para elegir tu propio color.</p>
       ${skinOpen() ? `<span class="label" style="margin-top:6px">Diseño</span>
       <div class="seg">${SKINS.map(([k, l]) => `<button class="${curSkin() === k ? 'on' : ''}" onclick="setSkin('${k}')">${l}</button>`).join('')}</div>
-      <p class="tiny muted" style="margin:0">«Noche suave»: más limpio, con el color de cada sección e Inicio en mosaico.${isOwner() && !skinShared() ? ' 🧪 Por ahora solo tú ves esta opción.' : ''}</p>` : ''}
+      <p class="tiny muted" style="margin:0">«Arcilla»: tarjetas infladas, como de plastilina, en crema, coral y salvia (en oscuro, tonos cacao). Por ahora es una prueba: solo cambia Inicio.${isOwner() && !skinShared() ? ' 🧪 Solo tú ves esta opción.' : ''}</p>` : ''}
       <span class="label" style="margin-top:6px">Apariencia</span>
       <div class="seg">${[['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']].map(([k, l]) => `<button class="${(prefs.theme || 'dark') === k ? 'on' : ''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div>
       ${xmasSeason() ? `<label class="row" style="cursor:pointer"><span class="small">🎄 Estilo navideño <span class="tiny muted">(hasta el 6 de enero, solo en tu teléfono)</span></span><input type="checkbox" ${prefs.season !== false ? 'checked' : ''} onchange="setSeason(this.checked)" aria-label="Estilo navideño"></label>` : ''}
@@ -232,40 +232,43 @@ export function applyTheme(th) {
   themeColor();
   try { localStorage.setItem('nosotros-theme', th); } catch {}
 }
-// Color de la barra de estado del teléfono según tema y diseño
+// Color de la barra de estado del teléfono según el tema
 function themeColor() {
-  const light = document.body.dataset.theme === 'light', noche = document.body.dataset.skin === 'noche';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', noche ? (light ? '#F2F4FA' : '#0F1424') : (light ? '#FBF6F8' : '#140C1C'));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', document.body.dataset.theme === 'light' ? '#FBF6F8' : '#140C1C');
 }
 
-/* ---------- Diseño (1.27.0): «Noche suave» o «El de siempre» ----------
-   prefs.skin = 'noche' | 'clasico' (cada uno en su teléfono). Mientras el dueño no lo comparta desde Administración → Pruebas
-   (couples/nosotros.features.skin.on), solo él ve la opción. Se guarda también en el teléfono (futari-skin) para pintarlo
-   antes de que cargue la app (script al inicio de index.html). */
-const SKINS = [['noche', 'Noche suave'], ['clasico', 'El de siempre']];
+/* ---------- Diseño (1.27.1): «Arcilla» (prueba, por ahora solo en Inicio) o «El de siempre» ----------
+   prefs.skin = 'arcilla' | 'clasico' (cada uno en su teléfono; el 'noche' de 1.27.0 ya no existe y cuenta como el de
+   siempre). Mientras el dueño no lo comparta desde Administración → Pruebas (couples/nosotros.features.skin.on), solo él
+   ve la opción. Se guarda también en el teléfono (futari-skin) para pintarlo antes de que cargue la app (index.html). */
+const SKINS = [['arcilla', 'Arcilla'], ['clasico', 'El de siempre']];
 const skinShared = () => !!S.settings.features?.skin?.on;
 const skinOpen = () => isOwner() || skinShared();
-const curSkin = () => (profile(uid()).prefs?.skin === 'noche' && skinOpen()) ? 'noche' : 'clasico';
+const curSkin = () => (profile(uid()).prefs?.skin === 'arcilla' && skinOpen()) ? 'arcilla' : 'clasico';
+function putSkin(k) {
+  if (k === 'arcilla') {
+    document.body.dataset.skin = 'arcilla';
+    // Letra redondeada: solo se descarga con este diseño
+    if (!document.getElementById('fontArcilla')) document.head.insertAdjacentHTML('beforeend', '<link id="fontArcilla" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">');
+  } else delete document.body.dataset.skin;
+  try { localStorage.setItem('futari-skin', k); } catch {}
+}
 export function applySkin() {
   if (!S.me) return;
   // Hasta que lleguen los ajustes de los dos no se sabe si está compartido: no se quita lo que ya estaba
   if (!Object.keys(S.settings.members || {}).length && !isOwner()) return;
-  const k = curSkin();
-  if (k === 'noche') document.body.dataset.skin = 'noche'; else delete document.body.dataset.skin;
-  themeColor();
-  try { localStorage.setItem('futari-skin', k); } catch {}
+  putSkin(curSkin());
 }
 function setSkin(k) {
   write(setDoc(ref('profiles', uid()), { prefs: { skin: k } }, { merge: true }));
-  if (k === 'noche') document.body.dataset.skin = 'noche'; else delete document.body.dataset.skin;
-  themeColor(); try { localStorage.setItem('futari-skin', k); } catch {}
-  renderSettings();
+  putSkin(k); renderSettings();
 }
+if (localStorage.getItem('futari-skin') === 'arcilla') putSkin('arcilla'); // la letra, desde que abre
 // Administración → Pruebas: compartir la opción con la pareja
 export function skinAdminCard() {
   if (!isOwner()) return '';
   const f = S.settings.features?.skin || {}, pn = esc(nameOf(partnerUid()) || 'tu pareja');
-  return `<div class="glass stack" style="${f.on ? '' : 'border-color:rgba(124,140,255,.55)'}"><span class="label">${icon('spark')} Diseño «Noche suave»</span>
+  return `<div class="glass stack" style="${f.on ? '' : 'border-color:rgba(240,116,90,.55)'}"><span class="label">${icon('spark')} Diseño «Arcilla»</span>
     <label class="row" style="cursor:pointer"><span>Que ${pn} también pueda elegirlo</span><input type="checkbox" ${f.on ? 'checked' : ''} onchange="skinShare(this.checked)" aria-label="Compartir el diseño nuevo"></label>
     <p class="tiny muted" style="margin:0">${f.on ? `${pn} lo puede elegir desde el ${esc(new Date(f.at).toLocaleDateString('es', { day: 'numeric', month: 'long' }))} (Ajustes → Tu estilo → Diseño). Cada uno elige el suyo.`
       : `🔒 Ahora solo tú ves la opción (Ajustes → Tu estilo → Diseño). ${pn} sigue con el de siempre y no ve nada.`}</p>
@@ -273,10 +276,10 @@ export function skinAdminCard() {
 }
 async function skinShare(on) {
   const pn = nameOf(partnerUid()) || 'tu pareja';
-  if (!(await ask(on ? `¿Dejar que ${pn} elija el diseño «Noche suave»? Le aparece en Ajustes → Tu estilo.` : `¿Volver a esconder el diseño nuevo? ${pn} vuelve al de siempre (no se borra nada).`, { ok: on ? 'Compartir' : 'Esconder' }))) return window.admRender?.();
+  if (!(await ask(on ? `¿Dejar que ${pn} elija el diseño «Arcilla»? Le aparece en Ajustes → Tu estilo.` : `¿Volver a esconder el diseño nuevo? ${pn} vuelve al de siempre (no se borra nada).`, { ok: on ? 'Compartir' : 'Esconder' }))) return window.admRender?.();
   const n = on && $('skinShareNotify')?.checked;
   write(setDoc(coupleRef, { features: { skin: { on, at: Date.now(), by: uid() } } }, { merge: true }));
-  if (n) notify('news', { title: '✨ Futari tiene un diseño nuevo', body: 'Pruébalo en Ajustes → Tu estilo → Diseño: «Noche suave»', url: './?open=settings', tag: 'skin-share' });
+  if (n) notify('news', { title: '✨ Futari tiene un diseño nuevo', body: 'Pruébalo en Ajustes → Tu estilo → Diseño: «Arcilla»', url: './?open=settings', tag: 'skin-share' });
   toast(on ? 'Listo: ya lo puede elegir ✨' : 'Escondido otra vez 🔒');
   setTimeout(() => window.admRender?.(), 150);
 }

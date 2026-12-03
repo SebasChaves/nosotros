@@ -1725,68 +1725,69 @@ h1 svg.pi.em, h2 svg.pi.em { vertical-align: -.15em; }
 .btn:not(.ghost) svg.pi.em, .grad svg.pi.em, .pill.hot svg.pi.em { color: currentColor; --pi-fill: currentColor; --pi-acc: currentColor; }
 .rg-cell > span svg.pi.em { width: 18px; height: 18px; margin: 0; }
 
-/* ===== Diseño «Noche suave» (1.27.0, Ajustes → Tu estilo → Diseño; body[data-skin="noche"]) =====
-   Capa encima del diseño de siempre: solo cambia variables y unas piezas, así «El de siempre» queda igual.
-   Azul noche, tarjetas sólidas (sin vidrio), títulos con el color de su sección y el degradado solo en lo importante. */
-body[data-skin="noche"]:not([data-theme="light"]) {
-  --bg: #0F1424; --glass: #182036; --glass-2: #222B44; --line: rgba(150, 165, 225, .13); --panel: #151C30;
-  --field: #0D1222; --soft: rgba(150, 165, 225, .08); --bar: rgba(20, 26, 44, .9); --shade: rgba(15, 20, 36, .9);
-  --text: #EEF1FB; --muted: #9AA3C2;
+/* ===== Diseño «Arcilla» (1.27.1, prueba: solo Inicio; Ajustes → Tu estilo → Diseño; body[data-skin="arcilla"]) =====
+   Totalmente distinto al de siempre: tarjetas «infladas» como de plastilina (sombra afuera y brillo adentro), colores
+   crema, coral, salvia y lavanda, letra redondeada (Fredoka, se carga solo con este diseño). En oscuro, tonos cacao.
+   Por ahora solo cambia Inicio (#s-home): las variables se redefinen ahí, así el resto de la app queda igual. */
+body[data-skin="arcilla"] #s-home {
+  --bg: #F5EADF; --glass: #FFF7EF; --glass-2: #F3E4D6; --line: rgba(150, 100, 70, .14); --soft: #F6E8DA; --field: #F3E4D6;
+  --text: #3A2830; --muted: #8E746E; --g1: #F0745A; --g2: #F2A65A; --g3: #A99BE0; --on-grad: #FFFFFF; --ok: #4E9C78;
+  --clay-out: 10px 12px 24px -8px rgba(160, 105, 75, .35), -8px -8px 18px -6px rgba(255, 255, 255, .9);
+  --clay-in: inset 3px 3px 6px rgba(255, 255, 255, .85), inset -4px -4px 8px rgba(160, 105, 75, .14);
+  --font: "Fredoka", "Sora", -apple-system, sans-serif; color: var(--text); font-family: var(--font);
 }
-body[data-skin="noche"][data-theme="light"] {
-  --bg: #F2F4FA; --glass: #FFFFFF; --glass-2: #E8EBF5; --line: rgba(30, 40, 90, .1); --panel: #FFFFFF;
-  --field: #F2F4FA; --soft: rgba(30, 40, 90, .05); --bar: rgba(255, 255, 255, .92); --shade: rgba(242, 244, 250, .92);
-  --text: #19203A; --muted: #626B8A;
+body[data-skin="arcilla"][data-theme="light"] #s-home { --shade: rgba(245, 234, 223, .9); }
+body[data-skin="arcilla"]:not([data-theme="light"]) #s-home {
+  --bg: #2B2026; --glass: #3A2C33; --glass-2: #46363D; --line: rgba(255, 220, 200, .1); --soft: #33262D; --field: #2F232A;
+  --text: #FBEFE6; --muted: #C6AFA6; --g1: #FF8A6E; --g2: #FFC07A; --on-grad: #3A1810; --shade: rgba(43, 32, 38, .9);
+  --clay-out: 10px 12px 24px -8px rgba(0, 0, 0, .55), -6px -6px 16px -8px rgba(255, 220, 200, .08);
+  --clay-in: inset 2px 2px 5px rgba(255, 235, 220, .1), inset -4px -4px 8px rgba(0, 0, 0, .25);
 }
-body[data-skin="noche"] { --radius: 20px; }
-html:has(body[data-skin="noche"]) { background: var(--bg); }
-body[data-skin="noche"] #bgfx { background: radial-gradient(70vmax 50vmax at 50% -12%, color-mix(in srgb, var(--g3) 14%, transparent), transparent 70%), var(--bg); }
-/* Tarjetas sólidas: sin desenfoque (también más livianas para el teléfono) */
-body[data-skin="noche"] :is(.glass, .tile, .seg, .icon-btn, .chip, .mode) { backdrop-filter: none; -webkit-backdrop-filter: none; }
-body[data-skin="noche"] .glass { border-color: transparent; }
-body[data-skin="noche"][data-theme="light"] :is(.glass, .tile, .tabbar) { box-shadow: 0 1px 2px rgba(30, 40, 90, .06), 0 6px 18px -12px rgba(30, 40, 90, .25); }
-body[data-skin="noche"] .tile { border-color: transparent; border-radius: 20px; }
-/* Títulos de tarjeta: en minúscula normal, con el icono en un cuadrito del color de su sección */
-body[data-skin="noche"] .label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-body[data-skin="noche"] .label > svg.pi.em.lbl { width: 26px; height: 26px; padding: 5px; flex-shrink: 0; margin-right: 4px; border-radius: 9px; vertical-align: middle;
-  background: color-mix(in srgb, var(--sec) 18%, transparent); }
-body[data-skin="noche"] .glass > .label:first-child, body[data-skin="noche"] .glass > .row:first-child > .label { color: var(--text); }
-/* Botones: el principal en color sólido; el degradado queda para el nombre, el contador y la pastilla de la barra */
-body[data-skin="noche"] .btn { background: var(--g1); border-radius: 14px; font-weight: 600; }
-body[data-skin="noche"] .btn.ghost { background: var(--glass-2); border-color: transparent; }
-body[data-skin="noche"] .btn.danger { background: rgba(255, 92, 120, .14); border-color: transparent; }
-body[data-skin="noche"] .icon-btn { border-color: transparent; background: var(--glass); }
-body[data-skin="noche"] .chip { border-color: transparent; background: var(--glass); }
-body[data-skin="noche"] .chip.on { background: color-mix(in srgb, var(--g1) 22%, var(--glass)); color: var(--text); }
-body[data-skin="noche"] .chip.solid { background: var(--g1); }
-body[data-skin="noche"] .seg { border-color: transparent; background: var(--glass); }
-body[data-skin="noche"] .seg button.on { background: var(--glass-2); box-shadow: inset 0 -2px 0 var(--g1); }
-body[data-skin="noche"] .mode { border-color: transparent; }
-body[data-skin="noche"] :is(input, textarea, select) { border-color: var(--line); border-radius: 12px; }
-body[data-skin="noche"] input[type=checkbox]:checked, body[data-skin="noche"] li.done .check-btn, body[data-skin="noche"] .check-btn.on { background: var(--g1); }
-body[data-skin="noche"] .progress i { background: var(--g1); }
-body[data-skin="noche"] .cal button.sel { background: var(--g1); }
-body[data-skin="noche"] .vote button.yes { background: var(--g1); }
-body[data-skin="noche"] .list li { border-top-color: var(--line); }
-/* Hojas, ventanas y barra */
-body[data-skin="noche"] .sheet { background: rgba(4, 7, 16, .62); }
-body[data-skin="noche"] .sheet .panel { border-color: transparent; border-radius: 26px 26px 0 0; }
-body[data-skin="noche"] .dialog { background: rgba(4, 7, 16, .66); }
-body[data-skin="noche"] .dialog .box { border-color: transparent; border-radius: 22px; }
-body[data-skin="noche"] .tabbar { border-color: var(--line); border-radius: 22px; }
-body[data-skin="noche"] .tabbar .pill { background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none; }
-body[data-skin="noche"] .avatars .av { border-color: var(--bg); }
-body[data-skin="noche"] .dot { border-color: var(--bg); }
-/* Contador: número grande con degradado sobre tarjeta lisa */
-body[data-skin="noche"] .hero { border-radius: 24px; }
-body[data-skin="noche"] .parts span { background: var(--soft); }
-/* Inicio en mosaico: dos columnas; las tarjetas cortas van de a dos (MOSAIC en home.js) y el resto ocupa todo el ancho */
-body[data-skin="noche"] #s-home.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; gap: 12px; }
-body[data-skin="noche"] #s-home.active > * { grid-column: 1 / -1; }
-body[data-skin="noche"] #s-home.active > .hc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-body[data-skin="noche"] #s-home.active > .hc:empty { display: none; }
-body[data-skin="noche"] #s-home.active > .hc.half { grid-column: auto; }
-body[data-skin="noche"] #s-home .hc.half > .glass { height: 100%; padding: 14px; }
-body[data-skin="noche"] #s-home .hc.half .label { font-size: 12.5px; }
-.mini-card .pet-stage.mini { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; padding: 0; border: 0; background: none; }
-.mini-card .pet-stage.mini svg { width: 100%; height: 100%; display: block; }
+/* Fondo de la página mientras Inicio está abierto */
+html:has(body[data-skin="arcilla"] #s-home.active) { background: #F5EADF; }
+html:has(body[data-skin="arcilla"]:not([data-theme="light"]) #s-home.active) { background: #2B2026; }
+body[data-skin="arcilla"]:has(#s-home.active) { background: #F5EADF; }
+body[data-skin="arcilla"]:not([data-theme="light"]):has(#s-home.active) { background: #2B2026; }
+body[data-skin="arcilla"]:has(#s-home.active) #bgfx { background:
+  radial-gradient(50vmax 40vmax at 100% 0%, rgba(169, 155, 224, .35), transparent 70%),
+  radial-gradient(50vmax 40vmax at 0% 60%, rgba(127, 181, 154, .3), transparent 70%),
+  radial-gradient(45vmax 35vmax at 90% 100%, rgba(240, 116, 90, .22), transparent 70%), #F5EADF; }
+body[data-skin="arcilla"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background:
+  radial-gradient(50vmax 40vmax at 100% 0%, rgba(169, 155, 224, .16), transparent 70%),
+  radial-gradient(50vmax 40vmax at 0% 60%, rgba(127, 181, 154, .12), transparent 70%), #2B2026; }
+/* Tarjetas infladas */
+body[data-skin="arcilla"] #s-home .glass { background: var(--glass); border: 0; border-radius: 30px; padding: 18px;
+  box-shadow: var(--clay-out), var(--clay-in); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="arcilla"] #s-home .hero { background: linear-gradient(150deg, #FFB49E, #F0745A 55%, #D9566F); color: #fff; }
+body[data-skin="arcilla"]:not([data-theme="light"]) #s-home .hero { background: linear-gradient(150deg, #FF9C82, #E8644E 55%, #B84560); }
+body[data-skin="arcilla"] #s-home .hero .grad-text { background: none; color: #fff; -webkit-text-fill-color: #fff; text-shadow: 0 4px 0 rgba(150, 40, 40, .18); filter: none; }
+body[data-skin="arcilla"] #s-home .hero .muted { color: rgba(255, 255, 255, .85); }
+body[data-skin="arcilla"] #s-home .hero .parts span { background: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .85); border-radius: 18px; box-shadow: inset 2px 2px 4px rgba(255, 255, 255, .25), inset -2px -2px 5px rgba(120, 30, 30, .12); }
+body[data-skin="arcilla"] #s-home .hero .parts b { color: #fff; }
+body[data-skin="arcilla"] #s-home .big { font-weight: 700; letter-spacing: -1px; }
+/* Títulos de tarjeta con su icono en una bolita de color */
+body[data-skin="arcilla"] #s-home .label { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+body[data-skin="arcilla"] #s-home .label > svg.pi.em.lbl { width: 30px; height: 30px; padding: 6px; margin-right: 6px; border-radius: 50%; flex-shrink: 0; vertical-align: middle;
+  background: color-mix(in srgb, var(--sec) 22%, var(--glass)); box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .6), inset -2px -2px 4px color-mix(in srgb, var(--sec) 30%, transparent); }
+body[data-skin="arcilla"] #s-home h1.brand { font-family: "Pacifico", cursive; }
+body[data-skin="arcilla"] #s-home .grad-text:not(.hero *) { background: linear-gradient(100deg, var(--g1), #D9566F); -webkit-background-clip: text; background-clip: text; }
+/* Botones de plastilina */
+body[data-skin="arcilla"] #s-home .btn { background: var(--g1); color: var(--on-grad); border-radius: 20px; font-weight: 600; font-size: 15px; padding-left: 12px; padding-right: 12px;
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--g1) 70%, #5A1A10), 0 10px 18px -6px color-mix(in srgb, var(--g1) 60%, transparent), inset 2px 3px 4px rgba(255, 255, 255, .35); transform: translateY(-3px); }
+body[data-skin="arcilla"] #s-home .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--g1) 70%, #5A1A10), inset 2px 3px 4px rgba(255, 255, 255, .3); }
+body[data-skin="arcilla"] #s-home .btn.ghost { background: var(--glass-2); color: var(--text); border: 0;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--glass-2) 75%, #8a6450), inset 2px 2px 4px rgba(255, 255, 255, .5); }
+body[data-skin="arcilla"]:not([data-theme="light"]) #s-home .btn.ghost { box-shadow: 0 5px 0 #241A1F, inset 2px 2px 4px rgba(255, 255, 255, .08); }
+body[data-skin="arcilla"] #s-home .link { color: var(--g1); font-weight: 600; }
+body[data-skin="arcilla"] #s-home .icon-btn { border: 0; border-radius: 50%; background: var(--glass); box-shadow: var(--clay-out), var(--clay-in); backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--text); }
+body[data-skin="arcilla"] #s-home .pill { background: var(--glass-2); color: var(--muted); box-shadow: inset 1px 1px 2px rgba(255, 255, 255, .5); border: 0; }
+body[data-skin="arcilla"] #s-home .chip { border: 0; background: var(--glass-2); box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .5), inset -2px -2px 4px rgba(150, 100, 70, .1); backdrop-filter: none; }
+body[data-skin="arcilla"] #s-home :is(.moods button, .pet-act, .parts span, .answer, .seg) { border: 0; }
+body[data-skin="arcilla"] #s-home .moods button { border-radius: 50%; background: var(--glass-2); box-shadow: inset 2px 2px 3px rgba(255, 255, 255, .55), inset -2px -2px 4px rgba(150, 100, 70, .12); }
+body[data-skin="arcilla"] #s-home .moods button.on { background: color-mix(in srgb, var(--g1) 30%, var(--glass)); }
+body[data-skin="arcilla"] #s-home .event { border-top-color: var(--line); }
+body[data-skin="arcilla"] #s-home .when { color: var(--g1); }
+body[data-skin="arcilla"] #s-home .avatars .av { border-color: var(--glass); }
+body[data-skin="arcilla"] #s-home input:not([type=checkbox]), body[data-skin="arcilla"] #s-home textarea { border: 0; border-radius: 18px; box-shadow: inset 3px 3px 6px rgba(150, 100, 70, .15), inset -3px -3px 6px rgba(255, 255, 255, .7); }
+body[data-skin="arcilla"] #s-home .progress { background: var(--glass-2); }
+body[data-skin="arcilla"] #s-home .progress i { background: linear-gradient(90deg, #7FB59A, #5FA083); }

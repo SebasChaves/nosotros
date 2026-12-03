@@ -7,7 +7,7 @@ expone las funciones que usan sus botones.
 ```
 index.html      cascarón: pantallas de carga / login / config, <main> con las <section>, barra de pestañas,
                 hoja de abajo (#sheet), visor de fotos (#viewer), toast, y el sprite de íconos SVG (<symbol id="i-...">)
-styles.css      todo el diseño ("Aurora": fondo oscuro con luces de color, tarjetas de vidrio). Tema claro con body[data-theme="light"]; diseño «Noche suave» con body[data-skin="noche"] (al final)
+styles.css      todo el diseño ("Aurora": fondo oscuro con luces de color, tarjetas de vidrio). Tema claro con body[data-theme="light"]; diseño «Arcilla» con body[data-skin="arcilla"] (al final, por ahora solo Inicio)
 core.js         núcleo: Firebase, estado S, render, navegación, hojas, diálogos, fotos, fechas, gestos
 app.js          arranque: sesión, listeners de Firestore, puntitos de la barra, versión/novedades, cambio de contraseña
 sw.js           service worker (caché para funcionar sin internet)
@@ -141,12 +141,13 @@ evento `change`, así que no hace falta hacer nada extra.
   primera foto de todas las colecciones o a los 4 s). Juegos, mapa, ajustes y buscador no lo usan (`SKEL_SKIP`).
 - **Tamaño de letra**: `prefs.textSize` n/g/xg → `--tz` y `html[data-ts]`; zoom de CSS en pantallas, hojas y
   ventanas, menos juegos y mapa (styles.css, «Tamaño de letra»).
-- **Diseño «Noche suave»** (1.27.0): `prefs.skin` noche/clasico → `body[data-skin="noche"]` (`applySkin` en settings.js;
-  `futari-skin` en el teléfono para pintarlo antes de cargar, script de index.html). Es una capa al final de styles.css
-  que solo cambia variables y unas piezas (tarjetas sólidas, títulos con el color de su sección, botón principal sólido)
-  y pone Inicio en mosaico: `homeCardsHTML` (home.js) pone de a dos las tarjetas de `MINI` (versión mini: `petMini`,
-  `moneyMini`) y `HALF`; si una queda sin pareja, sale completa. **Todo estilo nuevo tiene que verse bien en los dos
-  diseños.** Solo el dueño ve la opción hasta compartirla en Administración → Pruebas (`features.skin.on`, `skinAdminCard`).
+- **Diseño «Arcilla»** (1.27.1, prueba): `prefs.skin` arcilla/clasico → `body[data-skin="arcilla"]` (`applySkin` en
+  settings.js; `futari-skin` en el teléfono para pintarlo antes de cargar, script de index.html). Es una capa al final de
+  styles.css que por ahora **solo cambia Inicio**: redefine las variables dentro de `#s-home` (crema/coral/salvia, en
+  oscuro cacao), tarjetas «infladas» (`--clay-out` / `--clay-in`), botones con relieve y letra Fredoka (se descarga solo
+  con este diseño). El fondo cambia con `:has(#s-home.active)`. Solo el dueño ve la opción hasta compartirla en
+  Administración → Pruebas (`features.skin.on`, `skinAdminCard`). 1.27.0 probó «Noche suave» (azul, Inicio en mosaico):
+  no gustó y se quitó; `prefs.skin = 'noche'` cuenta como el de siempre.
 
 ## Cómo agregar una pantalla nueva (lista de pasos)
 

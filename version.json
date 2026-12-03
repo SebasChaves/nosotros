@@ -1,8 +1,8 @@
 {
-  "version": "1.27.0",
+  "version": "1.27.1",
   "notes": ["🔧 Mejoras y arreglos."],
   "history": [
-    { "version": "1.27.0", "notes": ["🔧 Mejoras y arreglos."] },
+    { "version": "1.27.1", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.26.4", "notes": ["🎁 Regalitos: en «Recibidos», un regalito que tu pareja juntó con otro día ya no sale como recibido; dice qué día te lo da. Y los que todavía no encuentras dicen «Todavía no lo encuentras»."] },
     { "version": "1.26.3", "notes": ["🎨 Casi no quedan emojis de la app: ahora también los títulos de las pantallas y hojas, chips, mensajes y textos usan los iconos propios. Lo que ustedes escriben o eligen sigue igual."] },
     { "version": "1.26.2", "notes": ["🎨 Los iconos propios llegaron a toda la app: títulos de las tarjetas, avisos, botones y la mascota. Los emojis quedan para lo que ustedes eligen (ánimos, reacciones, el emoji de cada regalito)."] },
