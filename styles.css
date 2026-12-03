@@ -1725,56 +1725,73 @@ h1 svg.pi.em, h2 svg.pi.em { vertical-align: -.15em; }
 .btn:not(.ghost) svg.pi.em, .grad svg.pi.em, .pill.hot svg.pi.em { color: currentColor; --pi-fill: currentColor; --pi-acc: currentColor; }
 .rg-cell > span svg.pi.em { width: 18px; height: 18px; margin: 0; }
 
-/* ===== Diseño «Arcilla» (1.27.2, prueba: solo Inicio; Ajustes → Tu estilo → Diseño; body[data-skin="arcilla"]) =====
-   Minimalista y cálido: fondo crema liso, tarjetas blancas con una sombra muy suave, sin vidrio, sin relieve ni luces;
-   un solo color fuerte (coral) para lo importante, letra redondeada (Fredoka, se carga solo con este diseño) y más aire.
-   En oscuro, tonos cacao. Por ahora solo cambia Inicio (#s-home): las variables se redefinen ahí. */
-body[data-skin="arcilla"] #s-home {
-  --bg: #F7F1EA; --glass: #FFFFFF; --glass-2: #F3ECE4; --line: rgba(90, 60, 50, .08); --soft: #F7F1EA; --field: #F7F1EA;
-  --text: #2E2226; --muted: #9A8984; --g1: #EC6F55; --g2: #EC6F55; --on-grad: #FFFFFF; --ok: #4E9C78; --shade: rgba(247, 241, 234, .9);
-  --card-sh: 0 1px 2px rgba(90, 60, 50, .05), 0 8px 24px -16px rgba(90, 60, 50, .22);
-  --font: "Fredoka", "Sora", -apple-system, sans-serif; color: var(--text); font-family: var(--font); gap: 18px;
+/* ===== Diseño «Álbum» (1.28.0, prueba: solo Inicio; Ajustes → Tu estilo → Diseño; body[data-skin="album"]) =====
+   Como un álbum de fotos de los dos: fondo crema tipo corcho, cada tarjeta es una polaroid pegada con cinta, títulos
+   escritos a mano (Caveat) y el resto con letra redondeada (Fredoka); las dos letras se cargan solo con este diseño.
+   Dos colores: cada uno tiene el suyo (--p1 coral = quien entró primero a la pareja, --p2 lila = el otro), igual en los
+   dos teléfonos: cintas, avatares, contador y botón principal. En oscuro el corcho es oscuro y las polaroids siguen claras.
+   Por ahora solo cambia Inicio (#s-home): las variables se redefinen ahí. */
+body[data-skin="album"] #s-home {
+  --p1: #FF7A6B; --p2: #9D7BF2;
+  --glass: #FFFFFF; --glass-2: #F4EEE6; --line: rgba(70, 50, 40, .1); --soft: #F6F0E8; --field: #F6F0E8;
+  --text: #2F2A26; --muted: #8C8075; --g1: var(--p1); --g2: var(--p2); --on-grad: #FFFFFF; --ok: #3F9A72; --shade: rgba(255, 255, 255, .85);
+  --hand: "Caveat", "Fredoka", cursive; --font: "Fredoka", "Sora", -apple-system, sans-serif;
+  color: var(--text); font-family: var(--font); gap: 22px;
 }
-body[data-skin="arcilla"]:not([data-theme="light"]) #s-home {
-  --bg: #221A1E; --glass: #2D2328; --glass-2: #382C32; --line: rgba(255, 230, 215, .07); --soft: #2A2025; --field: #2A2025;
-  --text: #F6ECE5; --muted: #A8968F; --g1: #FF8468; --g2: #FF8468; --on-grad: #2A120C; --shade: rgba(34, 26, 30, .9);
-  --card-sh: 0 1px 0 rgba(255, 235, 220, .04) inset, 0 10px 24px -18px rgba(0, 0, 0, .7);
-}
-/* Fondo liso mientras Inicio está abierto */
-html:has(body[data-skin="arcilla"] #s-home.active), body[data-skin="arcilla"]:has(#s-home.active) { background: #F7F1EA; }
-html:has(body[data-skin="arcilla"]:not([data-theme="light"]) #s-home.active), body[data-skin="arcilla"]:not([data-theme="light"]):has(#s-home.active) { background: #221A1E; }
-body[data-skin="arcilla"]:has(#s-home.active) #bgfx { background: #F7F1EA; }
-body[data-skin="arcilla"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: #221A1E; }
-/* Tarjetas: blancas, sin borde, sombra apenas */
-body[data-skin="arcilla"] #s-home .glass { background: var(--glass); border: 0; border-radius: 24px; padding: 20px; box-shadow: var(--card-sh);
-  backdrop-filter: none; -webkit-backdrop-filter: none; }
-/* Contador: sin fondo de color; el número grande en coral y los años/meses/días como texto simple */
-body[data-skin="arcilla"] #s-home .hero { padding: 22px 20px; }
-body[data-skin="arcilla"] #s-home .hero .grad-text { background: none; color: var(--g1); -webkit-text-fill-color: var(--g1); filter: none; }
-body[data-skin="arcilla"] #s-home .big { font-weight: 600; letter-spacing: -1.5px; }
-body[data-skin="arcilla"] #s-home .parts { gap: 0; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
-body[data-skin="arcilla"] #s-home .parts span { background: none; border-radius: 0; padding: 0; }
-body[data-skin="arcilla"] #s-home .parts span + span { border-left: 1px solid var(--line); }
-body[data-skin="arcilla"] #s-home .parts b { font-weight: 600; }
-/* Títulos de tarjeta: texto normal con su icono de color, sin cuadritos */
-body[data-skin="arcilla"] #s-home .label { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 500; color: var(--text); }
-body[data-skin="arcilla"] #s-home .label > svg.pi.em.lbl { width: 18px; height: 18px; margin-right: 8px; }
-body[data-skin="arcilla"] #s-home h1.brand { font-family: "Pacifico", cursive; }
-body[data-skin="arcilla"] #s-home .grad-text:not(.hero *) { background: none; color: var(--g1); -webkit-text-fill-color: var(--g1); filter: none; }
-/* Botones planos: el principal coral, los demás casi invisibles */
-body[data-skin="arcilla"] #s-home .btn { background: var(--g1); color: var(--on-grad); border-radius: 16px; font-weight: 500; font-size: 15px; padding-left: 12px; padding-right: 12px; box-shadow: none; }
-body[data-skin="arcilla"] #s-home .btn.ghost { background: var(--glass-2); color: var(--text); border: 0; }
-body[data-skin="arcilla"] #s-home .link { color: var(--g1); font-weight: 500; }
-body[data-skin="arcilla"] #s-home .icon-btn { border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--text); }
-body[data-skin="arcilla"] #s-home .pill { background: var(--glass-2); color: var(--muted); border: 0; font-weight: 500; }
-body[data-skin="arcilla"] #s-home .chip { border: 0; background: var(--glass-2); backdrop-filter: none; }
-body[data-skin="arcilla"] #s-home :is(.moods button, .pet-act, .answer, .seg) { border: 0; }
-body[data-skin="arcilla"] #s-home .moods button { border-radius: 50%; background: var(--glass-2); }
-body[data-skin="arcilla"] #s-home .moods button.on { background: color-mix(in srgb, var(--g1) 22%, var(--glass)); }
-body[data-skin="arcilla"] #s-home .event { border-top-color: var(--line); }
-body[data-skin="arcilla"] #s-home .when { color: var(--g1); font-weight: 500; }
-body[data-skin="arcilla"] #s-home .avatars .av { border-color: var(--bg); }
-body[data-skin="arcilla"] #s-home input:not([type=checkbox]), body[data-skin="arcilla"] #s-home textarea { border: 0; border-radius: 14px; background: var(--field); }
-body[data-skin="arcilla"] #s-home .progress { background: var(--glass-2); height: 6px; }
-body[data-skin="arcilla"] #s-home .progress i { background: var(--g1); }
-body[data-skin="arcilla"] #s-home .xmas-lights { opacity: .55; }
+/* Lo que va suelto sobre el corcho (saludo, botones de arriba, textos entre tarjetas) */
+body[data-skin="album"] #s-home > :not(.hc), body[data-skin="album"] #s-home > .hc > :not(.glass) { --text: #3B302A; --muted: #8C7A6C; }
+body[data-skin="album"]:not([data-theme="light"]) #s-home > :not(.hc), body[data-skin="album"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) { --text: #F3E9E0; --muted: #B8A79A; }
+/* Corcho */
+html:has(body[data-skin="album"] #s-home.active), body[data-skin="album"]:has(#s-home.active) { background: #EFE4D3; }
+html:has(body[data-skin="album"]:not([data-theme="light"]) #s-home.active), body[data-skin="album"]:not([data-theme="light"]):has(#s-home.active) { background: #2A221E; }
+body[data-skin="album"]:has(#s-home.active) #bgfx { background: radial-gradient(circle at 20% 30%, rgba(150, 110, 70, .07) 0 1.5px, transparent 2px) 0 0 / 22px 22px,
+  radial-gradient(circle at 70% 80%, rgba(150, 110, 70, .06) 0 1.5px, transparent 2px) 0 0 / 31px 31px, #EFE4D3; }
+body[data-skin="album"]:not([data-theme="light"]):has(#s-home.active) #bgfx { background: radial-gradient(circle at 20% 30%, rgba(255, 220, 190, .05) 0 1.5px, transparent 2px) 0 0 / 22px 22px, #2A221E; }
+/* Polaroids con cinta: la cinta alterna el color de cada uno; un poquito torcidas */
+body[data-skin="album"] #s-home .glass { position: relative; overflow: visible; background: var(--glass); border: 0; border-radius: 4px; padding: 20px 16px 18px;
+  box-shadow: 0 1px 1px rgba(60, 40, 20, .08), 0 10px 22px -12px rgba(60, 40, 20, .45); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="album"]:not([data-theme="light"]) #s-home .glass { box-shadow: 0 12px 26px -10px rgba(0, 0, 0, .7); }
+body[data-skin="album"] #s-home > .hc > .glass::before { content: ""; position: absolute; top: -9px; left: 50%; width: 74px; height: 20px; margin-left: -37px; z-index: 2;
+  background: color-mix(in srgb, var(--p1) 62%, transparent); transform: rotate(-3deg); pointer-events: none;
+  clip-path: polygon(3% 0, 97% 4%, 100% 100%, 0 94%); }
+body[data-skin="album"] #s-home > .hc:nth-of-type(even) > .glass::before { background: color-mix(in srgb, var(--p2) 62%, transparent); transform: rotate(2.5deg); }
+body[data-skin="album"] #s-home > .hc:nth-of-type(odd) > .glass { transform: rotate(-.5deg); }
+body[data-skin="album"] #s-home > .hc:nth-of-type(even) > .glass { transform: rotate(.45deg); }
+/* Títulos escritos a mano */
+body[data-skin="album"] #s-home .label { text-transform: none; letter-spacing: 0; font-family: var(--hand); font-size: 23px; font-weight: 600; color: var(--text); line-height: 1; }
+body[data-skin="album"] #s-home .label > svg.pi.em.lbl { width: 20px; height: 20px; margin-right: 6px; vertical-align: -2px; }
+body[data-skin="album"] #s-home h1.brand { font-family: "Pacifico", cursive; background: linear-gradient(100deg, var(--p1), var(--p2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: none; }
+body[data-skin="album"] #s-home .hi { font-family: var(--hand); font-size: 19px; white-space: nowrap; line-height: 1.1; }
+/* Contador: la «foto» de la polaroid es mitad del color de cada uno; con foto de fondo, la foto es la de la polaroid */
+body[data-skin="album"] #s-home .hero { padding: 12px 12px 14px; transform: rotate(-1deg) !important; }
+body[data-skin="album"] #s-home .hero .big { display: block; padding: 26px 10px; border-radius: 2px; text-align: center; color: #fff; -webkit-text-fill-color: #fff; filter: none;
+  background: linear-gradient(110deg, var(--p1) 0 50%, var(--p2) 50% 100%); -webkit-background-clip: border-box; background-clip: border-box; font-weight: 700; letter-spacing: -1px; text-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
+body[data-skin="album"] #s-home .hero > .in > .muted { font-family: var(--hand); font-size: 22px; text-align: center; color: var(--text); margin-top: 8px; line-height: 1.1; }
+body[data-skin="album"] #s-home .hero .parts { margin-top: 8px; gap: 0; }
+body[data-skin="album"] #s-home .hero .parts span { background: none; padding: 0; }
+body[data-skin="album"] #s-home .hero .parts span:nth-child(1) b { color: var(--p1); }
+body[data-skin="album"] #s-home .hero .parts span:nth-child(3) b { color: var(--p2); }
+body[data-skin="album"] #s-home .hero:has(.bgimg) { display: flex; flex-direction: column; }
+body[data-skin="album"] #s-home .hero .bgimg { position: static; height: 170px; opacity: 1; border-radius: 2px; }
+body[data-skin="album"] #s-home .hero .bgshade { display: none; }
+body[data-skin="album"] #s-home .hero:has(.bgimg) .big { background: none; color: transparent; -webkit-text-fill-color: transparent; padding: 10px 0 0; text-shadow: none;
+  background: linear-gradient(100deg, var(--p1), var(--p2)); -webkit-background-clip: text; background-clip: text; }
+/* Los dos: avatares con el color de cada uno */
+body[data-skin="album"] #s-home .avatars .av { border: 3px solid var(--p1); background: var(--p1); color: #fff; }
+body[data-skin="album"] #s-home .avatars .av + .av { border-color: var(--p2); background: var(--p2); }
+/* Botones: el principal con los dos colores; los demás claros */
+body[data-skin="album"] #s-home .btn { background: linear-gradient(100deg, var(--p1), var(--p2)); color: #fff; border-radius: 12px; font-weight: 600; font-size: 15px; padding-left: 12px; padding-right: 12px; box-shadow: none; }
+body[data-skin="album"] #s-home .btn.ghost { background: var(--glass-2); color: var(--text); border: 0; }
+body[data-skin="album"] #s-home .link { color: color-mix(in srgb, var(--p1) 80%, #6B2010); font-weight: 600; }
+body[data-skin="album"]:not([data-theme="light"]) #s-home > :not(.hc) .link, body[data-skin="album"]:not([data-theme="light"]) #s-home > .hc > :not(.glass) .link { color: #FFB3A8; }
+body[data-skin="album"] #s-home .icon-btn { border: 0; border-radius: 4px; background: var(--glass); color: #2F2A26; box-shadow: 0 6px 14px -8px rgba(60, 40, 20, .5); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="album"] #s-home .pill { background: var(--glass-2); color: var(--muted); border: 0; font-weight: 500; border-radius: 4px; }
+body[data-skin="album"] #s-home .chip { border: 0; background: var(--glass-2); backdrop-filter: none; border-radius: 6px; }
+body[data-skin="album"] #s-home :is(.moods button, .pet-act, .answer, .seg) { border: 0; }
+body[data-skin="album"] #s-home .moods button { background: var(--glass-2); border-radius: 8px; }
+body[data-skin="album"] #s-home .moods button.on { background: color-mix(in srgb, var(--p2) 25%, #fff); }
+body[data-skin="album"] #s-home .event { border-top: 1px dashed var(--line); }
+body[data-skin="album"] #s-home .when { color: var(--p2); font-weight: 600; }
+body[data-skin="album"] #s-home input:not([type=checkbox]), body[data-skin="album"] #s-home textarea { border: 0; border-bottom: 1.5px solid var(--line); border-radius: 0; background: transparent; }
+body[data-skin="album"] #s-home .progress { background: var(--glass-2); height: 6px; }
+body[data-skin="album"] #s-home .progress i { background: linear-gradient(90deg, var(--p1), var(--p2)); }
