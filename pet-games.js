@@ -1,4 +1,7 @@
-// Juegos cortos con la mascota: Atrapa la comida, Memoria, Salta obstáculos y Toca a tiempo.
+// Juegos cortos con la mascota: Atrapa la comida, Memoria, Salta obstáculos y Toca a tiempo; desde 1.32.0 también
+// Globos, ¿Dónde está? (vasos), Repite conmigo (secuencia con sonido) y Torre de pastel.
+// Para agregar uno: súmalo a GAMES (id, nombre, icono, descripción y cómo da monedas) y su función a RUN; pet.js y
+// Administración → Mascota lo listan solos.
 // Se juegan en una ventana a pantalla completa (el botón atrás de Android la cierra). Al terminar, pet.js decide las
 // monedas y guarda el récord: playGame(id, petOpts, finish) donde finish(puntos) devuelve { coins, mine, theirs, record, capped }.
 import { esc, syncBack } from './core.js';
@@ -9,6 +12,11 @@ export const GAMES = [
   { id: 'memoria', name: 'Memoria', icon: '🃏', desc: 'Encuentra las 6 parejas lo más rápido que puedas.', coins: s => Math.floor(s / 5) },
   { id: 'salta', name: 'Salta obstáculos', icon: '🌵', desc: 'Toca la pantalla para saltar. Aguanta lo más que puedas.', coins: s => Math.floor(s / 2) },
   { id: 'toca', name: 'Toca a tiempo', icon: '🍪', desc: 'Dale de comer justo cuando abra la boca. Tienes 3 vidas.', coins: s => Math.floor(s / 3) },
+  // 1.32.0
+  { id: 'globos', name: 'Globos', icon: '🎈', desc: 'Revienta los globos antes de que se escapen. ¡No toques la bomba! Tienes 3 vidas.', coins: s => Math.floor(s / 3) },
+  { id: 'vasos', name: '¿Dónde está?', icon: '🥤', desc: 'Tu mascota se esconde bajo un vaso. Sigue el vaso cuando se revuelven y tócalo.', coins: s => s * 2 },
+  { id: 'simon', name: 'Repite conmigo', icon: '🎵', desc: 'Mira el orden en que se encienden los botones y repítelo. Cada vez es uno más.', coins: s => s },
+  { id: 'torre', name: 'Torre de pastel', icon: '🍰', desc: 'Toca para soltar cada piso encima del anterior. Lo que sobresale se corta.', coins: s => Math.floor(s / 2) },
 ];
 const FOOD = ['🍓', '🍪', '🐟', '🍎', '🧁', '🍙'];
 
@@ -178,6 +186,204 @@ const RUN = {
       if (state === 'open') emoji(ctx, '🍪', W / 2, (H - S) / 2 - 10, 40);
       if (msgT > 0) { ctx.font = '700 22px Sora, sans-serif'; ctx.fillStyle = '#FFF'; ctx.globalAlpha = Math.min(1, msgT * 2); ctx.fillText(msg, W / 2, H - 50); ctx.globalAlpha = 1; }
       if (lives <= 0 || t >= 45) { end(score); return false; }
+    });
+    return stopLoop;
+  },
+
+  /* ---------- Globos (1.32.0; 3 vidas, máx. 60 s): +1 cada globo, +3 el dorado; la bomba o un globo que se escapa quitan una vida ---------- */
+  globos(area, petOpts, setScore, info, end) {
+    const { c, ctx, W, H } = canvasIn(area), img = petImage({ ...petOpts, mood: 'feliz' }, 160);
+    const COLS = ['#FF6B8A', '#FFB13B', '#5FC3FF', '#8BE07A', '#B58CFF', '#FF8A5B'], R = Math.max(24, Math.min(32, W / 13));
+    let t = 0, spawn = .4, items = [], lives = 3, score = 0, pops = [], flash = 0;
+    const hurt = () => { lives--; flash = .5; navigator.vibrate?.(70); };
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const b = items[i]; if (Math.hypot((b.dx ?? b.x) - x, b.y - y) > R * 1.45) continue;
+        items.splice(i, 1);
+        if (b.bomb) { hurt(); pops.push({ x: b.dx, y: b.y, s: '💥', t: 0, big: true }); }
+        else { const n = b.gold ? 3 : 1; score += n; setScore(score); navigator.vibrate?.(10); pops.push({ x: b.dx, y: b.y, s: '+' + n, t: 0 }); }
+        return;
+      }
+    });
+    c.style.touchAction = 'none';
+    const stopLoop = loop(dt => {
+      t += dt; spawn -= dt; flash = Math.max(0, flash - dt * 2);
+      if (spawn <= 0) {
+        spawn = Math.max(.33, .95 - t * .012);
+        const bomb = t > 4 && Math.random() < .14, gold = !bomb && Math.random() < .07;
+        items.push({ x: R + Math.random() * (W - 2 * R), y: H + R * 1.3, v: 105 + t * 3.2 + Math.random() * 50, ph: Math.random() * 6, bomb, gold,
+          col: gold ? '#FFD84A' : COLS[Math.floor(Math.random() * COLS.length)] });
+      }
+      ctx.clearRect(0, 0, W, H);
+      if (flash) { ctx.fillStyle = `rgba(255,80,80,${flash})`; ctx.fillRect(0, 0, W, H); }
+      const P = 72; ctx.drawImage(img, W - P - 6, H - P - 4, P, P);
+      for (const b of items) {
+        b.y -= b.v * dt; b.ph += dt * 2; const x = b.dx = b.x + Math.sin(b.ph) * 8;
+        if (b.bomb) { emoji(ctx, '💣', x, b.y, R * 1.7); continue; }
+        ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x, b.y + R * 1.15); ctx.quadraticCurveTo(x - 6, b.y + R * 1.7, x + 2, b.y + R * 2.3); ctx.stroke();
+        ctx.fillStyle = b.col; ctx.beginPath(); ctx.ellipse(x, b.y, R * .88, R * 1.08, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 5, b.y + R * 1.2); ctx.lineTo(x + 5, b.y + R * 1.2); ctx.lineTo(x, b.y + R * 1.02); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(x - R * .3, b.y - R * .4, R * .16, R * .28, -.5, 0, Math.PI * 2); ctx.fill();
+        if (b.gold) emoji(ctx, '⭐', x, b.y, R * .8);
+      }
+      for (const b of items) if (b.y < -R * 1.3) { b.gone = true; if (!b.bomb) hurt(); }
+      items = items.filter(b => !b.gone);
+      ctx.font = '700 20px Sora, sans-serif'; ctx.fillStyle = '#FFE07A';
+      for (const p of pops) { p.t += dt; ctx.globalAlpha = Math.max(0, 1 - p.t * 1.6); if (p.big) emoji(ctx, p.s, p.x, p.y, 44); else ctx.fillText(p.s, p.x, p.y - p.t * 50); ctx.globalAlpha = 1; }
+      pops = pops.filter(p => p.t < .65);
+      info.textContent = '❤️'.repeat(Math.max(0, lives)) + '🤍'.repeat(Math.max(0, 3 - lives));
+      if (lives <= 0 || t >= 60) { end(score); return false; }
+    });
+    return stopLoop;
+  },
+
+  /* ---------- ¿Dónde está? (1.32.0): la mascota bajo uno de 3 vasos; cada ronda más cambios y más rápidos. 1 punto por ronda ---------- */
+  vasos(area, petOpts, setScore, info, end) {
+    const { c, ctx, W, H } = canvasIn(area), img = petImage({ ...petOpts, mood: 'feliz' }, 160);
+    const CW = Math.min(96, W / 3.9), CH = CW * 1.15, BASE = H * .58, GAP = Math.min(CW * 1.3, (W - CW) / 2.2);
+    const SX = [W / 2 - GAP, W / 2, W / 2 + GAP], P = CW * .85;
+    const cups = [0, 1, 2].map(i => ({ slot: i, x: SX[i], off: 0, lift: 0 }));
+    let pet = cups[1], score = 0, round = 0, state = 'show', st = 1.1, swaps = 0, sw = null, dur = .5, picked = null, ok = false;
+    const shuffle = () => { state = 'shuffle'; swaps = 3 + round; dur = Math.max(.17, .5 - round * .035); sw = null; info.textContent = 'Síguelo…'; };
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (state !== 'pick') return;
+      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (y < BASE - CH * 1.6 || y > BASE + 30) return;
+      const s = SX.reduce((k, sx, i) => Math.abs(sx - x) < Math.abs(SX[k] - x) ? i : k, 0);
+      if (Math.abs(SX[s] - x) > CW * .75) return;
+      picked = cups.find(k => k.slot === s); ok = picked === pet;
+      state = 'reveal'; st = ok ? .9 : 1.3;
+      if (ok) { score++; setScore(score); navigator.vibrate?.(15); info.textContent = '¡Sí! 🎉'; }
+      else { navigator.vibrate?.(80); info.textContent = '¡No! 🙈'; }
+    });
+    c.style.touchAction = 'none';
+    info.textContent = '¡Mira!';
+    const drawCup = k => {
+      const x = k.x, b = BASE + k.off - k.lift * CH * .85;
+      ctx.fillStyle = '#E8638A'; ctx.beginPath();
+      ctx.moveTo(x - CW / 2, b); ctx.lineTo(x + CW / 2, b); ctx.lineTo(x + CW * .36, b - CH); ctx.lineTo(x - CW * .36, b - CH); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x - CW * .43, b - CH * .42, CW * .86, CH * .12);
+      ctx.fillStyle = '#C94470'; ctx.fillRect(x - CW / 2 - 3, b - 7, CW + 6, 7);
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x - CW * .26, b - CH * .9, CW * .1, CH * .75);
+    };
+    const stopLoop = loop(dt => {
+      st -= dt;
+      for (const k of cups) {
+        const want = state === 'show' ? (k === pet ? 1 : 0) : state === 'reveal' ? (k === picked || (!ok && k === pet) ? 1 : 0) : 0;
+        k.lift += (want - k.lift) * Math.min(1, dt * 12);
+      }
+      if (state === 'show' && st <= 0) { state = 'lower'; st = .35; }
+      else if (state === 'lower' && st <= 0) shuffle();
+      else if (state === 'shuffle') {
+        if (!sw) {
+          if (!swaps) { state = 'pick'; info.textContent = '¿Cuál es?'; }
+          else { const a = Math.floor(Math.random() * 3), b = (a + 1 + Math.floor(Math.random() * 2)) % 3; sw = { a: cups.find(k => k.slot === a), b: cups.find(k => k.slot === b), t: 0 }; swaps--; }
+        }
+        if (sw) {
+          sw.t += dt / dur; const p = Math.min(1, sw.t), e = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2, arc = Math.sin(Math.PI * p) * CH * .28;
+          sw.a.x = SX[sw.a.slot] + (SX[sw.b.slot] - SX[sw.a.slot]) * e; sw.a.off = -arc;
+          sw.b.x = SX[sw.b.slot] + (SX[sw.a.slot] - SX[sw.b.slot]) * e; sw.b.off = arc * .5;
+          if (p >= 1) { const s = sw.a.slot; sw.a.slot = sw.b.slot; sw.b.slot = s; for (const k of [sw.a, sw.b]) { k.x = SX[k.slot]; k.off = 0; } sw = null; }
+        }
+      } else if (state === 'reveal' && st <= 0) {
+        if (!ok) { end(score); return false; }
+        round++; state = 'show'; st = .7; info.textContent = `Ronda ${round + 1}`;
+      }
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, BASE, W, 4);
+      ctx.drawImage(img, pet.x - P / 2, BASE - P + 2, P, P);
+      [...cups].sort((a, b) => a.off - b.off).forEach(drawCup);
+    });
+    return stopLoop;
+  },
+
+  /* ---------- Repite conmigo (1.32.0): secuencia de 4 botones con sonido; puntos = largo de la secuencia que completaste ---------- */
+  simon(area, petOpts, setScore, info, end) {
+    const PADS = [['#FF6B8A', '🍓', 330], ['#5FA8FF', '🫐', 392], ['#FFC93B', '🍋', 440], ['#6FD38A', '🍏', 523]];
+    area.innerHTML = `<div class="g-simon"><div class="g-sim-pet"></div><div class="g-sim-grid">${PADS.map(([col, e], i) =>
+      `<button class="g-pad" data-i="${i}" style="--c:${col}" aria-label="Botón ${i + 1}">${e}</button>`).join('')}</div></div>`;
+    const img = petImage({ ...petOpts, mood: 'feliz' }, 110); area.querySelector('.g-sim-pet').appendChild(img);
+    const pads = [...area.querySelectorAll('.g-pad')];
+    let ac = null, seq = [], pos = 0, busy = true, done = false;
+    const timers = [], later = (f, ms) => timers.push(setTimeout(() => { if (!done || f === finish) f(); }, ms));
+    const audio = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { ac = null; } return ac; };
+    const beep = (f, ms) => {
+      const a = audio(); if (!a) return;
+      const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.22, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + ms / 1000);
+      o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + ms / 1000 + .05);
+    };
+    const flashPad = (i, ms) => { pads[i].classList.add('on'); beep(PADS[i][2], ms); setTimeout(() => pads[i].classList.remove('on'), ms); };
+    const finish = () => end(Math.max(0, seq.length - 1));
+    const next = () => {
+      seq.push(Math.floor(Math.random() * 4)); pos = 0; busy = true; info.textContent = 'Mira…';
+      const gap = Math.max(300, 620 - seq.length * 25);
+      seq.forEach((i, k) => later(() => flashPad(i, gap * .7), 450 + k * gap));
+      later(() => { busy = false; info.textContent = 'Tu turno'; }, 450 + seq.length * gap);
+    };
+    pads.forEach(b => b.onpointerdown = e => {
+      e.preventDefault(); audio();
+      if (busy || done) return;
+      const i = Number(b.dataset.i); flashPad(i, 200);
+      if (i !== seq[pos]) { done = true; navigator.vibrate?.(80); pads[seq[pos]].classList.add('hint'); info.textContent = '¡Ups! Era ese'; later(finish, 1000); return; }
+      if (++pos === seq.length) { busy = true; setScore(seq.length); navigator.vibrate?.(12); info.textContent = '¡Bien! 🎉'; later(next, 750); }
+    });
+    next();
+    return () => { done = true; timers.forEach(clearTimeout); try { ac?.close(); } catch {} };
+  },
+
+  /* ---------- Torre de pastel (1.32.0): 1 punto por piso, 2 si cae justo encima; se acaba al fallar ---------- */
+  torre(area, petOpts, setScore, info, end) {
+    const { c, ctx, W, H } = canvasIn(area), img = petImage({ ...petOpts, mood: 'feliz' }, 160), yum = petImage({ ...petOpts, mood: 'hambre' }, 200);
+    const LH = 26, GROUND = H - 24, COLS = [['#F7C8D8', '#FF8FB1'], ['#FFE3B3', '#F5B85C'], ['#D9F0C8', '#8FD27A'], ['#E0D4FF', '#A98BFF'], ['#C8ECF7', '#6CC6E8']];
+    const baseW = Math.min(W * .6, 230);
+    let stack = [{ x: (W - baseW) / 2, w: baseW }], cur = null, speed = 0, score = 0, cam = 0, falling = [], over = 0, perfect = 0;
+    const yOf = i => GROUND - (i + 1) * LH + cam;
+    const newLayer = () => { const top = stack[stack.length - 1]; speed = Math.min(430, 150 + stack.length * 10) * (stack.length % 2 ? 1 : -1); cur = { x: speed > 0 ? 0 : W - top.w, w: top.w }; };
+    newLayer();
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (!cur || over) return;
+      const top = stack[stack.length - 1], y = yOf(stack.length), l = Math.max(cur.x, top.x), r = Math.min(cur.x + cur.w, top.x + top.w);
+      if (r - l <= 2) { falling.push({ ...cur, y, v: 0, i: stack.length }); cur = null; over = 1.3; navigator.vibrate?.(80); info.textContent = '¡Ñam! 😋'; return; }
+      if (Math.abs(cur.x - top.x) < 5) { stack.push({ x: top.x, w: top.w }); score += 2; perfect = .8; navigator.vibrate?.([10, 30, 10]); }
+      else {
+        if (cur.x < l) falling.push({ x: cur.x, w: l - cur.x, y, v: 0, i: stack.length });
+        if (cur.x + cur.w > r) falling.push({ x: r, w: cur.x + cur.w - r, y, v: 0, i: stack.length });
+        stack.push({ x: l, w: r - l }); score++; navigator.vibrate?.(12);
+      }
+      setScore(score); newLayer();
+    });
+    c.style.touchAction = 'none';
+    info.textContent = '👆 Toca';
+    const layer = (x, y, w, i) => {
+      const [body, top] = COLS[i % COLS.length];
+      ctx.fillStyle = body; ctx.fillRect(x, y, w, LH - 2);
+      ctx.fillStyle = top; ctx.fillRect(x, y, w, 7);
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let d = x + 8; d < x + w - 4; d += 16) ctx.fillRect(d, y + 12, 3, 3);
+    };
+    const stopLoop = loop(dt => {
+      if (cur) { cur.x += speed * dt; if (cur.x < 0) { cur.x = 0; speed = -speed; } if (cur.x + cur.w > W) { cur.x = W - cur.w; speed = -speed; } }
+      const want = Math.max(0, (stack.length + 1) * LH - (GROUND - H * .38));
+      cam += (want - cam) * Math.min(1, dt * 6); perfect = Math.max(0, perfect - dt);
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(0, GROUND + cam, W, 3);
+      stack.forEach((s, i) => { if (yOf(i) < H + LH) layer(s.x, yOf(i), s.w, i); });
+      for (const f of falling) { f.v += 1500 * dt; f.y += f.v * dt; layer(f.x, f.y, f.w, f.i); }
+      falling = falling.filter(f => f.y < H + 40);
+      if (cur) layer(cur.x, yOf(stack.length), cur.w, stack.length);
+      if (perfect) { ctx.font = '700 20px Sora, sans-serif'; ctx.fillStyle = '#FFE07A'; ctx.globalAlpha = Math.min(1, perfect * 2); ctx.fillText('¡Justo! +2', W / 2, yOf(stack.length) - 24); ctx.globalAlpha = 1; }
+      const P = 62; ctx.drawImage(img, 6, GROUND + cam - P, P, P);
+      if (over) {
+        over -= dt;
+        const S = Math.min(W, H) * .55; ctx.fillStyle = 'rgba(20,12,28,.55)'; ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(yum, (W - S) / 2, (H - S) / 2 - 20, S, S);
+        ctx.font = '700 24px Sora, sans-serif'; ctx.fillStyle = '#FFF'; ctx.fillText(`¡Ñam! Se comió ${stack.length - 1} ${stack.length - 1 === 1 ? 'piso' : 'pisos'} 😋`, W / 2, (H + S) / 2 + 4);
+        if (over <= 0) { end(score); return false; }
+      }
     });
     return stopLoop;
   },
