@@ -25,7 +25,7 @@ import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, warn, ope
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
 import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, plotSVG, clampDeco, decoTransform, isWallSlot, WALL_K,
-         FIXED, moveTransform, petZones, clampPet, petPlace } from './pet-art.js';
+         FIXED, moveTransform, petZones, clampPet, petPlace, BIG_EXT } from './pet-art.js';
 import { FOODS, SEEDS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
 import { GAMES, playGame } from './pet-games.js';
 import { arrowsVisible, arrowsWrapped } from './arrows.js';
@@ -175,7 +175,11 @@ function look(p) {
 }
 /* ---------- Casa (1.33.0): cuartos y lo acomodado ---------- */
 let roomSel = null; // cuarto que se está viendo (null = donde está: de noche duerme en el Cuarto si lo tienen)
-const ROOM_MAX = 16; // 1.37.0: el cuarto es más profundo (antes 12)
+// 1.39.0: ampliaciones por cuarto (pet.big.<cuarto> = 1..4): más ancho (BIG_EXT) y caben 4 cosas más por nivel
+const BIG_PRICE = [120, 200, 300, 450];
+const bigLvl = (p, r) => Math.max(0, Math.min(BIG_PRICE.length, Number(p?.big?.[r]) || 0));
+const exOf = (p, r) => BIG_EXT[bigLvl(p, r)] || 0;
+const roomMax = (p, r) => 16 + 4 * bigLvl(p, r); // 1.37.0: 16 (antes 12)
 const hasRoom = (p, r) => r === 'sala' || !!p?.house?.[r];
 const roomName = r => HOUSE.find(h => h[0] === r)?.[2] || 'Sala';
 const laRoom = r => r === 'sala' ? 'la Sala' : `el ${roomName(r)}`;
@@ -190,7 +194,7 @@ function decoFor(p, room) {
   return room === 'sala' ? DECO_SLOTS.map(k => p?.wear?.[k]).filter(Boolean).map(id => ({ id, dx: 0, dy: 0, f: false })) : [];
 }
 const placeObj = list => Object.fromEntries(list.map(d => [d.id, [Math.round(d.dx), Math.round(d.dy), d.f ? 1 : 0]]));
-const clampMove = (it, dx, dy) => clampDeco(it.slot, dx, dy);
+const clampMove = (it, dx, dy) => { const p = pet(); return clampDeco(it.slot, dx, dy, exOf(p, ed?.room || curRoom(p))); };
 // Al agregar algo, si ya hay otra cosa de su mismo lugar, se corre un poco para que no queden encimadas
 function newSpot(it, list) {
   const n = list.filter(d => ITEMS.find(i => i.id === d.id)?.slot === it.slot).length;
@@ -204,8 +208,34 @@ function petScene(p, size = '', room = curRoom(p)) {
     away: !L.egg && isAway(p), holding: !L.egg && (letterForMe(p) || isBack(p)) ? 'carta' : null, party: !!cu,
     room, roomWear: room === 'sala' ? {} : p?.rooms?.[room] || {}, deco: L.egg ? null : decoFor(p, room),
     dirty: hasBath(p) ? Math.max(0, (40 - need('clean', p)) / 40) : 0, shine: !!p?.bath?.at && Date.now() - p.bath.at < 36e5, garden: room === 'jardin' ? gardenLook(p) : null,
-    fix: p?.fix?.[room] || {}, pos: L.egg ? null : walkPos(p, room) })
+    fix: p?.fix?.[room] || {}, pos: L.egg ? null : walkPos(p, room), big: bigLvl(p, room), cam: camNow(p, room) })
     .replace('<svg ', `<svg class="pet-scene ${size}" `);
+}
+/* ---------- 📐 1.39.0: cuarto ampliado = más ancho que la pantalla ----------
+   Se ve un pedazo de 200 de ancho (el viewBox empieza en cam.x, entre −ex y ex). La vista sigue a la mascota cuando camina,
+   salvo si alguien la acaba de deslizar con el dedo (hold). No guarda nada. */
+let cam = { room: null, x: 0, fx: 0, t0: 0, dur: 0, hold: 0, raf: 0 };
+function camNow(p, room) {
+  const ex = exOf(p, room);
+  if (cam.room !== room) cam = { ...cam, room, x: Math.max(-ex, Math.min(ex, walk.room === room ? walk.x : 0)), t0: 0, dur: 0 };
+  const left = cam.t0 + cam.dur * 1000 - Date.now(), x = left > 0 ? cam.fx + (cam.x - cam.fx) * (1 - left / (cam.dur * 1000)) : cam.x;
+  return Math.max(-ex, Math.min(ex, x));
+}
+const camEls = () => document.querySelectorAll('.pet-stage .pet-scene[data-ex]:not([data-ex="0"])');
+const setVB = (sv, x) => sv.setAttribute('viewBox', `${x.toFixed(1)} 0 200 200`);
+function camTo(x, dur) {
+  const p = pet(), ex = exOf(p, cam.room); if (!ex) return;
+  x = Math.max(-ex, Math.min(ex, x)); const from = camNow(p, cam.room);
+  if (Math.abs(x - from) < 1) return;
+  cam = { ...cam, fx: from, x, t0: Date.now(), dur };
+  cancelAnimationFrame(cam.raf);
+  const step = () => { const v = camNow(pet(), cam.room); camEls().forEach(sv => setVB(sv, v)); if (Date.now() < cam.t0 + cam.dur * 1000) cam.raf = requestAnimationFrame(step); };
+  cam.raf = requestAnimationFrame(step);
+}
+// Deslizar con el dedo (en la pantalla de la mascota y en «Acomodar»): x0 = dónde estaba la vista; dxPx = cuánto se movió el dedo
+function camDrag(sv, x0, dxPx, ex) {
+  const x = Math.max(-ex, Math.min(ex, x0 - dxPx * 200 / sv.getBoundingClientRect().width));
+  setVB(sv, x); return x;
 }
 /* ---------- 🚶 1.38.0: la mascota camina por el cuarto ----------
    Según cómo está: dormida → a su cama (si hay), con hambre o comiendo → junto al plato, si no → pasea por el piso
@@ -215,7 +245,7 @@ function petScene(p, size = '', room = curRoom(p)) {
 let walk = { room: null, x: 0, y: 0, f: 0, bed: false, next: 0 };
 const reduceMotion = () => matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function walkGoal(p, room) {
-  const z = petZones(room, p?.wear || {}, p?.fix?.[room] || {}), m = petMood(p);
+  const z = petZones(room, p?.wear || {}, p?.fix?.[room] || {}, exOf(p, room)), m = petMood(p);
   if (m === 'amor' || stroke) return { x: walk.x, y: walk.y, stay: true }; // la están acariciando: se queda quieta
   if (m === 'dormido') return z.bed ? { x: z.bed.x, y: z.bed.y, bed: true } : { x: walk.x, y: walk.y, stay: true };
   if ((m === 'comiendo' || m === 'hambre') && z.bowl) return { ...z.bowl, bed: false };
@@ -223,7 +253,7 @@ function walkGoal(p, room) {
 }
 function walkPos(p, room) {
   if (walk.room !== room) {
-    const g = walkGoal(p, room), z = petZones(room, p?.wear || {}, p?.fix?.[room] || {});
+    const g = walkGoal(p, room), z = petZones(room, p?.wear || {}, p?.fix?.[room] || {}, exOf(p, room));
     walk = { room, f: 0, next: Date.now() + 2500, t0: 0, dur: 0, ...(g || (z.bed && room === 'cuarto' ? { x: z.bed.x, y: z.bed.y, bed: true } : { x: 0, y: 0, bed: false })) };
   }
   // Si se vuelve a dibujar a media caminata, sale donde iba y sigue caminando lo que le falta
@@ -243,9 +273,10 @@ function walkTo(t, minDur = .5) {
   const dur = Math.max(minDur, d / 32);
   walk = { ...walk, fx: cur.x, fy: cur.y, x: t.x, y: t.y, bed: !!t.bed, f: Math.abs(dx) > 3 ? (dx < 0 ? 1 : 0) : walk.f, t0: Date.now(), dur };
   moveEls(dur, true);
+  if (Date.now() > cam.hold) camTo(t.x, dur); // la vista la sigue (cuarto ampliado)
 }
 function moveEls(dur, restackLater) {
-  const z = petZones(walk.room, pet()?.wear || {}, pet()?.fix?.[walk.room] || {}), pl = petPlace(walk, z);
+  const z = petZones(walk.room, pet()?.wear || {}, pet()?.fix?.[walk.room] || {}, exOf(pet(), walk.room)), pl = petPlace(walk, z);
   for (const g of document.querySelectorAll('.pet-stage .pet-scene .pa-walk')) {
     void g.getBoundingClientRect(); // que tome primero la posición de ahora (si recién se dibujó) y así camine
     g.style.transition = `transform ${dur.toFixed(2)}s linear`; g.style.transform = pl.tf;
@@ -269,7 +300,7 @@ function walkTick(now = false) {
   const g = walkGoal(p, room);
   if (g) { if (!g.stay) walkTo(g); return; }
   if (!now && Date.now() < walk.next) return;
-  const z = petZones(room, p.wear || {}, p.fix?.[room] || {}), m = petMood(p), lazy = m === 'triste' || m === 'aburrido';
+  const z = petZones(room, p.wear || {}, p.fix?.[room] || {}, exOf(p, room)), m = petMood(p), lazy = m === 'triste' || m === 'aburrido';
   walk.next = Date.now() + (lazy ? 7000 : 3500) + Math.random() * 4000;
   if (room === 'cuarto' || !z.box) { if (z.bed) walkTo({ x: z.bed.x + (Math.random() - .5) * 50, y: z.bed.y, bed: true }, .8); return; }
   // Un lugar al azar del piso, no muy cerca de donde está; a veces se acerca al plato o a la cama
@@ -277,7 +308,7 @@ function walkTick(now = false) {
   do {
     const r = Math.random();
     t = r < .12 && z.bowl ? { ...z.bowl } : r < .2 && z.bed && room === 'sala' ? { x: z.bed.x, y: z.bed.y, bed: true }
-      : clampPet(room, z.box[0] + Math.random() * (z.box[1] - z.box[0]), z.box[2] + Math.random() * (z.box[3] - z.box[2]));
+      : clampPet(room, z.box[0] + Math.random() * (z.box[1] - z.box[0]), z.box[2] + Math.random() * (z.box[3] - z.box[2]), exOf(p, room));
   } while (++n < 6 && Math.hypot(t.x - walk.x, t.y - walk.y) < 25);
   walkTo(t);
 }
@@ -404,13 +435,26 @@ function petTap(where) {
 let stroke = null, lastLoveWrite = 0;
 function bindPetting() {
   const el = document.querySelector('#s-pet .pet-stage.touch'); if (!el || el._pt) return; el._pt = 1;
-  el.addEventListener('pointerdown', e => { stroke = { x: e.clientX, y: e.clientY, d: 0, done: false }; });
+  // 1.39.0: en un cuarto ampliado, el dedo sobre la mascota la acaricia y en otra parte desliza la vista
+  let pan = null;
+  el.addEventListener('pointerdown', e => {
+    const sv = el.querySelector('.pet-scene'), ex = Number(sv?.dataset.ex) || 0;
+    if (ex && !e.target.closest?.('.pa-walk')) { pan = { sv, ex, x: e.clientX, x0: camNow(pet(), curRoom(pet())), moved: false }; return; }
+    stroke = { x: e.clientX, y: e.clientY, d: 0, done: false };
+  });
   el.addEventListener('pointermove', e => {
+    if (pan) {
+      if (!pan.moved && Math.abs(e.clientX - pan.x) < 6) return;
+      pan.moved = true; cancelAnimationFrame(cam.raf);
+      cam = { ...cam, x: camDrag(pan.sv, pan.x0, e.clientX - pan.x, pan.ex), t0: 0, dur: 0, hold: Date.now() + 8000 };
+      lastPetGesture = Date.now(); // que soltar el dedo no cuente como tocarla
+      return;
+    }
     if (!stroke) return;
     stroke.d += Math.hypot(e.clientX - stroke.x, e.clientY - stroke.y); stroke.x = e.clientX; stroke.y = e.clientY;
     if (stroke.d > 130 && !stroke.done) { stroke.done = true; lastPetGesture = Date.now(); petted(); }
   });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { if (stroke?.done) lastPetGesture = Date.now(); stroke = null; });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { if (stroke?.done || pan?.moved) lastPetGesture = Date.now(); stroke = null; pan = null; });
 }
 function petted() {
   const p = pet(); if (!p?.hatchedAt || isAway(p) || letterForMe(p) || isBack(p)) return;
@@ -540,7 +584,7 @@ function shopHTML(p) {
     <div class="pet-items">${FOODS.map(([id, e, n, pr, fill]) => `<button class="pet-item" onclick="petBuyFood('${id}')"><span class="pf-e">${e}</span><b>${esc(n)}</b><small>🪙 ${pr} · llena ${fill}%${pt[id] ? ` · tienen ${pt[id]}` : ''}</small></button>`).join('')}</div>`;
   else {
     const slots = shopCat === 'ropa' ? CLOTH_SLOTS : ROOM_SLOTS, sec = (l, list) => `<span class="label">${l}</span><div class="pet-items">${list.map(i => itemCard(p, i, 'shop')).join('')}</div>`;
-    body = (shopCat === 'casa' ? houseShopHTML(p) : '') + slots.map(([k, l]) => sec(l, ITEMS.filter(i => i.slot === k && !i.zone))).join('');
+    body = (shopCat === 'casa' ? houseShopHTML(p) + bigShopHTML(p) : '') + slots.map(([k, l]) => sec(l, ITEMS.filter(i => i.slot === k && !i.zone))).join('');
     if (shopCat === 'casa') body += sec('🛁 Para el baño', ITEMS.filter(i => i.zone === 'bano')) + sec('🌳 Para el jardín', ITEMS.filter(i => i.zone === 'jardin'))
       + `<p class="tiny muted" style="margin:0">Lo que compras queda en el cuarto que estás viendo. Todo se puede poner en cualquier cuarto.</p>`;
   }
@@ -553,6 +597,23 @@ const roomThumb = (p, k) => sceneSVG({ species: p.species, mood: 'feliz', stage:
 const houseShopHTML = p => `<span class="label">🏠 Ampliar la casa</span><p class="tiny muted" style="margin:0">Cada cuarto tiene su pared, su piso y sus cosas. Se cambia de cuarto debajo de la casita.</p>
   <div class="pet-items">${HOUSE.slice(1).map(([k, e, n, pr]) => { const own = hasRoom(p, k);
     return `<button class="pet-item ${own ? 'have' : ''}" onclick="${own ? `petRoom('${k}');petTab('casita')` : `petBuyRoom('${k}')`}">${roomThumb(p, k)}<b>${e} ${n}</b><small>${own ? 'Ya es suyo · ir' : `🪙 ${pr}`}</small></button>`; }).join('')}</div>`;
+// 📐 Ampliaciones (1.39.0): cada cuarto comprado crece hasta 4 veces (más ancho; se desliza con el dedo)
+const bigShopHTML = p => `<span class="label">📐 Agrandar los cuartos</span><p class="tiny muted" style="margin:0">Cada ampliación hace el cuarto más ancho (se recorre deslizando el dedo) y caben 4 cosas más. Hasta ${BIG_PRICE.length} por cuarto.</p>
+  <div class="stack" style="gap:8px">${HOUSE.filter(([k]) => hasRoom(p, k)).map(([k, e, n]) => { const l = bigLvl(p, k), pr = BIG_PRICE[l];
+    return `<div class="pet-game"><span class="pet-game-ic">${e}</span><div class="grow"><b>${n}</b><span class="tiny muted" style="display:block">${l ? `Ampliado ${l} de ${BIG_PRICE.length} · ` : ''}caben ${roomMax(p, k)} cosas</span></div>
+      ${pr ? `<button class="btn small" onclick="petBuyBig('${k}')">🪙 ${pr}</button>` : '<span class="tiny">✅ Al máximo</span>'}</div>`; }).join('')}</div>`;
+async function petBuyBig(k) {
+  const p = pet(); if (!p || !hasRoom(p, k)) return warn(`Ampliar sin cuarto: ${k}`, 'pet: petBuyBig');
+  const l = bigLvl(p, k), pr = BIG_PRICE[l]; if (!pr) return toast(`${laRoom(k)} ya está al máximo`);
+  const money = coins(p);
+  if (money < pr) return warn(`Sin monedas para ampliar ${k}: tienen ${money}`, 'pet: petBuyBig'), toast(`Les faltan ${pr - money} 🪙 para agrandar ${laRoom(k).toLowerCase()}`);
+  if (!(await ask(`¿Agrandar ${laRoom(k).toLowerCase()} (ampliación ${l + 1} de ${BIG_PRICE.length}) por ${pr} 🪙? Quedarían ${money - pr} 🪙.`, { ok: 'Agrandar' }))) return;
+  upd({ spent: increment(pr), [`big.${k}`]: l + 1, lastBuy: { id: `big-${k}-${l + 1}`, by: uid(), at: Date.now() } });
+  roomSel = k; tab = 'casita'; celebrate();
+  toast(`📐 ¡${laRoom(k)} creció! Desliza el dedo sobre el cuarto para recorrerlo`);
+  notify('pet', { title: `📐 ${meForPartner()} agrandó ${laRoom(k).toLowerCase()} de ${cap(petLabel(p))}`, body: 'Ahora es más grande y caben más cosas. ¡Vayan a verlo!', url: './?open=petcasa', tag: 'pet-buy' });
+  window.scrollTo?.({ top: 0, behavior: 'smooth' });
+}
 async function petBuyRoom(k) {
   const p = pet(), r = HOUSE.find(h => h[0] === k); if (!p || !r || hasRoom(p, k)) return;
   const money = coins(p);
@@ -574,9 +635,9 @@ function casitaHTML(p) {
   const chip = ([k, l]) => `<button class="chip ${slotSel === k ? 'on' : ''}" onclick="petSlot('${k}')">${l}${mark(k)}</button>`;
   const [, e, n] = HOUSE.find(h => h[0] === room);
   return `<span class="label">👗 Ropa</span><div class="chips scroll">${CLOTH_SLOTS.map(chip).join('')}</div>
-    <div class="row"><span class="label">${e} ${n}</span><button class="btn small" onclick="petArrange()">✋ Acomodar</button></div>
+    <div class="row"><span class="label">${e} ${n}${bigLvl(p, room) ? ` · 📐 ${bigLvl(p, room)}` : ''}</span><span class="row" style="gap:6px">${BIG_PRICE[bigLvl(p, room)] ? `<button class="btn ghost small" onclick="petBuyBig('${room}')" aria-label="Agrandar ${esc(n)}">📐 Agrandar</button>` : ''}<button class="btn small" onclick="petArrange()">✋ Acomodar</button></span></div>
     <div class="chips scroll">${roomChips.map(chip).join('')}</div>
-    ${slotSel === 'adornos' ? `<p class="tiny muted" style="margin:0">Toca para poner o quitar en ${laRoom(room).toLowerCase()} (${placed.length} de ${ROOM_MAX}). Con «Acomodar» los mueves con el dedo.</p>` : ''}
+    ${slotSel === 'adornos' ? `<p class="tiny muted" style="margin:0">Toca para poner o quitar en ${laRoom(room).toLowerCase()} (${placed.length} de ${roomMax(p, room)}). Con «Acomodar» los mueves con el dedo.</p>` : ''}
     ${mine.length ? `<div class="pet-items">${mine.map(i => itemCard(p, i, 'wear')).join('')}</div>`
       : `<p class="empty">Todavía no tienen nada para «${esc(all.find(s => s[0] === slotSel)[1].toLowerCase())}». <button class="link" onclick="petShop('${CLOTH_SLOTS.some(s => s[0] === slotSel) ? 'ropa' : 'casa'}')">Ir a la tienda</button></p>`}
     ${CLOTH_SLOTS.some(([k]) => wear[k]) ? `<button class="link" style="align-self:center" onclick="petUndress()">Quitarle toda la ropa</button>` : ''}
@@ -590,7 +651,7 @@ async function petBuy(id) {
   // Lo de la casa queda en el cuarto que se está viendo (si cabe); la ropa y lo de la Sala, puesto como siempre
   const room = curRoom(p), patch = { spent: increment(it.price), [`owned.${id}`]: true, lastBuy: { id, by: uid(), at: Date.now() } };
   let put = true;
-  if (isDeco(it)) { const list = decoFor(p, room); if (list.length < ROOM_MAX) { list.push(newSpot(it, list)); patch[`place.${room}`] = placeObj(list); } else put = false; }
+  if (isDeco(it)) { const list = decoFor(p, room); if (list.length < roomMax(p, room)) { list.push(newSpot(it, list)); patch[`place.${room}`] = placeObj(list); } else put = false; }
   else if ((it.slot === 'pared' || it.slot === 'piso') && room !== 'sala') patch[`rooms.${room}.${it.slot}`] = id;
   else patch[`wear.${it.slot}`] = id;
   upd(patch);
@@ -610,7 +671,7 @@ function petWear(id) {
   if (isDeco(it)) {
     const list = decoFor(p, room), i = list.findIndex(d => d.id === id);
     if (i >= 0) list.splice(i, 1);
-    else { if (list.length >= ROOM_MAX) return toast(`En ${laRoom(room).toLowerCase()} caben ${ROOM_MAX} cosas: quita alguna primero`); list.push(newSpot(it, list)); }
+    else { if (list.length >= roomMax(p, room)) return toast(`En ${laRoom(room).toLowerCase()} caben ${roomMax(p, room)} cosas: quita alguna primero`); list.push(newSpot(it, list)); }
     upd({ [`place.${room}`]: placeObj(list) });
   } else if ((it.slot === 'pared' || it.slot === 'piso') && room !== 'sala') upd({ [`rooms.${room}.${it.slot}`]: p.rooms?.[room]?.[it.slot] === id ? null : id });
   else upd({ [`wear.${it.slot}`]: p.wear?.[it.slot] === id ? null : id });
@@ -679,7 +740,7 @@ function petBath() {
   const L = look(p), el = document.createElement('div');
   // Sin ropa (se la quita para bañarse); la mugre se va al enjuagarlo
   const bathScene = dirty => sceneSVG({ species: p.species, mood: 'feliz', stage: L.st || 1, wear: Object.fromEntries(CLOTH_SLOTS.map(([k]) => [k, null])), time: L.time, weather: weatherFor(p), room: 'bano',
-    roomWear: p.rooms?.bano || {}, deco: decoFor(p, 'bano'), dirty, label: 'Baño' }).replace('<svg ', '<svg class="pet-scene big" ');
+    roomWear: p.rooms?.bano || {}, deco: decoFor(p, 'bano'), dirty, label: 'Baño', big: bigLvl(p, 'bano') }).replace('<svg ', '<svg class="pet-scene big" ');
   el.className = 'dialog pet-edit pet-bath'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Bañarlo');
   el.innerHTML = `<div class="pe-top"><b>🫧 Bañar a ${Label(p)}</b><button class="g-x" data-v="0" aria-label="Salir">✕</button></div>
     <div class="pe-stage pb-stage">${bathScene(Math.max(0, (40 - need('clean', p)) / 40))}<canvas></canvas></div>
@@ -748,12 +809,13 @@ function petArrange() {
   const p = pet(); if (!p?.hatchedAt || ed) return warn(ed ? 'Acomodar ya estaba abierto' : 'Acomodar sin mascota', 'pet: petArrange');
   const room = curRoom(p), orig = decoFor(p, room), fix0 = { ...(p.fix?.[room] || {}) };
   // fix: la cama y el plato (1.38.0), que se mueven pero no se voltean ni se quitan desde aquí
-  ed = { room, items: orig.map(d => ({ ...d })), orig, sel: null, fix: { ...fix0 } };
+  const ex = exOf(p, room); // 1.39.0: cuarto ampliado: se desliza la vista arrastrando donde no hay nada
+  ed = { room, items: orig.map(d => ({ ...d })), orig, sel: null, fix: { ...fix0 }, cam: camNow(p, room) };
   const el = document.createElement('div');
   el.className = 'dialog pet-edit'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Acomodar');
   el.innerHTML = `<div class="pe-top"><b>✋ Acomodar · ${esc(roomName(room))}</b><button class="g-x" data-v="0" aria-label="Cancelar">✕</button></div>
     <div class="pe-stage"></div>
-    <p class="pe-hint">Arrastra cada cosa con el dedo${FIXED[room] ? (room === 'sala' ? ', también la cama y el plato' : ', también la cama') : ''}. Toca una para voltearla o quitarla.</p>
+    <p class="pe-hint">Arrastra cada cosa con el dedo${FIXED[room] ? (room === 'sala' ? ', también la cama y el plato' : ', también la cama') : ''}. Toca una para voltearla o quitarla.${ex ? ' Arrastra donde no hay nada para recorrer el cuarto.' : ''}</p>
     <div class="pe-tools"><button class="btn ghost small" data-flip disabled>↔️ Voltear</button><button class="btn ghost small" data-del disabled>🗑️ Quitar</button><button class="btn ghost small" data-reset>↩️ Como estaba</button></div>
     <div class="pe-add-h"><b>＋ Agregar</b><span class="pe-count"></span></div><div class="pe-add"></div>
     <div class="g-btns"><button class="btn ghost" data-v="0">Cancelar</button><button class="btn" data-ok>Listo</button></div>`;
@@ -763,9 +825,9 @@ function petArrange() {
   const draw = () => {
     const L = look(p);
     stage.innerHTML = sceneSVG({ species: p.species, mood: L.mood, stage: L.st || 1, wear: p.wear || {}, food: need('food', p), time: L.time, weather: weatherFor(p),
-      label: 'Acomodar', room, roomWear: room === 'sala' ? {} : p.rooms?.[room] || {}, deco: ed.items, edit: true, sel: ed.sel, fix: ed.fix }).replace('<svg ', '<svg class="pet-scene big" ');
+      label: 'Acomodar', room, roomWear: room === 'sala' ? {} : p.rooms?.[room] || {}, deco: ed.items, edit: true, sel: ed.sel, fix: ed.fix, big: bigLvl(p, room), cam: ed.cam }).replace('<svg ', '<svg class="pet-scene big" ');
     el.querySelector('[data-flip]').disabled = el.querySelector('[data-del]').disabled = !ed.sel || ed.sel.startsWith('fix:');
-    el.querySelector('.pe-count').textContent = `${ed.items.length} de ${ROOM_MAX}`;
+    el.querySelector('.pe-count').textContent = `${ed.items.length} de ${roomMax(p, room)}`;
     const free = ITEMS.filter(i => isDeco(i) && p.owned?.[i.id] && !ed.items.some(d => d.id === i.id));
     el.querySelector('.pe-add').innerHTML = free.length ? free.map(i => `<button class="pe-thumb" data-add="${i.id}" aria-label="Agregar ${esc(i.name)}">${itemSVG(p.species, i)}<small>${esc(i.name)}</small></button>`).join('')
       : `<p class="tiny muted" style="margin:0">Todo lo que tienen ya está aquí. Hay más en la tienda (Casa).</p>`;
@@ -783,7 +845,11 @@ function petArrange() {
       stage.setPointerCapture?.(e.pointerId); return;
     }
     const g = e.target.closest?.('[data-deco]'), d = g && ed.items.find(x => x.id === g.dataset.deco);
-    if (!d) { if (ed.sel) { ed.sel = null; draw(); } return; }
+    if (!d) {
+      if (ed.sel) { ed.sel = null; draw(); }
+      if (ex) { drag = { pan: true, x: e.clientX, x0: ed.cam }; stage.setPointerCapture?.(e.pointerId); }
+      return;
+    }
     e.preventDefault(); const q = pt(e);
     drag = { d, g, x0: q.x, y0: q.y, dx0: d.dx, dy0: d.dy, moved: false };
     if (ed.sel !== d.id) { ed.sel = d.id; draw(); drag.g = stage.querySelector(`[data-deco="${d.id}"]`); }
@@ -791,8 +857,9 @@ function petArrange() {
   });
   stage.addEventListener('pointermove', e => {
     if (!drag) return;
+    if (drag.pan) { ed.cam = camDrag(stage.querySelector('svg'), drag.x0, e.clientX - drag.x, ex); return; }
     if (drag.fix) {
-      const q = pt(e), k = drag.fix, [dx, dy] = clampDeco(k, drag.dx0 + q.x - drag.x0, drag.dy0 + q.y - drag.y0);
+      const q = pt(e), k = drag.fix, [dx, dy] = clampDeco(k, drag.dx0 + q.x - drag.x0, drag.dy0 + q.y - drag.y0, exOf(p, room));
       ed.fix[k] = [Math.round(dx), Math.round(dy)]; drag.moved = true;
       stage.querySelectorAll(`[data-fix="${k}"]`).forEach(g => g.setAttribute('transform', moveTransform(k, dx, dy)));
       return;
@@ -814,8 +881,11 @@ function petArrange() {
     else if (b.hasAttribute('data-del')) { ed.items = ed.items.filter(x => x.id !== ed.sel); ed.sel = null; draw(); }
     else if (b.hasAttribute('data-reset')) { ed.items = ed.orig.map(d => ({ ...d })); ed.fix = { ...fix0 }; ed.sel = null; draw(); }
     else if (b.dataset.add) {
-      if (ed.items.length >= ROOM_MAX) return toast(`Caben ${ROOM_MAX} cosas por cuarto: quita alguna primero`);
-      const d = newSpot(item(b.dataset.add), ed.items); ed.items.push(d); ed.sel = d.id; draw();
+      if (ed.items.length >= roomMax(p, room)) return toast(`Caben ${roomMax(p, room)} cosas por cuarto: quita alguna primero`);
+      const it = item(b.dataset.add), d = newSpot(it, ed.items);
+      // En un cuarto ampliado aparece en la parte que se está viendo
+      if (ex) [d.dx, d.dy] = clampMove(it, d.dx + ed.cam / (isWallSlot(it.slot) ? WALL_K : 1), d.dy);
+      ed.items.push(d); ed.sel = d.id; draw();
     } else if (b.hasAttribute('data-ok')) {
       upd({ [`place.${room}`]: placeObj(ed.items), ...(Object.keys(ed.fix).length ? { [`fix.${room}`]: ed.fix } : {}) });
       toast(`¡${laRoom(room)} quedó ${room === 'sala' ? 'linda' : 'lindo'}! ✨`);
@@ -1006,4 +1076,4 @@ onShow('s-pet', () => { render(); setTimeout(newsOnce, 400); });
 // Las necesidades bajan solas: se vuelven a dibujar cada 5 minutos con la app abierta
 setInterval(() => { if (!document.hidden && pet()?.hatchedAt) redraw(); }, 5 * 60e3);
 expose({ adoptPet, eggTalk, hatchPet, petTap, renamePet, savePetName, petHelp, openPet, petTab, petSlot, petShop, petShopCat, petBuy, petBuyFood, petWear, petUndress,
-  petRoom, petBuyRoom, petArrange, petBath, petPlot, petSow, startGame, petFeed, petLetterAsk, petLetterSend, petWalkAsk, petWalk, petMission, petCityAsk, petCityFind, petCitySet });
+  petRoom, petBuyRoom, petBuyBig, petArrange, petBath, petPlot, petSow, startGame, petFeed, petLetterAsk, petLetterSend, petWalkAsk, petWalk, petMission, petCityAsk, petCityFind, petCitySet });

@@ -154,11 +154,12 @@ export const FIXED = { sala: ['cama', 'plato'], cuarto: ['camagrande'] };
 const WALL_SLOTS = ['cuadro', 'techo'];
 export const isWallSlot = slot => WALL_SLOTS.includes(slot);
 // Dentro de los límites de su lugar y, en el piso, sin salirse hacia las paredes de los lados (al fondo el piso es más angosto)
-export function clampDeco(slot, dx, dy) {
-  const m = MOVE[slot] || MOVE.juguete;
-  dx = Math.max(m.x[0], Math.min(m.x[1], dx)); dy = Math.max(m.y[0], Math.min(m.y[1], dy));
+// ex (1.39.0) = cuánto se amplió el cuarto hacia cada lado: lo de la pared y lo del piso pueden ir más lejos
+export function clampDeco(slot, dx, dy, ex = 0) {
+  const m = MOVE[slot] || MOVE.juguete, e = isWallSlot(slot) ? ex / K3 : ex;
+  dx = Math.max(m.x[0] - e, Math.min(m.x[1] + e, dx)); dy = Math.max(m.y[0], Math.min(m.y[1], dy));
   const b = BOTTOM[slot];
-  if (b != null) { const hw = SIDE * (b + dy - VY) / (FB - VY) - 12, x = m.cx + dx; if (x < VX - hw) dx = VX - hw - m.cx; if (x > VX + hw) dx = VX + hw - m.cx; }
+  if (b != null) { const hw = (SIDE + ex) * (b + dy - VY) / (FB - VY) - 12, x = m.cx + dx; if (x < VX - hw) dx = VX - hw - m.cx; if (x > VX + hw) dx = VX + hw - m.cx; }
   return [dx, dy];
 }
 // Tamaño según qué tan al fondo está (lo de la pared ya se achica con la pared)
@@ -176,19 +177,21 @@ export const decoTransform = d => moveTransform(ITEM_BY[d.id]?.slot, d.dx || 0, 
    petZones dice dónde está la cama (con lo que se sube), el plato y por dónde puede caminar (box = [x0, x1, y0, y1]). */
 const FEET = 180, PET_BOX = { sala: [-66, 66, -44, 8], bano: [-66, 14, -42, 6], jardin: [-68, 68, -38, 8] };
 const bedLift = (room, w) => room === 'cuarto' ? -14 : room !== 'sala' || !w.cama ? null : w.cama === 'camita' || w.cama === 'nube' ? -8 : -4;
-export function petZones(room, wear = {}, fix = {}) {
+// Por dónde camina: lo de siempre más lo ampliado (en el Baño ampliado también pasa por detrás de la tina)
+const petBox = (room, ex = 0) => { const b = PET_BOX[room] || [-40, 40, -10, 4]; return [b[0] - ex, (room === 'bano' && ex ? 66 : b[1]) + ex, b[2], b[3]]; };
+export function petZones(room, wear = {}, fix = {}, ex = 0) {
   const f = k => [Number(fix[k]?.[0]) || 0, Number(fix[k]?.[1]) || 0], lift = bedLift(room, wear), bk = room === 'cuarto' ? 'camagrande' : 'cama';
   const bed = lift == null ? null : { x: f(bk)[0], y: f(bk)[1] + lift, b: BOTTOM[bk] + f(bk)[1], over: room !== 'cuarto' };
-  const bowl = room === 'sala' ? clampPet(room, 170 + f('plato')[0] - 40 - 100, BOTTOM.plato + f('plato')[1] - FEET - 2) : null;
-  const box = PET_BOX[room] || null;
+  const bowl = room === 'sala' ? clampPet(room, 170 + f('plato')[0] - 40 - 100, BOTTOM.plato + f('plato')[1] - FEET - 2, ex) : null;
+  const box = PET_BOX[room] ? petBox(room, ex) : null;
   return { bed, bowl, box };
 }
 // Dentro de su zona y del piso (al fondo es más angosto)
-export function clampPet(room, x, y) {
-  const bx = PET_BOX[room] || [-40, 40, -10, 4];
+export function clampPet(room, x, y, ex = 0) {
+  const bx = petBox(room, ex);
   y = Math.max(bx[2], Math.min(bx[3], y));
-  const hw = Math.min(bx[1], SIDE * (FEET + y - VY) / (FB - VY) - 36);
-  return { x: Math.max(Math.max(bx[0], -hw), Math.min(hw, x)), y };
+  const hw = (SIDE + ex) * (FEET + y - VY) / (FB - VY) - 36;
+  return { x: Math.max(Math.max(bx[0], -hw), Math.min(Math.min(bx[1], hw), x)), y };
 }
 // Transformación (CSS, para que pueda caminar con una transición) y profundidad para ordenarla con los muebles
 export function petPlace(pos, z) {
@@ -549,12 +552,20 @@ const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 const quad = (u0, u1, z0, z1) => `M${P(fp(u0, z0))} L${P(fp(u1, z0))} L${P(fp(u1, z1))} L${P(fp(u0, z1))} Z`;
 const zRow = (i, n) => 1 - (1 - ZF) * i / n;
 const wallG = inner => `<g transform="translate(${WX} ${WY}) scale(${K3})">${inner}</g>`;
-// y en la pared del lado (x = 0 o 200) de una línea que en la esquina del fondo está a la altura y
-const ext = y => VY + (y - VY) * VX / SIDE;
-const sidePts = (a, b, r) => { const x0 = r ? 200 - WX : WX, x1 = r ? 200 : 0; return `${x0},${a.toFixed(1)} ${x1},${ext(a).toFixed(1)} ${x1},${ext(b).toFixed(1)} ${x0},${b.toFixed(1)}`; };
+// 1.39.0: cuartos ampliados. EX = cuánto crece el cuarto hacia cada lado (0 = el de siempre). Mientras se dibuja una escena
+// vale lo de ese cuarto: el fondo va de WX − EX a 200 − WX + EX y el borde de la escena de −EX a 200 + EX. El piso sigue
+// saliendo de fp(u, z) con la u de siempre (0 y 1 = las esquinas del cuarto sin ampliar): solo se dibuja más ancho.
+let EX = 0;
+export const BIG_EXT = [0, 30, 60, 100, 150];
+// y en la pared del lado (x = −EX o 200 + EX) de una línea que en la esquina del fondo está a la altura y
+const ext = y => VY + (y - VY) * (VX + EX) / (SIDE + EX);
+const sidePts = (a, b, r) => { const x0 = r ? 200 - WX + EX : WX - EX, x1 = r ? 200 + EX : -EX; return `${x0},${a.toFixed(1)} ${x1},${ext(a).toFixed(1)} ${x1},${ext(b).toFixed(1)} ${x0},${b.toFixed(1)}`; };
+// La pared del fondo, en sus coordenadas (200 × 152), va de WA a WB; lo que se repite (papel, azulejos) se pone en tiras de 200
+const WA = () => -EX / K3, WB = () => 200 + EX / K3;
+const tile = inner => { if (!EX) return inner; let s = ''; for (let k = Math.floor(WA() / 200); k * 200 < WB(); k++) s += k ? `<g transform="translate(${k * 200} 0)">${inner}</g>` : inner; return s; };
 function floor3D(id) {
   const c = FLOOR[id] || (id === 'banoTiles' ? '#F4FAFF' : FLOOR['']), g = 'fs' + (++uidN), U = [-8, 16];
-  let s = `<rect y="${FB - 1}" width="200" height="${201 - FB}" fill="${c}"/>`;
+  let s = `<rect x="${-EX}" y="${FB - 1}" width="${200 + 2 * EX}" height="${201 - FB}" fill="${c}"/>`;
   const lines = (n, col, w, rows = 0) => { let p = ''; for (let i = U[0] * n / 8; i <= U[1] * n / 8; i++) p += `M${P(fp(i / n, 1))} L${P(fp(i / n, ZF))} `;
     for (let r = 1; r <= rows; r++) { const z = zRow(r, rows); p += `M${P(fp(-8, z))} L${P(fp(9, z))} `; } return `<path d="${p}" stroke="${col}" stroke-width="${w}" fill="none"/>`; };
   const cells = (n, rows, col) => { let p = ''; for (let r = 0; r < rows; r++) for (let i = -n * 2; i < n * 3; i++) if ((i + r) % 2 === 0) p += quad(i / n, (i + 1) / n, zRow(r, rows), zRow(r + 1, rows)) + ' '; return `<path d="${p}" fill="${col}"/>`; };
@@ -572,33 +583,34 @@ function floor3D(id) {
     s += `<path d="${p}" fill="#76BC58" opacity=".45"/>` + [...Array(30)].map((_, i) => { const z = ZF + ((i * 53) % 100) / 100 * (1 - ZF) * .8, [x, y] = fp(((i * 37) % 100) / 100 * 1.6 - .3, z), k = ZF / z;
       return `<path d="M${(x - 2 * k).toFixed(1)} ${y.toFixed(1)} l ${(2 * k).toFixed(2)} ${(-8 * k).toFixed(1)} l ${(2 * k).toFixed(2)} ${(8 * k).toFixed(1)}" fill="#6FB552"/>`; }).join('');
   }
-  if (id === 'arena') s += [...Array(34)].map((_, i) => { const z = ZF + ((i * 53) % 100) / 100 * (1 - ZF), [x, y] = fp(((i * 37) % 100) / 100 * 1.8 - .4, z); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.3 * ZF / z * 2).toFixed(2)}" fill="#D9B97E"/>`; }).join('');
+  if (id === 'arena') s += [...Array(34 + Math.round(EX / 3))].map((_, i) => { const z = ZF + ((i * 53) % 100) / 100 * (1 - ZF), [x, y] = fp(((i * 37) % 100) / 100 * (1.8 + EX / 50) - .4 - EX / 100, z); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.3 * ZF / z * 2).toFixed(2)}" fill="#D9B97E"/>`; }).join('');
   if (id === 'marmol') s += `<path d="M${P(fp(-.4, .7))} Q${P(fp(.3, .62))} ${P(fp(.7, .78))} T${P(fp(1.4, .7))} M${P(fp(-.2, .5))} Q${P(fp(.4, .44))} ${P(fp(1.2, .52))}" stroke="#D9D2C7" stroke-width="1.4" fill="none"/>`;
   // Sombra: más oscuro al fondo, y la línea donde se junta con la pared
   s += `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".22"/><stop offset=".55" stop-color="#2B1E2E" stop-opacity=".05"/><stop offset="1" stop-color="#2B1E2E" stop-opacity="0"/></linearGradient></defs>`;
-  return s + `<rect y="${FB - 1}" width="200" height="${201 - FB}" fill="url(#${g})"/>`;
+  return s + `<rect x="${-EX}" y="${FB - 1}" width="${200 + 2 * EX}" height="${201 - FB}" fill="url(#${g})"/>`;
 }
 // Techo y paredes de los lados (color de la pared del fondo, con sombra hacia la esquina); band = [altura en la pared, color] (zócalo)
 function sideWalls(c, band) {
-  const g = 'sw' + (++uidN), R = 200 - WX, hi = `<defs><linearGradient id="${g}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".05"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".2"/></linearGradient>
+  const g = 'sw' + (++uidN), L = WX - EX, R = 200 - WX + EX, O = 200 + EX, hi = `<defs><linearGradient id="${g}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".05"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".2"/></linearGradient>
     <linearGradient id="${g}r" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".02"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".14"/></linearGradient>
     <linearGradient id="${g}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".12"/></linearGradient></defs>`;
-  let s = hi + `<polygon points="${WX},${WY} ${R},${WY} 200,${ext(WY).toFixed(1)} 0,${ext(WY).toFixed(1)}" fill="${c}"/><polygon points="${WX},${WY} ${R},${WY} 200,${ext(WY).toFixed(1)} 0,${ext(WY).toFixed(1)}" fill="url(#${g}c)"/>`;
+  const ceil = `${L},${WY} ${R},${WY} ${O},${ext(WY).toFixed(1)} ${-EX},${ext(WY).toFixed(1)}`;
+  let s = hi + `<polygon points="${ceil}" fill="${c}"/><polygon points="${ceil}" fill="url(#${g}c)"/>`;
   for (const r of [0, 1]) {
     s += `<polygon points="${sidePts(WY, FB, r)}" fill="${c}"/>`;
     if (band) s += `<polygon points="${sidePts(WY + band[0] * K3, FB, r)}" fill="${band[1]}"/>`;
     s += `<polygon points="${sidePts(WY, FB, r)}" fill="url(#${g}${r ? 'r' : 'l'})"/>`;
   }
   // Aristas: techo, esquinas y zócalo
-  return s + `<path d="M${WX} ${WY} L0 ${ext(WY).toFixed(1)} M${R} ${WY} L200 ${ext(WY).toFixed(1)} M${WX} ${WY} V${FB.toFixed(1)} M${R} ${WY} V${FB.toFixed(1)}" stroke="#2B1E2E" stroke-opacity=".14" stroke-width="1.2"/>
-    <path d="M${WX} ${FB.toFixed(1)} L0 ${ext(FB).toFixed(1)} M${R} ${FB.toFixed(1)} L200 ${ext(FB).toFixed(1)}" stroke="#fff" stroke-opacity=".55" stroke-width="2.2"/>`;
+  return s + `<path d="M${L} ${WY} L${-EX} ${ext(WY).toFixed(1)} M${R} ${WY} L${O} ${ext(WY).toFixed(1)} M${L} ${WY} V${FB.toFixed(1)} M${R} ${WY} V${FB.toFixed(1)}" stroke="#2B1E2E" stroke-opacity=".14" stroke-width="1.2"/>
+    <path d="M${L} ${FB.toFixed(1)} L${-EX} ${ext(FB).toFixed(1)} M${R} ${FB.toFixed(1)} L${O} ${ext(FB).toFixed(1)}" stroke="#fff" stroke-opacity=".55" stroke-width="2.2"/>`;
 }
 // Sombra de la pared del fondo: un poco más oscura arriba y donde se junta con el piso y las esquinas
 function wallShade() {
   const g = 'ws' + (++uidN);
   return `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".1"/><stop offset=".3" stop-color="#2B1E2E" stop-opacity="0"/><stop offset=".85" stop-color="#2B1E2E" stop-opacity="0"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".12"/></linearGradient>
     <linearGradient id="${g}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".1"/><stop offset=".08" stop-color="#2B1E2E" stop-opacity="0"/><stop offset=".92" stop-color="#2B1E2E" stop-opacity="0"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".1"/></linearGradient></defs>
-    <rect width="200" height="152" fill="url(#${g})" pointer-events="none"/><rect width="200" height="152" fill="url(#${g}h)" pointer-events="none"/><rect y="147" width="200" height="5" fill="#fff" opacity=".5"/>`;
+    <rect x="${WA()}" width="${WB() - WA()}" height="152" fill="url(#${g})" pointer-events="none"/><rect x="${WA()}" width="${WB() - WA()}" height="152" fill="url(#${g}h)" pointer-events="none"/><rect x="${WA()}" y="147" width="${WB() - WA()}" height="5" fill="#fff" opacity=".5"/>`;
 }
 // Luz de la ventana sobre el piso (de día y en la tarde)
 const windowLight = time => time === 'noche' ? '' : `<path d="${quad(.6, .95, .96, .6)}" fill="${time === 'tarde' ? '#FFD69A' : '#FFFFFF'}" opacity="${time === 'tarde' ? .22 : .18}" pointer-events="none"/>`;
@@ -607,20 +619,22 @@ function roomWall(room, { pared, time, weather, xmas }) {
   if (room === 'jardin') {
     // Afuera: el cielo, las lomas y la cerca quedan al fondo; se dibujan más anchos para llenar todo el ancho al achicarlos
     const k = skyOf(time, weather), id = 'sk' + (++uidN);
-    let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.top}"/><stop offset="1" stop-color="${k.bottom}"/></linearGradient></defs><rect x="-42" y="-12" width="284" height="166" fill="url(#${id})"/>`;
-    if (time === 'noche') s += `<circle cx="150" cy="34" r="12" fill="#FFF3C4"/><circle cx="156" cy="30" r="11" fill="#2A1F58"/>` + [[30, 20], [70, 40], [110, 18], [180, 60], [50, 70], [130, 66], [-20, 30], [220, 14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#fff"/>`).join('');
+    let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.top}"/><stop offset="1" stop-color="${k.bottom}"/></linearGradient></defs><rect x="${WA() - 42}" y="-12" width="${WB() - WA() + 84}" height="166" fill="url(#${id})"/>`;
+    // rep: lo que se repite a lo ancho si el Jardín está ampliado (estrellas, nubes, lluvia, lomas y cerca); la luna o el sol, una vez
+    let rep = '';
+    if (time === 'noche') s += `<circle cx="150" cy="34" r="12" fill="#FFF3C4"/><circle cx="156" cy="30" r="11" fill="#2A1F58"/>`, rep += [[30, 20], [70, 40], [110, 18], [180, 60], [50, 70], [130, 66], [-20, 30], [220, 14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#fff"/>`).join('');
     else if (!k.gray) s += `<circle cx="160" cy="${time === 'tarde' ? 70 : 34}" r="14" fill="#FFE07A"/>`;
-    if (k.gray || k.w === 'nubes') s += [[40, 34], [110, 24], [80, 60], [-24, 50], [210, 40]].map(([x, y]) => `<g fill="#fff" opacity=".9"><ellipse cx="${x}" cy="${y}" rx="18" ry="7"/><ellipse cx="${x + 10}" cy="${y - 5}" rx="11" ry="8"/></g>`).join('');
-    if (k.w === 'lluvia' || k.w === 'tormenta') s += `<g class="pa-rain">${[...Array(18)].map((_, i) => `<path d="M${(i * 31) % 270 - 30} ${20 + (i * 23) % 100} l -3 8" stroke="#5B8CC9" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>`;
-    if (k.w === 'nieve' || xmas) s += `<g class="pa-snowfall">${[...Array(20)].map((_, i) => `<circle cx="${(i * 37) % 270 - 30}" cy="${16 + (i * 29) % 120}" r="1.8" fill="#fff"/>`).join('')}</g>`;
-    s += `<path d="M-42 116 q 40 -26 80 -8 q 50 -30 100 -2 t 104 -10 V152 H-42 Z" fill="#B9E3A0"/><path d="M-42 118 q 50 -34 142 -8 t 142 -12 V152 H-42 Z" fill="#A8DC8E"/><path d="M-42 132 q 80 -16 162 -2 t 122 -6 V152 H-42 Z" fill="#8FCF6E"/>`;
-    s += [...Array(15)].map((_, i) => `<path d="M${i * 20 - 36} 152 V124 l 4 -5 l 4 5 V152" fill="#FFF8EC" stroke="#D8C8B4" stroke-width="1"/>`).join('') + `<path d="M-42 132 H242 M-42 144 H242" stroke="#FFF8EC" stroke-width="3"/>`;
-    return { s, c: null };
+    if (k.gray || k.w === 'nubes') rep += [[40, 34], [110, 24], [80, 60], [-24, 50], [210, 40]].map(([x, y]) => `<g fill="#fff" opacity=".9"><ellipse cx="${x}" cy="${y}" rx="18" ry="7"/><ellipse cx="${x + 10}" cy="${y - 5}" rx="11" ry="8"/></g>`).join('');
+    if (k.w === 'lluvia' || k.w === 'tormenta') rep += `<g class="pa-rain">${[...Array(18)].map((_, i) => `<path d="M${(i * 31) % 270 - 30} ${20 + (i * 23) % 100} l -3 8" stroke="#5B8CC9" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>`;
+    if (k.w === 'nieve' || xmas) rep += `<g class="pa-snowfall">${[...Array(20)].map((_, i) => `<circle cx="${(i * 37) % 270 - 30}" cy="${16 + (i * 29) % 120}" r="1.8" fill="#fff"/>`).join('')}</g>`;
+    rep += `<path d="M-42 116 q 40 -26 80 -8 q 50 -30 100 -2 t 104 -10 V152 H-42 Z" fill="#B9E3A0"/><path d="M-42 118 q 50 -34 142 -8 t 142 -12 V152 H-42 Z" fill="#A8DC8E"/><path d="M-42 132 q 80 -16 162 -2 t 122 -6 V152 H-42 Z" fill="#8FCF6E"/>`;
+    rep += [...Array(15)].map((_, i) => `<path d="M${i * 20 - 36} 152 V124 l 4 -5 l 4 5 V152" fill="#FFF8EC" stroke="#D8C8B4" stroke-width="1"/>`).join('') + `<path d="M-42 132 H242 M-42 144 H242" stroke="#FFF8EC" stroke-width="3"/>`;
+    return { s: s + tile(rep), c: null };
   }
-  if (room === 'sala' || pared) return { s: wallSVG(pared) + (room === 'cuarto' ? windowSVG({ time, weather, wear: {}, xmas }) : ''), c: (WALL[pared] || WALL[''])[0], band: null };
+  if (room === 'sala' || pared) return { s: tile(wallSVG(pared)) + (room === 'cuarto' ? windowSVG({ time, weather, wear: {}, xmas }) : ''), c: (WALL[pared] || WALL[''])[0], band: null };
   let s = '', c, band = null;
-  if (room === 'bano') { c = '#E4F4F8'; band = [74, '#CFEAF2']; s += `<rect width="200" height="152" fill="#E4F4F8"/><rect y="74" width="200" height="78" fill="#CFEAF2"/>` + [...Array(13)].map((_, i) => `<path d="M${i * 16} 74 V152" stroke="#fff" stroke-width="1.2"/>`).join('') + [0, 1, 2, 3, 4].map(i => `<path d="M0 ${74 + i * 16} H200" stroke="#fff" stroke-width="1.2"/>`).join('') + `<rect y="70" width="200" height="5" fill="#9FD3E3"/>`; }
-  else if (room === 'cuarto') { c = '#EEE6FF'; band = [110, '#DCCFF7']; s += `<rect width="200" height="152" fill="#EEE6FF"/>` + [...Array(24)].map((_, i) => `<circle cx="${(i % 6) * 34 + 14 + (Math.floor(i / 6) % 2) * 17}" cy="${Math.floor(i / 6) * 26 + 14}" r="1.6" fill="#D6C7FA"/>`).join('') + `<rect y="112" width="200" height="40" fill="#DCCFF7"/><rect y="110" width="200" height="4" fill="#C8B6F2"/>`; }
+  if (room === 'bano') { c = '#E4F4F8'; band = [74, '#CFEAF2']; s += tile(`<rect width="200" height="152" fill="#E4F4F8"/><rect y="74" width="200" height="78" fill="#CFEAF2"/>` + [...Array(13)].map((_, i) => `<path d="M${i * 16} 74 V152" stroke="#fff" stroke-width="1.2"/>`).join('') + [0, 1, 2, 3, 4].map(i => `<path d="M0 ${74 + i * 16} H200" stroke="#fff" stroke-width="1.2"/>`).join('') + `<rect y="70" width="200" height="5" fill="#9FD3E3"/>`); }
+  else if (room === 'cuarto') { c = '#EEE6FF'; band = [110, '#DCCFF7']; s += tile(`<rect width="200" height="152" fill="#EEE6FF"/>` + [...Array(24)].map((_, i) => `<circle cx="${(i % 6) * 34 + 14 + (Math.floor(i / 6) % 2) * 17}" cy="${Math.floor(i / 6) * 26 + 14}" r="1.6" fill="#D6C7FA"/>`).join('') + `<rect y="112" width="200" height="40" fill="#DCCFF7"/><rect y="110" width="200" height="4" fill="#C8B6F2"/>`); }
   if (room === 'cuarto') s += windowSVG({ time, weather, wear: {}, xmas });
   return { s, c, band };
 }
@@ -669,24 +683,25 @@ function decoSVG(list, species, layer, sel) {
 // (si no viene, la Sala se dibuja como siempre con wear) · edit: modo Acomodar (sel = la cosa elegida; la mascota no se toca)
 // 1.38.0: fix = { cama|camagrande|plato: [dx, dy] } de ese cuarto · pos = { x, y, f, bed } dónde está la mascota (pet.js la hace caminar)
 export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = false, food = null, time = timeOfDay(), weather = null, xmas = false, label = 'Su mascota', away = false, holding = null, party = false,
-  room = 'sala', roomWear = {}, deco = null, edit = false, sel = null, dirty = 0, shine = false, garden = null, fix = {}, pos = null } = {}) {
+  room = 'sala', roomWear = {}, deco = null, edit = false, sel = null, dirty = 0, shine = false, garden = null, fix = {}, pos = null, big = 0, cam = 0 } = {}) {
   const w = { ...wear }; if (w.room && LEGACY_ROOM[w.room] && !w[LEGACY_ROOM[w.room]]) w[LEGACY_ROOM[w.room]] = w.room;
   const sala = room === 'sala', out = room === 'jardin';
   // Sin lista de lo acomodado (huevo): lo puesto en wear, cada cosa en su lugar de siempre
   const list = deco || DECO_SLOTS.map(k => w[k]).filter(id => ROOM[id]).map(id => ({ id, dx: 0, dy: 0, f: false }));
   // 1.37.0: piso en perspectiva, paredes de los lados y techo, y la pared del fondo (con lo que tiene pegado) más atrás
-  const wall = sala ? { s: wallSVG(w.pared) + windowSVG({ time, weather, wear: w, xmas }), c: (WALL[w.pared] || WALL[''])[0] } : roomWall(room, { ...roomWear, time, weather, xmas });
+  EX = BIG_EXT[big] || 0; // 1.39.0: cuarto ampliado (se vuelve a 0 al terminar)
+  const wall = sala ? { s: tile(wallSVG(w.pared)) + windowSVG({ time, weather, wear: w, xmas }), c: (WALL[w.pared] || WALL[''])[0] } : roomWall(room, { ...roomWear, time, weather, xmas });
   let s = floor3D(out ? 'cesped' : sala ? w.piso || '' : roomWear.piso || (room === 'bano' ? 'banoTiles' : ''));
   s += out ? gardenPath() : sideWalls(wall.c, wall.band) + windowLight(time);
   s += wallG(wall.s + (room === 'bano' ? bathWall(time, weather) : '') + (out ? '' : wallShade()) + decoSVG(list, species, 'wall', sel));
-  if (room === 'bano') s += bathTub();
-  if (time === 'noche') s += `<rect width="200" height="200" fill="#1B1338" opacity=".28"/>`;
+  if (time === 'noche') s += `<rect x="${-EX}" width="${200 + 2 * EX}" height="200" fill="#1B1338" opacity=".28"/>`;
   if (room === 'jardin' && garden) s += gardenSVG(garden);
   // 1.38.0: todo lo del piso (adornos, cama, plato, pastel y la mascota) se ordena por dónde toca el piso (data-b): así la
   // mascota puede caminar por delante o por detrás de las cosas. La cama y el plato se mueven con «Acomodar» (fix).
-  const z = petZones(room, w, fix), fixG = (k, inner, b) => `<g data-fix="${k}" data-b="${b}"${sel === 'fix:' + k ? ' class="pa-sel"' : ''} transform="${moveTransform(k, ...(fix[k] || [0, 0]).map(Number))}">${inner}</g>`;
+  const z = petZones(room, w, fix, EX), fixG = (k, inner, b) => `<g data-fix="${k}" data-b="${b}"${sel === 'fix:' + k ? ' class="pa-sel"' : ''} transform="${moveTransform(k, ...(fix[k] || [0, 0]).map(Number))}">${inner}</g>`;
   const items = decoSVG(list, species, 'floor', sel), fy = k => BOTTOM[k] + (Number(fix[k]?.[1]) || 0);
   if (sala) s += rugSVG(w.alfombra);
+  if (room === 'bano') items.push({ b: 190, s: `<g data-b="190"${edit ? ' pointer-events="none"' : ''}>${bathTub()}</g>` });
   if (sala && w.cama) items.push({ b: fy('cama'), s: fixG('cama', bedSVG(w.cama), fy('cama')) });
   if (room === 'cuarto') { s += fixG('camagrande', bigBedBack(), 0).replace(' data-b="0"', ''); items.push({ b: fy('camagrande'), s: fixG('camagrande', bigBedFront(), fy('camagrande')) }); }
   if (!egg && sala) items.push({ b: fy('plato'), s: fixG('plato', bowlSVG(food != null ? food : fed ? 100 : 0), fy('plato')) });
@@ -703,12 +718,14 @@ export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = fa
       .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .7}" fill="#8B6A4A" opacity=".6"/>`).join('')}</g>`
       + (dirty > .5 ? [[66, 96, 0], [134, 88, 1.2]].map(([x, y, d]) => `<g class="pa-float" style="animation-delay:${d}s;animation-duration:1.4s"><ellipse cx="${x - 2}" cy="${y - 3}" rx="2.6" ry="1.6" fill="#fff" opacity=".8"/><ellipse cx="${x + 2}" cy="${y - 3}" rx="2.6" ry="1.6" fill="#fff" opacity=".8"/><circle cx="${x}" cy="${y}" r="2.2" fill="#2B1E2E"/></g>`).join('') : ''));
     if (!egg && shine) inner += around([[70, 100, 6], [130, 92, 5], [138, 140, 4], [64, 148, 4], [100, 76, 5]].map(([x, y, r], i) => `<g class="pa-twinkle" style="animation-delay:${i * .3}s">${STAR(x, y, r, '#FFF6B0')}</g>`).join(''));
-    items.push({ b: pl.b, pet: true, s: `<g class="pa-walk" data-b="${pl.b}" style="transform-origin:100px ${FEET}px;transform:${pl.tf}"${petAttr}><g class="pa-face" style="transform-origin:100px 0;transform:scaleX(${ps.f ? -1 : 1})"><g class="pa-bob">${inner}</g></g></g>` });
+    items.push({ b: pl.b, pet: true, s: `<g class="pa-walk" data-b="${pl.b}" style="transform:${pl.tf}"${petAttr}><g class="pa-face" style="transform:scaleX(${ps.f ? -1 : 1})"><g class="pa-bob">${inner}</g></g></g>` });
   }
   s += items.sort((a, b) => a.b - b.b || (a.pet ? 1 : 0) - (b.pet ? 1 : 0)).map(x => x.s).join('');
   // El piso, el techo y el cielo en perspectiva se dibujan más grandes que el cuadro: se recortan aquí
-  const clip = 'sc' + (++uidN);
-  return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}"><defs><clipPath id="${clip}"><rect width="200" height="200"/></clipPath></defs><g clip-path="url(#${clip})">${s}</g></svg>`;
+  // 1.39.0: en un cuarto ampliado se ve un pedazo de 200 de ancho (cam = desde dónde, entre −EX y EX) y se desliza
+  const clip = 'sc' + (++uidN), ex = EX, c = Math.max(-ex, Math.min(ex, Number(cam) || 0));
+  EX = 0;
+  return `<svg viewBox="${c.toFixed(1)} 0 200 200" data-ex="${ex}" role="img" aria-label="${label}"><defs><clipPath id="${clip}"><rect x="${-ex}" width="${200 + 2 * ex}" height="200"/></clipPath></defs><g clip-path="url(#${clip})">${s}</g></svg>`;
 }
 // La mascota sola como imagen (para los juegos, que la dibujan en un canvas)
 export function petImage(opts, size = 160) {

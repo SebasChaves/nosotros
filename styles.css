@@ -793,7 +793,8 @@ body.xmas .xmas-hat { display: block; position: absolute; left: -11px; top: -2px
 .pet-scene { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; max-height: 230px; border-radius: 20px; }
 .pet-scene.big { max-height: 340px; }
 /* 1.38.0: la mascota camina por el cuarto (pet.js mueve .pa-walk con una transición; .pa-bob es el saltito al caminar) */
-.pet-scene .pa-walk { will-change: transform; }
+.pet-scene .pa-walk { will-change: transform; transform-box: fill-box; transform-origin: 50% 100%; } /* pies (1.39.0: fill-box para que el deslizar del viewBox no la corra) */
+.pet-scene .pa-face { transform-box: fill-box; transform-origin: 50% 50%; }
 .pet-scene .pa-walking .pa-bob { animation: petBob .34s ease-in-out infinite; }
 @keyframes petBob { 50% { transform: translateY(-3px); } }
 .pe-stage [data-fix] { cursor: grab; }

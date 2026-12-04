@@ -1,7 +1,8 @@
 {
-  "version": "1.38.0",
-  "notes": ["🚶 Su mascota ahora pasea por la casa: camina por el cuarto, se va junto a su plato cuando tiene hambre y de noche se acuesta en su cama.", "✋ Con «Acomodar» ahora también pueden mover la cama y el plato."],
+  "version": "1.39.0",
+  "notes": ["📐 Ahora pueden agrandar los cuartos de su mascota, hasta 4 veces cada uno (Tienda → Casa o «Agrandar» en Casita). Un cuarto grande se recorre deslizando el dedo, su mascota pasea por todo el espacio y caben más cosas."],
   "history": [
+    { "version": "1.39.0", "notes": ["📐 Ahora pueden agrandar los cuartos de su mascota, hasta 4 veces cada uno (Tienda → Casa o «Agrandar» en Casita). Un cuarto grande se recorre deslizando el dedo, su mascota pasea por todo el espacio y caben más cosas."] },
     { "version": "1.38.0", "notes": ["🚶 Su mascota ahora pasea por la casa: camina por el cuarto, se va junto a su plato cuando tiene hambre y de noche se acuesta en su cama.", "✋ Con «Acomodar» ahora también pueden mover la cama y el plato."] },
     { "version": "1.37.0", "notes": ["🏠 La casita de su mascota ahora se ve en 3D: paredes a los lados, techo, piso en perspectiva, sombras y la luz de la ventana, en todos los cuartos.", "✋ Es más profunda: con «Acomodar» pueden llevar las cosas del piso hasta el fondo, y caben hasta 16 por cuarto. Lo que ya tenían acomodado sigue en su lugar."] },
     { "version": "1.36.0", "notes": ["🏝️ Pura fruta: La laguna, 50 niveles nuevos (del 101 al 150) con 📦 cajas sorpresa que sueltan especiales o monedas, y 🌊 agua que atrapa la fruta y sube con la marea.", "👆 Ahora pueden tocar una fruta especial para explotarla (gasta un movimiento).", "🎄 En Navidad nieva en Pura fruta, y el 24 y 25 de diciembre el reto del día da el doble de monedas.", "🕸️ Arreglado: el bejuco ya no tapa la fruta que amarra."] },
