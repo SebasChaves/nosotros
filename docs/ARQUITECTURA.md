@@ -7,7 +7,7 @@ expone las funciones que usan sus botones.
 ```
 index.html      cascarón: pantallas de carga / login / config, <main> con las <section>, barra de pestañas,
                 hoja de abajo (#sheet), visor de fotos (#viewer), toast, y el sprite de íconos SVG (<symbol id="i-...">)
-styles.css      todo el diseño ("Aurora": fondo oscuro con luces de color, tarjetas de vidrio). Tema claro con body[data-theme="light"]; diseño «Álbum» con body[data-skin="album"] (al final, por ahora solo Inicio)
+styles.css      todo el diseño ("Aurora": fondo oscuro con luces de color, tarjetas de vidrio). Tema claro con body[data-theme="light"]; diseño «Scrapbook» con body[data-skin="album-scrap"] (al final; toda la app, claro y oscuro)
 core.js         núcleo: Firebase, estado S, render, navegación, hojas, diálogos, fotos, fechas, gestos
 app.js          arranque: sesión, listeners de Firestore, puntitos de la barra, versión/novedades, cambio de contraseña
 sw.js           service worker (caché para funcionar sin internet)
@@ -141,26 +141,21 @@ evento `change`, así que no hace falta hacer nada extra.
   primera foto de todas las colecciones o a los 4 s). Juegos, mapa, ajustes y buscador no lo usan (`SKEL_SKIP`).
 - **Tamaño de letra**: `prefs.textSize` n/g/xg → `--tz` y `html[data-ts]`; zoom de CSS en pantallas, hojas y
   ventanas, menos juegos y mapa (styles.css, «Tamaño de letra»).
-- **Diseño «Álbum»** (1.28.0, prueba): `prefs.skin` album/clasico → `body[data-skin="album"]` (`applySkin` en
-  settings.js; `futari-skin` en el teléfono para pintarlo antes de cargar, script de index.html). Es una capa al final de
-  styles.css que por ahora **solo cambia Inicio**: redefine las variables dentro de `#s-home`. Fondo de corcho (claro u
-  oscuro), cada tarjeta es una polaroid pegada con cinta (`::before`, un poco torcida), títulos a mano (Caveat) y el resto
-  en Fredoka (las dos se descargan solo con este diseño). **Dos colores**: `--p1` coral = quien entró primero a la pareja
-  (primer avatar), `--p2` lila = el otro; van en las cintas, los avatares, el contador (mitad y mitad), el botón principal
-  y las barras. El fondo cambia con `:has(#s-home.active)`. Solo el dueño ve la opción hasta compartirla en
-  Administración → Pruebas (`features.skin.on`, `skinAdminCard`, que también dice cuál tiene puesto la pareja).
-  **1.30.0: familia Álbum** (a la pareja le gustó Álbum): las reglas de Álbum usan `body[data-skin^="album"]`, así que
-  todo diseño cuyo valor empiece con `album` hereda la base, y su bloque propio (después) solo cambia colores, fondo, cómo
-  se pega cada foto y un detalle del contador. Las reglas de oscuro de cada uno repiten `:not([data-theme="light"])` para
-  ganarle a las de Álbum. Son «Scrapbook» (`album-scrap`: kraft, cartulina de color detrás, washi tape con rayas/puntos,
-  calcomanía; rosa y menta), «Fotos colgadas» (`album-hilo`: hilo con `::after` y pinza pintada con `::before`; naranja y
-  azul) y «Fotomatón» (`album-tira`: marco negro, tachuela de color, papel tapiz de rayas, pie «los dos»; frambuesa y
-  turquesa). Para agregar otro: valor `album-…` en `SKINS` (settings.js) y en la lista de index.html, y su bloque en
-  styles.css. El cuerpo de la página va transparente en Inicio para que se vea `#bgfx`.
-  Pruebas anteriores que no gustaron (sus valores de `prefs.skin` cuentan como el de siempre): 1.27.0 «Noche suave»
-  (azul, Inicio en mosaico); 1.27.1–1.27.2 «Arcilla» (crema y coral, primero con relieve y después minimalista); 1.29.0
-  «Carta de amor», «Sakura» y «Cuaderno» (se quitaron en 1.30.0: no se parecían a Álbum). Lo que sí gustó: la letra
-  redondeada y Álbum (polaroids, un color para cada uno).
+- **Diseño «Scrapbook»** (1.35.0): `prefs.skin` `album-scrap` | `clasico` (el de siempre, predeterminado) →
+  `body[data-skin="album-scrap"]` (`applySkin`/`putSkin` en settings.js; `futari-skin` en el teléfono para pintarlo antes de
+  cargar, script de index.html; `themeColor` cambia la barra de estado). Es el bloque al final de styles.css y cambia
+  **toda la app**: redefine las variables de siempre (`--bg`, `--glass`, `--text`…) en `body`, con un juego para claro y otro
+  para oscuro (`:not([data-theme="light"])`), así que cada pantalla se adapta sola. Encima: kraft en `#bgfx` (el `body` va
+  transparente), tarjetas `.glass`/`.tile` de papel con cartulina de color detrás (`--paper` rosa / `--paper2` menta,
+  alternando), washi tape (`::before`) en las tarjetas de arriba de cada pantalla, títulos a mano (Caveat en `.label`, `h1`
+  y el saludo) y Fredoka para el resto (se descargan solo con este diseño), botones/chips/pestañas/campos de papel, barra
+  de abajo, hojas y ventanas. **Dos colores fijos**: `--p1` rosa y `--p2` menta (= `--g1`/`--g2` con `!important`, por encima
+  del acento de Ajustes y del estilo navideño); en Ajustes, con Scrapbook no se muestran los colores de acento. Inicio tiene
+  además las tarjetas un poco torcidas, el contador mitad y mitad con puntitos y la calcomanía ♥. Administración → Pruebas
+  dice qué diseño tiene cada uno (`skinAdminCard`).
+  Historia: pruebas solo en Inicio y solo para el dueño (1.27.0–1.30.0): «Noche suave», «Arcilla», «Álbum», «Carta de
+  amor», «Sakura», «Cuaderno», «Fotos colgadas», «Fotomatón» y «Scrapbook»; la pareja eligió Scrapbook. Los valores viejos
+  de `prefs.skin` cuentan como el de siempre.
 
 ## Cómo agregar una pantalla nueva (lista de pasos)
 

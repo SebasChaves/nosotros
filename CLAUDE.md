@@ -40,9 +40,10 @@ Los juegos sorpresa comparten `gifts.js` (regalo envuelto, `gates`). Ver [docs/P
 **Vacaciones** (1.16.0) por ahora **solo la ve el dueño**: no la menciones en las notas de `version.json` hasta que se
 comparta (Administración → Pruebas). Su paso de la guía ya filtra por `gate`. Ver [docs/VACACIONES.md](docs/VACACIONES.md).
 
-**Diseños de prueba de la familia «Álbum»: Álbum, Scrapbook, Fotos colgadas y Fotomatón** (1.28.0–1.30.0, solo en Inicio; Ajustes → Tu estilo → Diseño) por ahora **solo lo ve el dueño**: no lo menciones en
-`version.json` ni en la guía hasta que lo comparta (Administración → Pruebas). El diseño de siempre sigue siendo el
-predeterminado. Ver docs/ARQUITECTURA.md.
+**Diseño «Scrapbook»** (1.35.0, Ajustes → Tu estilo → Diseño): el que eligió la pareja; cambia **toda la app**, con modo
+claro y oscuro, y es para los dos. «El de siempre» sigue siendo el predeterminado y no se quita. **Pantallas nuevas:
+revísalas también con Scrapbook** (claro y oscuro): usa las variables de siempre, así que casi todo se adapta solo. Ver
+docs/ARQUITECTURA.md.
 
 **Bitácoras** (Administración → 📒 Bitácoras): sus mejoras no se anuncian en `version.json` ni en la guía (en
 Novedades salen como «Mejoras y arreglos»). Lo que se guarda sí va siempre en el aviso de Ajustes (regla 7).

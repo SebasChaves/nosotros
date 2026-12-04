@@ -82,13 +82,13 @@ function renderSettings() {
 
     <div class="glass stack"><span class="label">${icon('spark')} Tu estilo</span>
       <p class="small muted" style="margin:0">Solo cambia cómo se ve la app en tu teléfono.</p>
-      <div class="swatches">${ACCENTS.map(([k, l, a, b]) => `<button class="${accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${l}" title="${l}" onclick="setAccent('${k}')"></button>`).join('')}
+      ${curSkin() === 'album-scrap' ? '<p class="small" style="margin:0">🎨 Con Scrapbook los colores son rosa y menta, uno para cada uno. Para elegir tu color, usa el diseño de siempre.</p>' : `<div class="swatches">${ACCENTS.map(([k, l, a, b]) => `<button class="${accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${l}" title="${l}" onclick="setAccent('${k}')"></button>`).join('')}
         <label class="swatch-custom ${accent === 'custom' ? 'on' : ''}" title="Elegir mi color" aria-label="Elegir mi color"${accent === 'custom' ? ` style="background:linear-gradient(135deg,${esc(prefs.customAccent || '#FF5C8A')},${accentFromColor(prefs.customAccent)[1]})"` : ''}>
           <span>${accent === 'custom' ? '' : '+'}</span><input type="color" value="${esc(prefs.customAccent || '#FF5C8A')}" oninput="previewCustomAccent(this.value)" onchange="setCustomAccent(this.value)"></label></div>
-      <p class="tiny muted" style="margin:0">${esc((ACCENTS.find(x => x[0] === accent) || [, 'Tu color'])[1])} · toca el último cuadro para elegir tu propio color.</p>
-      ${skinOpen() ? `<span class="label" style="margin-top:6px">Diseño</span>
+      <p class="tiny muted" style="margin:0">${esc((ACCENTS.find(x => x[0] === accent) || [, 'Tu color'])[1])} · toca el último cuadro para elegir tu propio color.</p>`}
+      <span class="label" style="margin-top:6px">Diseño</span>
       <div class="chips">${SKINS.map(([k, l]) => `<button class="chip ${curSkin() === k ? 'on' : ''}" onclick="setSkin('${k}')">${l}</button>`).join('')}</div>
-      <p class="tiny muted" style="margin:0">${esc(SKINS.find(s => s[0] === curSkin())[2])} Los diseños nuevos son una prueba: por ahora solo cambian Inicio.${isOwner() && !skinShared() ? ' 🧪 Solo tú ves esta opción.' : ''}</p>` : ''}
+      <p class="tiny muted" style="margin:0">${esc(SKINS.find(s => s[0] === curSkin())[2])}</p>
       <span class="label" style="margin-top:6px">Apariencia</span>
       <div class="seg">${[['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']].map(([k, l]) => `<button class="${(prefs.theme || 'dark') === k ? 'on' : ''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div>
       ${xmasSeason() ? `<label class="row" style="cursor:pointer"><span class="small">🎄 Estilo navideño <span class="tiny muted">(hasta el 6 de enero, solo en tu teléfono)</span></span><input type="checkbox" ${prefs.season !== false ? 'checked' : ''} onchange="setSeason(this.checked)" aria-label="Estilo navideño"></label>` : ''}
@@ -234,63 +234,43 @@ export function applyTheme(th) {
 }
 // Color de la barra de estado del teléfono según el tema
 function themeColor() {
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', document.body.dataset.theme === 'light' ? '#FBF6F8' : '#140C1C');
+  const scrap = document.body.dataset.skin === 'album-scrap', light = document.body.dataset.theme === 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scrap ? (light ? '#D9C2A0' : '#231C17') : light ? '#FBF6F8' : '#140C1C');
 }
 
-/* ---------- Diseños de prueba (1.28.0 Álbum; 1.30.0 Scrapbook, Fotos colgadas y Fotomatón), por ahora solo en Inicio ----------
-   prefs.skin = 'album' | 'album-scrap' | 'album-hilo' | 'album-tira' | 'clasico' (cada uno en su teléfono; todos los «album…»
-   comparten la base de Álbum en styles.css. Los de pruebas anteriores, 'noche' de 1.27.0, 'arcilla' de 1.27.1–1.27.2 y
-   'carta', 'sakura' y 'cuaderno' de 1.29.0, ya no existen y cuentan como el de siempre). Mientras el dueño no los
-   comparta desde Administración → Pruebas (couples/nosotros.features.skin.on), solo él ve la opción. Se guarda también en el
-   teléfono (futari-skin) para pintarlo antes de que cargue la app (index.html, que tiene su propia lista de diseños). */
-const SKINS = [['album', 'Álbum', '«Álbum»: cada tarjeta es una polaroid pegada con cinta y cada uno tiene su color (coral y lila).'],
-  ['album-scrap', 'Scrapbook', '«Scrapbook»: papel kraft, cartulina de color detrás de cada foto, washi tape y calcomanías (rosa y menta).'],
-  ['album-hilo', 'Fotos colgadas', '«Fotos colgadas»: cada foto cuelga de un hilo con una pinza pintada del color de cada uno (naranja y azul).'],
-  ['album-tira', 'Fotomatón', '«Fotomatón»: fotos con marco negro como las tiras del fotomatón, clavadas con tachuelas de color (frambuesa y turquesa).'],
+/* ---------- Diseño (1.35.0): «Scrapbook» o el de siempre, en toda la app y para los dos ----------
+   prefs.skin = 'album-scrap' | 'clasico' (cada uno en su teléfono; el de siempre es el predeterminado). Salió de las pruebas
+   de 1.27.0–1.30.0 (solo en Inicio y solo para el dueño); los valores viejos ('album', 'album-hilo', 'album-tira', 'noche',
+   'arcilla', 'carta', 'sakura', 'cuaderno') cuentan como el de siempre. Se guarda también en el teléfono (futari-skin) para
+   pintarlo antes de que cargue la app (index.html, que tiene su propia lista). Respeta el tema claro/oscuro de Apariencia. */
+const SKINS = [['album-scrap', 'Scrapbook', '«Scrapbook»: papel kraft, cada tarjeta con su cartulina de color y washi tape, títulos a mano y un color para cada uno (rosa y menta). Tiene modo claro y oscuro (Apariencia).'],
   ['clasico', 'El de siempre', 'El diseño de siempre de Futari.']];
-const skinShared = () => !!S.settings.features?.skin?.on;
-const skinOpen = () => isOwner() || skinShared();
-const curSkin = () => { const k = profile(uid()).prefs?.skin; return SKINS.some(s => s[0] === k) && skinOpen() ? k : 'clasico'; };
+const curSkin = () => { const k = profile(uid()).prefs?.skin; return SKINS.some(s => s[0] === k) ? k : 'clasico'; };
 function putSkin(k) {
   if (k && k !== 'clasico' && SKINS.some(s => s[0] === k)) {
     document.body.dataset.skin = k;
     // Letra redondeada y letras a mano: solo se descargan con los diseños nuevos
     if (!document.getElementById('fontSkin')) document.head.insertAdjacentHTML('beforeend', '<link id="fontSkin" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600&display=swap">');
   } else delete document.body.dataset.skin;
+  themeColor();
   try { localStorage.setItem('futari-skin', k); } catch {}
 }
 export function applySkin() {
   if (!S.me) return;
-  // Hasta que lleguen los ajustes de los dos no se sabe si está compartido: no se quita lo que ya estaba
-  if (!Object.keys(S.settings.members || {}).length && !isOwner()) return;
   putSkin(curSkin());
 }
 function setSkin(k) {
   write(setDoc(ref('profiles', uid()), { prefs: { skin: k } }, { merge: true }));
   putSkin(k); renderSettings();
-  if (k !== 'clasico') toast('Míralo en Inicio ✨');
+  if (k !== 'clasico') toast('¡Listo! Toda la app en Scrapbook ✨');
 }
-{ const k = localStorage.getItem('futari-skin'); if (k && k !== 'clasico') putSkin(k); } // la letra, desde que abre
-// Administración → Pruebas: compartir los diseños con la pareja y ver cuál eligió
+{ const k = localStorage.getItem('futari-skin'); if (SKINS.some(s => s[0] === k && k !== 'clasico')) putSkin(k); } // la letra, desde que abre
+// Administración → Pruebas: qué diseño tiene puesto cada uno (ya no hay nada que compartir)
 export function skinAdminCard() {
   if (!isOwner()) return '';
-  const f = S.settings.features?.skin || {}, pn = esc(nameOf(partnerUid()) || 'tu pareja');
-  const theirs = SKINS.find(s => s[0] === profile(partnerUid()).prefs?.skin)?.[1];
-  return `<div class="glass stack" style="${f.on ? '' : 'border-color:rgba(157,123,242,.55)'}"><span class="label">${icon('spark')} Diseños nuevos (prueba en Inicio)</span>
-    <p class="small muted" style="margin:0">${SKINS.slice(0, -1).map(s => s[1]).join(' · ')}</p>
-    <label class="row" style="cursor:pointer"><span>Que ${pn} también pueda elegirlos</span><input type="checkbox" ${f.on ? 'checked' : ''} onchange="skinShare(this.checked)" aria-label="Compartir los diseños nuevos"></label>
-    <p class="tiny muted" style="margin:0">${f.on ? `${pn} los puede elegir desde el ${esc(new Date(f.at).toLocaleDateString('es', { day: 'numeric', month: 'long' }))} (Ajustes → Tu estilo → Diseño). Cada uno elige el suyo. ${pn} tiene puesto: <b>${esc(theirs || 'El de siempre')}</b>.`
-      : `🔒 Ahora solo tú ves la opción (Ajustes → Tu estilo → Diseño). ${pn} sigue con el de siempre y no ve nada.`}</p>
-    ${f.on ? '' : `<label class="check"><input type="checkbox" id="skinShareNotify" checked> Avisarle con una notificación al compartirlos</label>`}</div>`;
-}
-async function skinShare(on) {
-  const pn = nameOf(partnerUid()) || 'tu pareja';
-  if (!(await ask(on ? `¿Dejar que ${pn} pruebe los diseños nuevos? Le aparecen en Ajustes → Tu estilo → Diseño.` : `¿Volver a esconder los diseños nuevos? ${pn} vuelve al de siempre (no se borra nada).`, { ok: on ? 'Compartir' : 'Esconder' }))) return window.admRender?.();
-  const n = on && $('skinShareNotify')?.checked;
-  write(setDoc(coupleRef, { features: { skin: { on, at: Date.now(), by: uid() } } }, { merge: true }));
-  if (n) notify('news', { title: '✨ Diseños nuevos para Futari', body: 'Pruébalos en Ajustes → Tu estilo → Diseño y elige el que más te guste', url: './?open=settings', tag: 'skin-share' });
-  toast(on ? 'Listo: ya los puede probar ✨' : 'Escondido otra vez 🔒');
-  setTimeout(() => window.admRender?.(), 150);
+  const name = u => SKINS.find(s => s[0] === profile(u).prefs?.skin)?.[1] || 'El de siempre';
+  return `<div class="glass stack"><span class="label">${icon('spark')} Diseño</span>
+    <p class="small muted" style="margin:0">Tú: <b>${esc(name(uid()))}</b>${partnerUid() ? ` · ${esc(nameOf(partnerUid()))}: <b>${esc(name(partnerUid()))}</b>` : ''}. Cada uno lo elige en Ajustes → Tu estilo → Diseño.</p></div>`;
 }
 darkMQ.addEventListener?.('change', () => { if ((localStorage.getItem('nosotros-theme') || 'dark') === 'auto') applyTheme('auto'); });
 function setTheme(th) { applyTheme(th); write(setDoc(ref('profiles', uid()), { prefs: { theme: th } }, { merge: true })); }
@@ -534,4 +514,4 @@ on('ideas profiles push', () => { if ($('s-settings').classList.contains('active
 onShow('s-settings', renderSettings);
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
 onShow('s-more', renderMore);
-expose({ setSkin, skinShare, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+expose({ setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });

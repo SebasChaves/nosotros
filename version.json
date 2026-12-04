@@ -1,7 +1,8 @@
 {
-  "version": "1.34.0",
-  "notes": ["🫧 Ahora hay que bañar a su mascota: si tienen Baño, se ensucia con los días, los paseos y los juegos, y en el Baño la tallan, la enjuagan y la secan con el dedo. 🌱 Y en el Jardín tienen un huerto: siembren, riéguenlo una vez al día y cosechen comida para la despensa."],
+  "version": "1.35.0",
+  "notes": ["✂️ Diseño nuevo, Scrapbook: toda la app como un álbum de recortes (papel kraft, washi tape, títulos a mano y un color para cada uno), con modo claro y oscuro. Se elige en Ajustes → Tu estilo → Diseño; el de siempre sigue ahí."],
   "history": [
+    { "version": "1.35.0", "notes": ["✂️ Diseño nuevo, Scrapbook: toda la app como un álbum de recortes (papel kraft, washi tape, títulos a mano y un color para cada uno), con modo claro y oscuro. Se elige en Ajustes → Tu estilo → Diseño; el de siempre sigue ahí."] },
     { "version": "1.34.0", "notes": ["🫧 Ahora hay que bañar a su mascota: si tienen Baño, se ensucia con los días, los paseos y los juegos, y en el Baño la tallan, la enjuagan y la secan con el dedo. 🌱 Y en el Jardín tienen un huerto: siembren, riéguenlo una vez al día y cosechen comida para la despensa."] },
     { "version": "1.33.0", "notes": ["🏠 La casa de su mascota creció: amplíenla con un Baño, un Cuarto (ahí duerme de noche) y un Jardín con el clima de su ciudad. Con «✋ Acomodar» mueven las cosas con el dedo, las voltean o las quitan, y caben hasta 12 por cuarto. Además, más de 20 cosas nuevas en la tienda."] },
     { "version": "1.32.0", "notes": ["🎮 Cuatro juegos nuevos con su mascota: 🎈 Globos, 🥤 ¿Dónde está?, 🎵 Repite conmigo y 🍰 Torre de pastel. Están en su mascota → Juegos, dan monedas y cada uno tiene su récord."] },
