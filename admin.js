@@ -390,7 +390,10 @@ const fieldLine = (c, f) => `<div class="tiny adm-field"><span class="muted">${e
 let fWho = '', fOp = '', fCol = '', fAuto = false;
 const NOTIF_NAMES = Object.fromEntries(NOTIF_TYPES.map(([k, l]) => [k, l.split(' (')[0]]));
 const RES = { ok: 'entregado', apagado: 'lo tiene apagado', 'sin-telefono': 'sin teléfono con avisos', 'sin-configurar': 'servicio sin conectar', emulador: 'emulador (no se manda)', error: 'error de conexión' };
-const ERR_KINDS = { js: 'Código', promesa: 'Promesa', guardar: 'Guardar', escuchar: 'Sincronizar', foto: 'Foto' };
+const ERR_KINDS = { js: 'Código', promesa: 'Promesa', guardar: 'Guardar', escuchar: 'Sincronizar', foto: 'Foto', aviso: 'Aviso', consola: 'Consola', toque: 'Toque' };
+const STEP_KINDS = { toque: '👆', aviso: '💬', pregunta: '❓', hoja: '📄' };
+// Una fila de «pasos» (1.36.0): hora, pantalla, qué tocó o qué vio
+const stepRow = st => `<div class="tiny adm-step"><span class="muted num">${tm(st.at)}</span> ${STEP_KINDS[st.k] || '•'} <span class="muted">${esc(st.s || '')}${st.w ? ' · ' + esc(st.w) : ''}</span> ${esc(st.a || '')}</div>`;
 const tm = ms => new Date(ms).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 const dayLbl = ms => capital(new Date(ms).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }));
 const secs = ms => ms == null ? '—' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
@@ -403,10 +406,10 @@ function byDayList(items, row) {
   return `<ul class="list adm-log">${html}</ul>${items.length > logMore ? `<button class="btn ghost small" onclick="admMore()">Ver más (${items.length - logMore})</button>` : ''}`;
 }
 function logsHTML(ids, days) {
-  const tabs = [['acciones', 'Acciones'], ['sesiones', 'Sesiones'], ['errores', 'Errores'], ['avisos', 'Avisos'], ['respaldos', 'Respaldos'], ['rendimiento', 'Rendimiento']];
+  const tabs = [['acciones', 'Acciones'], ['pasos', 'Pasos'], ['sesiones', 'Sesiones'], ['errores', 'Errores'], ['avisos', 'Avisos'], ['respaldos', 'Respaldos'], ['rendimiento', 'Rendimiento']];
   const nav = `<div class="chips scroll">${tabs.map(([k, l]) => `<button class="chip ${sub === k ? 'on' : ''}" onclick="admSub('${k}')">${l}</button>`).join('')}</div>`;
   if (loading && !logs.key) return nav + '<p class="small muted">Cargando…</p>';
-  const body = { acciones: actionsHTML, sesiones: sessionsHTML, errores: errorsHTML, avisos: notifsHTML, respaldos: backupsHTML, rendimiento: perfHTML }[sub](ids, days);
+  const body = { acciones: actionsHTML, pasos: stepsHTML, sesiones: sessionsHTML, errores: errorsHTML, avisos: notifsHTML, respaldos: backupsHTML, rendimiento: perfHTML }[sub](ids, days);
   return nav + body;
 }
 function actionsHTML(ids) {
@@ -454,6 +457,14 @@ function actRow(x) {
     ${x.d || x.v ? `<div class="tiny muted">${esc([x.d, x.v && 'v' + vlabel(x.v)].filter(Boolean).join(' · '))}${x.auto ? ' · automático' : ''}</div>` : ''}</li>`;
 }
 /* Sesiones: cada ingreso con su duración, las pantallas que abrió y lo que hizo en ese rato */
+/* Pasos (1.36.0): qué tocó cada uno, qué mensajes vio y qué contestó, hora por hora (tracking.js, «steps» de cada día) */
+function stepsHTML(ids) {
+  const all = logs.actions.flatMap(a => (a.steps || []).map(x => ({ ...x, uid: a.uid }))).filter(x => !fWho || x.uid === fWho).sort((a, b) => b.at - a.at);
+  const who = `<div class="chips scroll"><button class="chip ${!fWho ? 'on' : ''}" onclick="admF('who','')">Los dos</button>${ids.map(id => `<button class="chip ${fWho === id ? 'on' : ''}" onclick="admF('who','${id}')">${esc(nameOf(id))}</button>`).join('')}</div>`;
+  return `<div class="glass stack"><span class="label">Pasos</span>${who}
+    <p class="tiny muted" style="margin:0">👆 lo que tocó (el botón, nunca lo que escribe) · 💬 mensajes que le salieron · ❓ qué contestó en las preguntas · 📄 hojas que abrió. Se suben con las acciones cada 5 minutos o al salir de la app.</p>
+    ${all.length ? byDayList(all.slice(0, logMore * 4), x => `<li style="display:block"><div class="tiny"><b>${esc(nameOf(x.uid))}</b></div>${stepRow(x)}</li>`) : '<p class="small muted" style="margin:0">Todavía no hay pasos anotados (empezaron en la 1.36.0).</p>'}</div>`;
+}
 function sessionsHTML(ids) {
   const acts = allActs();
   const list = visits.filter(v => !fWho || v.uid === fWho);
@@ -480,10 +491,11 @@ function errorsHTML() {
     <div class="small" style="margin-top:4px;word-break:break-word">${esc(e.message)}</div>
     <div class="tiny muted">${esc(nameOf(e.uid))} · ${esc((e.screen || '').replace(/^s-/, ''))}${e.where ? ' · ' + esc(e.where) : ''} · ${esc([e.model || e.os, e.browser, e.app && 'v' + vlabel(e.app)].filter(Boolean).join(' · '))}</div>
     ${e.trail?.length ? `<div class="tiny muted">Venía de: ${esc(e.trail.join(' → '))}</div>` : ''}
+    ${e.taps?.length ? `<details><summary class="tiny muted">Lo que hizo antes (${e.taps.length})</summary><div class="adm-steps">${[...e.taps].reverse().map(stepRow).join('')}</div></details>` : ''}
     ${e.stack ? `<details><summary class="tiny muted">Detalle técnico</summary><pre class="adm-pre">${esc(e.stack)}</pre></details>` : ''}</li>`);
   return `<div class="glass stack"><span class="label">Errores · últimos ${errors.length}</span>
       <div class="chips">${Object.entries(kinds).map(([k, n]) => `<span class="chip" style="cursor:default">${esc(ERR_KINDS[k] || k)} · ${n}</span>`).join('')}</div>
-      <p class="tiny muted" style="margin:0">Código = error del programa · Guardar = Firebase no guardó · Sincronizar = falló la conexión en vivo · Foto = no se pudo abrir una foto. Si se repite, se suma (×).</p>
+      <p class="tiny muted" style="margin:0">Código = error del programa · Guardar = Firebase no guardó · Sincronizar = falló la conexión en vivo · Foto = no se pudo abrir una foto · Aviso = la app no dejó hacer algo · Consola = error escrito en la consola · Toque = tocó un botón y no pasó nada, o algo lo tapaba. Si se repite, se suma (×). «Lo que hizo antes» = sus últimos pasos.</p>
       ${list}<button class="btn ghost small" onclick="admClearErrors()">Borrar errores</button></div>`;
 }
 function notifsHTML(ids) {

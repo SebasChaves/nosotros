@@ -19,7 +19,7 @@
 //   place { <cuarto>: { <cosa>: [dx, dy, volteada 0|1] } } (lo acomodado; la Sala, mientras nadie la acomode, usa wear) }
 // Monedas = 10 por cada día que comió (los dos hicieron algo) + bonus − spent (son de los dos).
 import { setDoc, updateDoc, increment, deleteField } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
+import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, warn, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
          plural, uid, celebrate, go, ask, fmtMoney, gateOn, weekKey } from './core.js';
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
@@ -206,8 +206,12 @@ function petScene(p, size = '', room = curRoom(p)) {
 }
 const roomNav = p => `<div class="chips scroll pet-rooms">${HOUSE.map(([k, e, n]) => hasRoom(p, k)
   ? `<button class="chip ${curRoom(p) === k ? 'on' : ''}" onclick="petRoom('${k}')">${e} ${n}</button>`
-  : `<button class="chip locked" onclick="petShop('casa')" aria-label="${n}: ampliar la casa">🔒 ${n}</button>`).join('')}</div>`;
-function petRoom(k) { roomSel = k; render(); }
+  : `<button class="chip locked" onclick="petBuyRoom('${k}')" aria-label="${n}: ampliar la casa">🔒 ${n}</button>`).join('')}</div>`;
+function petRoom(k) {
+  const p = pet(); if (!hasRoom(p, k)) { warn(`Cuarto sin comprar: ${k}`, 'pet: petRoom'); return petBuyRoom(k); }
+  roomSel = k; render();
+  if (curRoom(p) !== k) warn(`No cambió de cuarto: pidió ${k}, quedó ${curRoom(p)}`, 'pet: petRoom');
+}
 const NEEDS = [['food', '🍖', 'Comida'], ['love', '💕', 'Cariño'], ['fun', '🎈', 'Diversión'], ['clean', '🫧', 'Limpieza']];
 const barsHTML = p => `<div class="pet-needs ${hasBath(p) ? 'four' : ''}">${NEEDS.filter(([k]) => k !== 'clean' || hasBath(p)).map(([k, e, l]) => { const v = need(k, p); return `<div class="pn" title="${l}: ${v}%"><span aria-hidden="true">${e}</span><div class="pn-bar ${v < 25 ? 'low' : ''}" role="progressbar" aria-label="${l}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v}%"></i></div></div>`; }).join('')}</div>`;
 function statusText(p) {
@@ -474,7 +478,7 @@ const houseShopHTML = p => `<span class="label">🏠 Ampliar la casa</span><p cl
 async function petBuyRoom(k) {
   const p = pet(), r = HOUSE.find(h => h[0] === k); if (!p || !r || hasRoom(p, k)) return;
   const money = coins(p);
-  if (money < r[3]) return toast(`Les faltan ${r[3] - money} 🪙 para ${laRoom(k).toLowerCase()}. ¡Cuídenlo, jueguen y cumplan misiones!`);
+  if (money < r[3]) return warn(`Sin monedas para ${k}: tienen ${money}`, 'pet: petBuyRoom'), toast(`Les faltan ${r[3] - money} 🪙 para ${laRoom(k).toLowerCase()}. ¡Cuídenlo, jueguen y cumplan misiones!`);
   if (!(await ask(`¿Ampliar la casa con ${laRoom(k).toLowerCase()} por ${r[3]} 🪙? Quedarían ${money - r[3]} 🪙.`, { ok: 'Ampliar' }))) return;
   upd({ spent: increment(r[3]), [`house.${k}`]: Date.now(), lastBuy: { id: 'casa-' + k, by: uid(), at: Date.now() }, ...(k === 'bano' ? setNeed('clean', 100) : {}) });
   roomSel = k; tab = 'casita'; slotSel = 'adornos';
@@ -590,7 +594,7 @@ function petSow(i, id) {
 /* ---------- 🫧 Bañarlo (1.34.0, en el Baño): tallar con el dedo, enjuagar con la regadera y secar con la toalla ---------- */
 let bathing = false;
 function petBath() {
-  const p = pet(); if (!p?.hatchedAt || bathing || !hasBath(p)) return;
+  const p = pet(); if (!p?.hatchedAt || bathing || !hasBath(p)) return warn(bathing ? 'Baño ya abierto' : 'Bañar sin Baño o sin mascota', 'pet: petBath');
   if (isAway(p)) return toast(`${cap(petLabel(p))} está de paseo 🎒`);
   if (need('clean', p) >= 95) return say('¡Ya estoy limpiecito! ✨');
   bathing = true;
@@ -663,7 +667,7 @@ function petBath() {
 /* ---------- ✋ Acomodar (1.33.0): mover con el dedo, voltear, quitar y agregar; se guarda al tocar «Listo» ---------- */
 let ed = null;
 function petArrange() {
-  const p = pet(); if (!p?.hatchedAt || ed) return;
+  const p = pet(); if (!p?.hatchedAt || ed) return warn(ed ? 'Acomodar ya estaba abierto' : 'Acomodar sin mascota', 'pet: petArrange');
   const room = curRoom(p), orig = decoFor(p, room);
   ed = { room, items: orig.map(d => ({ ...d })), orig, sel: null };
   const el = document.createElement('div');

@@ -848,6 +848,9 @@ svg [style*="transform-origin"] { transform-box: view-box; }
 .pet-game-ic { font-size: 30px; line-height: 1; }
 .pet-game .grow { flex: 1; min-width: 0; }
 
+.adm-steps { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.adm-step { padding: 2px 0; word-break: break-word; line-height: 1.35; }
+
 /* Casa de la mascota (pet.js, 1.33.0): cuartos y «Acomodar» */
 .pet-rooms { margin-top: -2px; }
 .pet-rooms .chip.locked { opacity: .6; }

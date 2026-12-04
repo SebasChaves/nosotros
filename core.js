@@ -21,6 +21,7 @@ export const icon = (name, cls = 'ic') => `<svg class="${cls}" aria-hidden="true
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function toast(msg) {
+  logHooks.trail?.('aviso', msg); // bitácora: qué mensajes vio (tracking.js)
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200);
 }
@@ -40,7 +41,7 @@ export function ask(message, opts = {}) {
       <div class="grid2"><button class="btn ghost" data-v="0">${esc(cancel)}</button><button class="btn ${danger ? 'danger' : ''}" data-v="1">${esc(ok)}</button></div></div>`;
     let closed = false;
     const done = v => {
-      if (closed) return; closed = true;
+      if (closed) return; closed = true; logHooks.trail?.('pregunta', `${message} → ${v ? ok : cancel}`);
       document.removeEventListener('keydown', key, true); el.classList.add('out'); setTimeout(() => { el.remove(); syncBack(); }, 160);
       prev?.focus?.({ preventScroll: true }); resolve(v);
     };
@@ -86,6 +87,7 @@ export function softDelete(name, id, label, { private: priv = false, photos = []
 
 export function openSheet(html) {
   $('sheetBody').innerHTML = html;
+  logHooks.trail?.('hoja', $('sheetBody').querySelector('h2, h3, .label')?.textContent || '');
   const p = $('sheet').querySelector('.panel'); p.style.transform = p.style.transition = ''; p.scrollTop = 0;
   $('sheet').classList.add('show'); syncBack();
 }
@@ -530,7 +532,7 @@ export function placeTabPill() {
   if (on) pill.style.transform = `translateX(${on.offsetLeft}px)`;
 }
 export function go(id) {
-  const s = $(id); if (!s) return;
+  const s = $(id); if (!s) return warn(`Pantalla que no existe: ${id}`, 'core: go');
   const old = document.querySelector('.screen.active');
   if (old === s) { window.scrollTo(0, 0); showHooks[id]?.(); return; }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -618,6 +620,8 @@ export const newPrivRef = name => doc(privCol(name));
 // así que no se espera al servidor (funciona también sin internet).
 // Bitácoras de Administración: tracking.js pone aquí sus funciones (error, screen, perf, photo) para no importarse en círculo.
 export const logHooks = {};
+// Bitácora (1.36.0): algo que la app no dejó hacer o salió raro, sin ser error del código. warn('Cuarto sin comprar', 'pet: petRoom', { kind })
+export const warn = (message, where, extra) => logHooks.warn?.(message, where, extra);
 export const write = p => p.catch(err => {
   console.error(err);
   logHooks.error?.(err?.message || String(err), 'guardar', { kind: 'guardar', code: err?.code, stack: err?.stack });

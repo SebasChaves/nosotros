@@ -88,11 +88,71 @@ export function logError(message, where, extra = {}) {
   setDoc(r, { uid: S.me.uid, at: Date.now(), message: String(message).slice(0, 300), where: String(where || '').slice(0, 200),
     screen: document.querySelector('.screen.active')?.id || '', os: dv.os, browser: dv.browser, model: dv.model, app: dv.app,
     kind: extra.kind || 'js', code: String(extra.code || ''), stack: String(extra.stack || '').slice(0, 800), trail: [...trail],
-    online: navigator.onLine, count: 1 }).catch(() => {});
+    taps: steps.slice(-15), online: navigator.onLine, count: 1 }).catch(() => {});
 }
+// Algo que la app no dejó hacer o que salió raro, sin ser un error del código (kind «aviso»). Ej.: logWarn('Cuarto sin comprar', 'pet: petRoom')
+export const logWarn = (message, where, extra = {}) => logError(message, where, { kind: 'aviso', ...extra });
 logHooks.error = logError;
+logHooks.warn = logWarn;
 addEventListener('error', e => logError(e.message, `${e.filename?.split('/').pop() || ''}:${e.lineno || ''}`, { stack: e.error?.stack }));
 addEventListener('unhandledrejection', e => logError(e.reason?.message || e.reason, 'promesa', { kind: 'promesa', code: e.reason?.code, stack: e.reason?.stack }));
+// Lo que el código (o Firebase) escribe en la consola como error también se anota (kind «consola»)
+{
+  const ce = console.error.bind(console);
+  console.error = (...a) => {
+    // Los errores de guardar ya los anota write() (core.js) con su código
+    try { if (a[0]?.code && a[0]?.name === 'FirebaseError') return ce(...a);
+      const m = a.map(x => x instanceof Error ? x.message : typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch { return String(x); } })()).join(' ');
+      logError(m.slice(0, 300), 'consola', { kind: 'consola', stack: a.find(x => x?.stack)?.stack }); } catch {}
+    ce(...a);
+  };
+}
+
+/* ---------- Pasos (1.36.0): qué tocó, qué mensajes vio y qué contestó ----------
+   En memoria van los últimos 40 (se adjuntan a cada error como «taps») y se suben con las acciones del día en
+   "actions/<día>_<uid>".steps (como mucho 500 por sesión). Cada paso: { at, s: pantalla, k: tipo, a: qué }.
+   k: toque (el onclick del botón o su nombre, nunca lo que se escribe en los campos), aviso (mensaje que salió abajo),
+   pregunta (la ventana de confirmación y qué contestó), hoja (título de la hoja que se abrió).
+   Además: «toque sin efecto» = tocó un botón y en 0,9 s no cambió nada en la pantalla; «toque tapado» = tocó encima de un
+   botón pero el toque lo agarró otra cosa que estaba encima. Los dos se anotan como error (kind «toque») para encontrarlos. */
+const steps = []; let stepsQ = [], stepsSent = 0;
+const curScreen = () => (document.querySelector('.screen.active')?.id || '').replace(/^s-/, '');
+function addStep(k, a, extra = {}) {
+  if (!S.me) return;
+  const st = { at: Date.now(), s: curScreen(), k, a: String(a || '').replace(/\s+/g, ' ').trim().slice(0, 90), ...extra };
+  steps.push(st); if (steps.length > 40) steps.shift();
+  if (stepsSent < 500) { stepsQ.push(st); stepsSent++; }
+}
+logHooks.trail = addStep;
+const CLICKABLE = 'button, [onclick], a[href], [role=button], .chip, label, input[type=checkbox], select, summary';
+const tapName = el => {
+  const oc = el.getAttribute?.('onclick');
+  if (oc) return oc;
+  const l = el.getAttribute?.('aria-label') || (el.matches('input, select') ? `${el.tagName.toLowerCase()} ${el.id || el.name || ''}` : el.textContent);
+  return `«${String(l || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 40)}»`;
+};
+addEventListener('click', e => {
+  if (!S.me) return;
+  const el = e.target.closest?.(CLICKABLE);
+  if (!el) {
+    // ¿Había un botón debajo del dedo que no recibió el toque? (algo transparente encima)
+    const under = document.elementsFromPoint?.(e.clientX, e.clientY)?.find(x => x.matches?.('button, [onclick]'));
+    if (under && e.clientX + e.clientY > 0) {
+      const top = e.target, desc = `${top.tagName?.toLowerCase()}${top.id ? '#' + top.id : ''}${top.classList?.length ? '.' + [...top.classList].slice(0, 3).join('.') : ''}`;
+      addStep('toque', `(tapado por ${desc}) ${tapName(under)}`);
+      logError(`Toque tapado: ${tapName(under).slice(0, 80)}`, desc.slice(0, 80), { kind: 'toque' });
+    }
+    return;
+  }
+  const dlg = el.closest('.dialog, .sheet');
+  addStep('toque', tapName(el), dlg ? { w: dlg.classList.contains('sheet') ? 'hoja' : 'ventana' } : {});
+  // ¿Cambió algo? Si en 0,9 s no se movió nada en la pantalla, se anota
+  if (!el.matches('button, [onclick], .chip') || el.disabled || el.matches('input, select, label')) return;
+  let n = 0; const mo = new MutationObserver(l => { n += l.length; });
+  mo.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  const url = location.href, y = scrollY;
+  setTimeout(() => { mo.disconnect(); if (!n && location.href === url && Math.abs(scrollY - y) < 5) logError(`Toque sin efecto: ${tapName(el).slice(0, 80)}`, curScreen(), { kind: 'toque' }); }, 900);
+}, true);
 
 // Al volver a la app después de un rato cuenta como nuevo ingreso
 document.addEventListener('visibilitychange', () => { if (!document.hidden) logVisit(); });
@@ -207,15 +267,19 @@ logHooks.deleted = (name, id, undone) => {
   addAct(name, id, 'u', { t: titleOf(prev[`${name}/${id}`]) });
 };
 function actionsWrite() {
-  if (!S.me || !acts.length) return [];
-  const byDay = {};
+  if (!S.me || (!acts.length && !stepsQ.length)) return [];
+  const byDay = {}, stepDay = {};
   for (const a of acts) (byDay[dayKey(new Date(a.at))] ||= []).push(a);
-  acts = [];
+  for (const st of stepsQ) { const d = dayKey(new Date(st.at)); (stepDay[d] ||= []).push(st); byDay[d] ||= []; }
+  acts = []; stepsQ = [];
   return Object.entries(byDay).map(([day, list]) => {
     const cnt = {};
     for (const a of list) if ('aed'.includes(a.o) && !a.auto) (cnt[a.c] ||= {})[a.o] = (cnt[a.c][a.o] || 0) + 1;
     const n = Object.fromEntries(Object.entries(cnt).map(([c, ops]) => [c, Object.fromEntries(Object.entries(ops).map(([o, v]) => [o, increment(v)]))]));
-    return setDoc(logRef('actions', `${day}_${S.me.uid}`), { uid: S.me.uid, day, n, log: arrayUnion(...list) }, { merge: true }).catch(() => {});
+    const data = { uid: S.me.uid, day, n };
+    if (list.length) data.log = arrayUnion(...list);
+    if (stepDay[day]?.length) data.steps = arrayUnion(...stepDay[day]);
+    return setDoc(logRef('actions', `${day}_${S.me.uid}`), data, { merge: true }).catch(() => {});
   });
 }
 function flushActions() { actionsWrite(); }

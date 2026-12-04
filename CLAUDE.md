@@ -45,7 +45,7 @@ claro y oscuro, y es para los dos. «El de siempre» sigue siendo el predetermin
 revísalas también con Scrapbook** (claro y oscuro): usa las variables de siempre, así que casi todo se adapta solo. Ver
 docs/ARQUITECTURA.md.
 
-**Bitácoras** (Administración → 📒 Bitácoras): sus mejoras no se anuncian en `version.json` ni en la guía (en
+**Bitácoras** (Administración → 📒 Bitácoras; antes de corregir un error que reporta el dueño, pídele que revise ahí Errores y Pasos, y en código nuevo usa `warn()` de core.js en los `return` que no hacen nada): sus mejoras no se anuncian en `version.json` ni en la guía (en
 Novedades salen como «Mejoras y arreglos»). Lo que se guarda sí va siempre en el aviso de Ajustes (regla 7).
 
 ## Reglas que no se rompen
