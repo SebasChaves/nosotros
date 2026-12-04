@@ -23,7 +23,7 @@ import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, warn, ope
          plural, uid, celebrate, go, ask, fmtMoney, gateOn, weekKey } from './core.js';
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
-import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, MOVE, plotSVG } from './pet-art.js';
+import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, plotSVG, clampDeco, decoTransform, isWallSlot, WALL_K } from './pet-art.js';
 import { FOODS, SEEDS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
 import { GAMES, playGame } from './pet-games.js';
 import { arrowsVisible, arrowsWrapped } from './arrows.js';
@@ -173,7 +173,7 @@ function look(p) {
 }
 /* ---------- Casa (1.33.0): cuartos y lo acomodado ---------- */
 let roomSel = null; // cuarto que se está viendo (null = donde está: de noche duerme en el Cuarto si lo tienen)
-const ROOM_MAX = 12;
+const ROOM_MAX = 16; // 1.37.0: el cuarto es más profundo (antes 12)
 const hasRoom = (p, r) => r === 'sala' || !!p?.house?.[r];
 const roomName = r => HOUSE.find(h => h[0] === r)?.[2] || 'Sala';
 const laRoom = r => r === 'sala' ? 'la Sala' : `el ${roomName(r)}`;
@@ -188,7 +188,7 @@ function decoFor(p, room) {
   return room === 'sala' ? DECO_SLOTS.map(k => p?.wear?.[k]).filter(Boolean).map(id => ({ id, dx: 0, dy: 0, f: false })) : [];
 }
 const placeObj = list => Object.fromEntries(list.map(d => [d.id, [Math.round(d.dx), Math.round(d.dy), d.f ? 1 : 0]]));
-const clampMove = (it, dx, dy) => { const m = MOVE[it.slot] || MOVE.juguete; return [Math.max(m.x[0], Math.min(m.x[1], dx)), Math.max(m.y[0], Math.min(m.y[1], dy))]; };
+const clampMove = (it, dx, dy) => clampDeco(it.slot, dx, dy);
 // Al agregar algo, si ya hay otra cosa de su mismo lugar, se corre un poco para que no queden encimadas
 function newSpot(it, list) {
   const n = list.filter(d => ITEMS.find(i => i.id === d.id)?.slot === it.slot).length;
@@ -704,10 +704,11 @@ function petArrange() {
   });
   stage.addEventListener('pointermove', e => {
     if (!drag) return; const q = pt(e), d = drag.d, it = item(d.id);
-    [d.dx, d.dy] = clampMove(it, drag.dx0 + q.x - drag.x0, drag.dy0 + q.y - drag.y0);
+    // Lo de la pared está dentro de la pared del fondo, que se ve más chica (WALL_K): el dedo lo mueve igual que se ve
+    const k = isWallSlot(it.slot) ? WALL_K : 1;
+    [d.dx, d.dy] = clampMove(it, drag.dx0 + (q.x - drag.x0) / k, drag.dy0 + (q.y - drag.y0) / k);
     drag.moved = true;
-    const m = MOVE[it.slot] || MOVE.juguete;
-    drag.g?.setAttribute('transform', `translate(${d.dx} ${d.dy})${d.f ? ` translate(${2 * m.cx} 0) scale(-1 1)` : ''}`);
+    drag.g?.setAttribute('transform', decoTransform(d));
   });
   const up = () => { if (drag?.moved) { navigator.vibrate?.(8); draw(); } drag = null; };
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);

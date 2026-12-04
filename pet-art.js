@@ -143,9 +143,29 @@ export const HOUSE = [['sala', '🛋️', 'Sala', 0], ['bano', '🛁', 'Baño', 
 // categoría; al moverla se guarda cuánto se corrió (dx, dy) y si está volteada (f). cx = centro para voltearla; x/y = hasta dónde
 // se puede correr (los cuadros por la pared, lo del techo arriba, lo demás por el piso).
 export const DECO_SLOTS = ['cuadro', 'techo', 'izq', 'der', 'juguete'];
-export const MOVE = { cuadro: { cx: 41, x: [-36, 136], y: [-26, 64] }, techo: { cx: 100, x: [-70, 70], y: [0, 26] }, izq: { cx: 28, x: [-22, 150], y: [-14, 8] },
-  der: { cx: 172, x: [-150, 22], y: [-14, 8] }, juguete: { cx: 44, x: [-38, 146], y: [-32, 4] } };
+// 1.37.0: el piso es más profundo, así que lo del piso se puede llevar más al fondo (y ahí se ve más chico)
+export const MOVE = { cuadro: { cx: 41, x: [-36, 136], y: [-26, 64] }, techo: { cx: 100, x: [-70, 70], y: [0, 26] }, izq: { cx: 28, x: [-22, 150], y: [-56, 8] },
+  der: { cx: 172, x: [-150, 22], y: [-56, 8] }, juguete: { cx: 44, x: [-38, 146], y: [-72, 4] } };
 const BOTTOM = { izq: 186, der: 186, juguete: 193 };
+const WALL_SLOTS = ['cuadro', 'techo'];
+export const isWallSlot = slot => WALL_SLOTS.includes(slot);
+// Dentro de los límites de su lugar y, en el piso, sin salirse hacia las paredes de los lados (al fondo el piso es más angosto)
+export function clampDeco(slot, dx, dy) {
+  const m = MOVE[slot] || MOVE.juguete;
+  dx = Math.max(m.x[0], Math.min(m.x[1], dx)); dy = Math.max(m.y[0], Math.min(m.y[1], dy));
+  const b = BOTTOM[slot];
+  if (b != null) { const hw = SIDE * (b + dy - VY) / (FB - VY) - 12, x = m.cx + dx; if (x < VX - hw) dx = VX - hw - m.cx; if (x > VX + hw) dx = VX + hw - m.cx; }
+  return [dx, dy];
+}
+// Tamaño según qué tan al fondo está (lo de la pared ya se achica con la pared)
+const depthK = (y, b) => Math.max(.5, Math.min(1.06, 1 + ((y - VY) / (b - VY) - 1) * .85));
+export function decoTransform(d) {
+  const it = ITEM_BY[d.id], m = MOVE[it?.slot] || MOVE.juguete, b = BOTTOM[it?.slot];
+  let t = `translate(${d.dx || 0} ${d.dy || 0})`;
+  if (b != null) { const k = depthK(b + (d.dy || 0), b); if (Math.abs(k - 1) > .004) t += ` translate(${m.cx} ${b}) scale(${k.toFixed(3)}) translate(${-m.cx} ${-b})`; }
+  if (d.f) t += ` translate(${2 * m.cx} 0) scale(-1 1)`;
+  return t;
+}
 // Antes (hasta 1.23) los muebles iban todos en «room»: a qué lugar de la casita pasa cada uno
 export const LEGACY_ROOM = { cojin: 'cama', planta: 'izq', globos: 'der', luces: 'techo' };
 
@@ -488,36 +508,104 @@ const skyOf = (time, weather) => {
   const w = weatherKind(weather?.code), gray = time !== 'noche' && (w === 'nubes' || w === 'lluvia' || w === 'tormenta' || w === 'niebla');
   return { top: gray ? '#9DB2C6' : sky[0], bottom: gray ? '#C4D3E0' : sky[1], w, gray };
 };
-function roomBack(room, { pared, piso, time, weather, xmas }) {
-  if (room === 'jardin') {
-    const k = skyOf(time, weather), id = 'sk' + (++uidN);
-    let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.top}"/><stop offset="1" stop-color="${k.bottom}"/></linearGradient></defs><rect width="200" height="152" fill="url(#${id})"/>`;
-    if (time === 'noche') s += `<circle cx="150" cy="34" r="12" fill="#FFF3C4"/><circle cx="156" cy="30" r="11" fill="#2A1F58"/>` + [[30, 20], [70, 40], [110, 18], [180, 60], [50, 70], [130, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#fff"/>`).join('');
-    else if (!k.gray) s += `<circle cx="160" cy="${time === 'tarde' ? 70 : 34}" r="14" fill="#FFE07A"/>`;
-    if (k.gray || k.w === 'nubes') s += [[40, 34], [110, 24], [80, 60]].map(([x, y]) => `<g fill="#fff" opacity=".9"><ellipse cx="${x}" cy="${y}" rx="18" ry="7"/><ellipse cx="${x + 10}" cy="${y - 5}" rx="11" ry="8"/></g>`).join('');
-    if (k.w === 'lluvia' || k.w === 'tormenta') s += `<g class="pa-rain">${[...Array(14)].map((_, i) => `<path d="M${(i * 31) % 200 + 6} ${20 + (i * 23) % 100} l -3 8" stroke="#5B8CC9" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>`;
-    if (k.w === 'nieve' || xmas) s += `<g class="pa-snowfall">${[...Array(16)].map((_, i) => `<circle cx="${(i * 37) % 200 + 4}" cy="${16 + (i * 29) % 120}" r="1.8" fill="#fff"/>`).join('')}</g>`;
-    s += `<path d="M0 118 q 50 -34 100 -8 t 100 -12 V152 H0 Z" fill="#A8DC8E"/><path d="M0 132 q 60 -16 120 -2 t 80 -6 V152 H0 Z" fill="#8FCF6E"/>`;
-    s += [...Array(11)].map((_, i) => `<path d="M${i * 20 + 4} 152 V124 l 4 -5 l 4 5 V152" fill="#FFF8EC" stroke="#D8C8B4" stroke-width="1"/>`).join('') + `<path d="M0 132 H200 M0 144 H200" stroke="#FFF8EC" stroke-width="3"/>`;
-    return s + floorSVG('cesped');
+/* ---------- 1.37.0: el cuarto en perspectiva (más profundo y en 3D) ----------
+   La pared del fondo se dibuja como siempre (200 × 152) pero achicada y más atrás (K3); alrededor quedan el techo, las paredes
+   de los lados y el piso, que se van juntando hacia el punto de fuga (VX, VY). El piso y sus dibujos salen de fp(u, z):
+   u = 0..1 a lo ancho del borde del fondo, z = 1 en el fondo … ZF al frente (y = 200); z parejo = filas parejas de verdad.
+   La mascota, la cama, la alfombra y lo del piso siguen en sus mismas coordenadas: lo acomodado no se mueve. */
+const K3 = .72, WX = 28, WY = 6, VX = 100, VY = 60, FB = WY + 152 * K3, SIDE = VX - WX, ZF = (FB - VY) / (200 - VY);
+export const WALL_K = K3;
+const fp = (u, z) => [VX + (WX + 2 * SIDE * u - VX) / z, VY + (FB - VY) / z];
+const P = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+const quad = (u0, u1, z0, z1) => `M${P(fp(u0, z0))} L${P(fp(u1, z0))} L${P(fp(u1, z1))} L${P(fp(u0, z1))} Z`;
+const zRow = (i, n) => 1 - (1 - ZF) * i / n;
+const wallG = inner => `<g transform="translate(${WX} ${WY}) scale(${K3})">${inner}</g>`;
+// y en la pared del lado (x = 0 o 200) de una línea que en la esquina del fondo está a la altura y
+const ext = y => VY + (y - VY) * VX / SIDE;
+const sidePts = (a, b, r) => { const x0 = r ? 200 - WX : WX, x1 = r ? 200 : 0; return `${x0},${a.toFixed(1)} ${x1},${ext(a).toFixed(1)} ${x1},${ext(b).toFixed(1)} ${x0},${b.toFixed(1)}`; };
+function floor3D(id) {
+  const c = FLOOR[id] || (id === 'banoTiles' ? '#F4FAFF' : FLOOR['']), g = 'fs' + (++uidN), U = [-8, 16];
+  let s = `<rect y="${FB - 1}" width="200" height="${201 - FB}" fill="${c}"/>`;
+  const lines = (n, col, w, rows = 0) => { let p = ''; for (let i = U[0] * n / 8; i <= U[1] * n / 8; i++) p += `M${P(fp(i / n, 1))} L${P(fp(i / n, ZF))} `;
+    for (let r = 1; r <= rows; r++) { const z = zRow(r, rows); p += `M${P(fp(-8, z))} L${P(fp(9, z))} `; } return `<path d="${p}" stroke="${col}" stroke-width="${w}" fill="none"/>`; };
+  const cells = (n, rows, col) => { let p = ''; for (let r = 0; r < rows; r++) for (let i = -n * 2; i < n * 3; i++) if ((i + r) % 2 === 0) p += quad(i / n, (i + 1) / n, zRow(r, rows), zRow(r + 1, rows)) + ' '; return `<path d="${p}" fill="${col}"/>`; };
+  if (!id) {
+    s += lines(7, '#C4915F', 1.3, 0);
+    let p = ''; for (let r = 1; r <= 6; r++) { const z = zRow(r, 6); for (let i = -14; i < 22; i++) if ((i + r) % 3 === 0) p += `M${P(fp(i / 7, z))} L${P(fp((i + 1) / 7, z))} `; }
+    s += `<path d="${p}" stroke="#C4915F" stroke-width="1.2" fill="none"/>`;
   }
-  let s = '';
-  if (pared) s += wallSVG(pared);
-  else if (room === 'bano') { s += `<rect width="200" height="152" fill="#E4F4F8"/><rect y="74" width="200" height="78" fill="#CFEAF2"/>` + [...Array(13)].map((_, i) => `<path d="M${i * 16} 74 V152" stroke="#fff" stroke-width="1.2"/>`).join('') + [0, 1, 2, 3, 4].map(i => `<path d="M0 ${74 + i * 16} H200" stroke="#fff" stroke-width="1.2"/>`).join('') + `<rect y="70" width="200" height="5" fill="#9FD3E3"/>`; }
-  else if (room === 'cuarto') { s += `<rect width="200" height="152" fill="#EEE6FF"/>` + [...Array(24)].map((_, i) => `<circle cx="${(i % 6) * 34 + 14 + (Math.floor(i / 6) % 2) * 17}" cy="${Math.floor(i / 6) * 26 + 14}" r="1.6" fill="#D6C7FA"/>`).join('') + `<rect y="112" width="200" height="40" fill="#DCCFF7"/><rect y="110" width="200" height="4" fill="#C8B6F2"/>`; }
-  if (piso) s += floorSVG(piso);
-  else if (room === 'bano') { s += `<rect y="150" width="200" height="50" fill="#F4FAFF"/>`; for (let r = 0; r < 4; r++) for (let c = 0; c < 15; c++) if ((r + c) % 2) s += `<rect x="${c * 14}" y="${150 + r * 13}" width="14" height="13" fill="#CDE7F2"/>`; s += `<rect y="148" width="200" height="5" fill="#fff" opacity=".55"/>`; }
-  else s += floorSVG('');
-  if (room === 'bano') {
-    const k = skyOf(time, weather);
-    s += `<circle cx="158" cy="40" r="17" fill="${k.top}"/><circle cx="158" cy="40" r="17" fill="#fff" opacity=".35"/><circle cx="158" cy="40" r="17" fill="none" stroke="#fff" stroke-width="4"/><path d="M141 40 H175 M158 23 V57" stroke="#fff" stroke-width="2.5"/>`;
-    s += `<ellipse cx="42" cy="48" rx="15" ry="19" fill="#D7F0FF" stroke="#B48A64" stroke-width="3"/><path d="M34 40 l 6 -5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
-    s += `<rect x="36" y="112" width="12" height="40" fill="#fff" stroke="#9DB4C8" stroke-width="1.6"/><path d="M20 98 h 44 q 0 16 -22 16 q -22 0 -22 -16 z" fill="#fff" stroke="#9DB4C8" stroke-width="2"/><path d="M42 98 v -8 h 8" stroke="#9AA4B8" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
-    s += `<rect x="126" y="150" width="72" height="34" rx="10" fill="#fff" stroke="#9DB4C8" stroke-width="2"/><rect x="122" y="146" width="80" height="8" rx="4" fill="#F4FAFF" stroke="#9DB4C8" stroke-width="2"/><path d="M134 184 v 6 M190 184 v 6" stroke="#E0A000" stroke-width="3" stroke-linecap="round"/><path d="M190 146 v -18 h -10" stroke="#9AA4B8" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+  if (id === 'baldosa') s += lines(8, '#D3CEDC', 1.2, 5);
+  if (id === 'tablero') s += cells(8, 5, '#3B3346');
+  if (id === 'banoTiles') s += cells(10, 6, '#CDE7F2');
+  if (id === 'alfombrado') s += lines(14, 'rgba(255,255,255,.12)', 1, 0);
+  if (id === 'cesped') {
+    let p = ''; for (let i = -8; i < 16; i += 2) p += quad(i / 6, (i + 1) / 6, 1, ZF) + ' ';
+    s += `<path d="${p}" fill="#76BC58" opacity=".45"/>` + [...Array(30)].map((_, i) => { const z = ZF + ((i * 53) % 100) / 100 * (1 - ZF) * .8, [x, y] = fp(((i * 37) % 100) / 100 * 1.6 - .3, z), k = ZF / z;
+      return `<path d="M${(x - 2 * k).toFixed(1)} ${y.toFixed(1)} l ${(2 * k).toFixed(2)} ${(-8 * k).toFixed(1)} l ${(2 * k).toFixed(2)} ${(8 * k).toFixed(1)}" fill="#6FB552"/>`; }).join('');
   }
-  if (room === 'cuarto') s += windowSVG({ time, weather, wear: {}, xmas });
-  return s;
+  if (id === 'arena') s += [...Array(34)].map((_, i) => { const z = ZF + ((i * 53) % 100) / 100 * (1 - ZF), [x, y] = fp(((i * 37) % 100) / 100 * 1.8 - .4, z); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1.3 * ZF / z * 2).toFixed(2)}" fill="#D9B97E"/>`; }).join('');
+  if (id === 'marmol') s += `<path d="M${P(fp(-.4, .7))} Q${P(fp(.3, .62))} ${P(fp(.7, .78))} T${P(fp(1.4, .7))} M${P(fp(-.2, .5))} Q${P(fp(.4, .44))} ${P(fp(1.2, .52))}" stroke="#D9D2C7" stroke-width="1.4" fill="none"/>`;
+  // Sombra: más oscuro al fondo, y la línea donde se junta con la pared
+  s += `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".22"/><stop offset=".55" stop-color="#2B1E2E" stop-opacity=".05"/><stop offset="1" stop-color="#2B1E2E" stop-opacity="0"/></linearGradient></defs>`;
+  return s + `<rect y="${FB - 1}" width="200" height="${201 - FB}" fill="url(#${g})"/>`;
 }
+// Techo y paredes de los lados (color de la pared del fondo, con sombra hacia la esquina); band = [altura en la pared, color] (zócalo)
+function sideWalls(c, band) {
+  const g = 'sw' + (++uidN), R = 200 - WX, hi = `<defs><linearGradient id="${g}l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".05"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".2"/></linearGradient>
+    <linearGradient id="${g}r" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".02"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".14"/></linearGradient>
+    <linearGradient id="${g}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".12"/></linearGradient></defs>`;
+  let s = hi + `<polygon points="${WX},${WY} ${R},${WY} 200,${ext(WY).toFixed(1)} 0,${ext(WY).toFixed(1)}" fill="${c}"/><polygon points="${WX},${WY} ${R},${WY} 200,${ext(WY).toFixed(1)} 0,${ext(WY).toFixed(1)}" fill="url(#${g}c)"/>`;
+  for (const r of [0, 1]) {
+    s += `<polygon points="${sidePts(WY, FB, r)}" fill="${c}"/>`;
+    if (band) s += `<polygon points="${sidePts(WY + band[0] * K3, FB, r)}" fill="${band[1]}"/>`;
+    s += `<polygon points="${sidePts(WY, FB, r)}" fill="url(#${g}${r ? 'r' : 'l'})"/>`;
+  }
+  // Aristas: techo, esquinas y zócalo
+  return s + `<path d="M${WX} ${WY} L0 ${ext(WY).toFixed(1)} M${R} ${WY} L200 ${ext(WY).toFixed(1)} M${WX} ${WY} V${FB.toFixed(1)} M${R} ${WY} V${FB.toFixed(1)}" stroke="#2B1E2E" stroke-opacity=".14" stroke-width="1.2"/>
+    <path d="M${WX} ${FB.toFixed(1)} L0 ${ext(FB).toFixed(1)} M${R} ${FB.toFixed(1)} L200 ${ext(FB).toFixed(1)}" stroke="#fff" stroke-opacity=".55" stroke-width="2.2"/>`;
+}
+// Sombra de la pared del fondo: un poco más oscura arriba y donde se junta con el piso y las esquinas
+function wallShade() {
+  const g = 'ws' + (++uidN);
+  return `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".1"/><stop offset=".3" stop-color="#2B1E2E" stop-opacity="0"/><stop offset=".85" stop-color="#2B1E2E" stop-opacity="0"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".12"/></linearGradient>
+    <linearGradient id="${g}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2B1E2E" stop-opacity=".1"/><stop offset=".08" stop-color="#2B1E2E" stop-opacity="0"/><stop offset=".92" stop-color="#2B1E2E" stop-opacity="0"/><stop offset="1" stop-color="#2B1E2E" stop-opacity=".1"/></linearGradient></defs>
+    <rect width="200" height="152" fill="url(#${g})" pointer-events="none"/><rect width="200" height="152" fill="url(#${g}h)" pointer-events="none"/><rect y="147" width="200" height="5" fill="#fff" opacity=".5"/>`;
+}
+// Luz de la ventana sobre el piso (de día y en la tarde)
+const windowLight = time => time === 'noche' ? '' : `<path d="${quad(.6, .95, .96, .6)}" fill="${time === 'tarde' ? '#FFD69A' : '#FFFFFF'}" opacity="${time === 'tarde' ? .22 : .18}" pointer-events="none"/>`;
+// Pared del fondo de cada cuarto (en sus coordenadas de siempre, 200 × 152) y color de sus paredes de los lados
+function roomWall(room, { pared, time, weather, xmas }) {
+  if (room === 'jardin') {
+    // Afuera: el cielo, las lomas y la cerca quedan al fondo; se dibujan más anchos para llenar todo el ancho al achicarlos
+    const k = skyOf(time, weather), id = 'sk' + (++uidN);
+    let s = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.top}"/><stop offset="1" stop-color="${k.bottom}"/></linearGradient></defs><rect x="-42" y="-12" width="284" height="166" fill="url(#${id})"/>`;
+    if (time === 'noche') s += `<circle cx="150" cy="34" r="12" fill="#FFF3C4"/><circle cx="156" cy="30" r="11" fill="#2A1F58"/>` + [[30, 20], [70, 40], [110, 18], [180, 60], [50, 70], [130, 66], [-20, 30], [220, 14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="#fff"/>`).join('');
+    else if (!k.gray) s += `<circle cx="160" cy="${time === 'tarde' ? 70 : 34}" r="14" fill="#FFE07A"/>`;
+    if (k.gray || k.w === 'nubes') s += [[40, 34], [110, 24], [80, 60], [-24, 50], [210, 40]].map(([x, y]) => `<g fill="#fff" opacity=".9"><ellipse cx="${x}" cy="${y}" rx="18" ry="7"/><ellipse cx="${x + 10}" cy="${y - 5}" rx="11" ry="8"/></g>`).join('');
+    if (k.w === 'lluvia' || k.w === 'tormenta') s += `<g class="pa-rain">${[...Array(18)].map((_, i) => `<path d="M${(i * 31) % 270 - 30} ${20 + (i * 23) % 100} l -3 8" stroke="#5B8CC9" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>`;
+    if (k.w === 'nieve' || xmas) s += `<g class="pa-snowfall">${[...Array(20)].map((_, i) => `<circle cx="${(i * 37) % 270 - 30}" cy="${16 + (i * 29) % 120}" r="1.8" fill="#fff"/>`).join('')}</g>`;
+    s += `<path d="M-42 116 q 40 -26 80 -8 q 50 -30 100 -2 t 104 -10 V152 H-42 Z" fill="#B9E3A0"/><path d="M-42 118 q 50 -34 142 -8 t 142 -12 V152 H-42 Z" fill="#A8DC8E"/><path d="M-42 132 q 80 -16 162 -2 t 122 -6 V152 H-42 Z" fill="#8FCF6E"/>`;
+    s += [...Array(15)].map((_, i) => `<path d="M${i * 20 - 36} 152 V124 l 4 -5 l 4 5 V152" fill="#FFF8EC" stroke="#D8C8B4" stroke-width="1"/>`).join('') + `<path d="M-42 132 H242 M-42 144 H242" stroke="#FFF8EC" stroke-width="3"/>`;
+    return { s, c: null };
+  }
+  if (room === 'sala' || pared) return { s: wallSVG(pared) + (room === 'cuarto' ? windowSVG({ time, weather, wear: {}, xmas }) : ''), c: (WALL[pared] || WALL[''])[0], band: null };
+  let s = '', c, band = null;
+  if (room === 'bano') { c = '#E4F4F8'; band = [74, '#CFEAF2']; s += `<rect width="200" height="152" fill="#E4F4F8"/><rect y="74" width="200" height="78" fill="#CFEAF2"/>` + [...Array(13)].map((_, i) => `<path d="M${i * 16} 74 V152" stroke="#fff" stroke-width="1.2"/>`).join('') + [0, 1, 2, 3, 4].map(i => `<path d="M0 ${74 + i * 16} H200" stroke="#fff" stroke-width="1.2"/>`).join('') + `<rect y="70" width="200" height="5" fill="#9FD3E3"/>`; }
+  else if (room === 'cuarto') { c = '#EEE6FF'; band = [110, '#DCCFF7']; s += `<rect width="200" height="152" fill="#EEE6FF"/>` + [...Array(24)].map((_, i) => `<circle cx="${(i % 6) * 34 + 14 + (Math.floor(i / 6) % 2) * 17}" cy="${Math.floor(i / 6) * 26 + 14}" r="1.6" fill="#D6C7FA"/>`).join('') + `<rect y="112" width="200" height="40" fill="#DCCFF7"/><rect y="110" width="200" height="4" fill="#C8B6F2"/>`; }
+  if (room === 'cuarto') s += windowSVG({ time, weather, wear: {}, xmas });
+  return { s, c, band };
+}
+// Lo que va pegado a la pared del Baño (ventana redonda, espejo y lavamanos) y la tina, que está en el piso
+function bathWall(time, weather) {
+  const k = skyOf(time, weather);
+  return `<circle cx="158" cy="40" r="17" fill="${k.top}"/><circle cx="158" cy="40" r="17" fill="#fff" opacity=".35"/><circle cx="158" cy="40" r="17" fill="none" stroke="#fff" stroke-width="4"/><path d="M141 40 H175 M158 23 V57" stroke="#fff" stroke-width="2.5"/>`
+    + `<ellipse cx="42" cy="48" rx="15" ry="19" fill="#D7F0FF" stroke="#B48A64" stroke-width="3"/><path d="M34 40 l 6 -5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`
+    + `<rect x="36" y="112" width="12" height="40" fill="#fff" stroke="#9DB4C8" stroke-width="1.6"/><path d="M20 98 h 44 q 0 16 -22 16 q -22 0 -22 -16 z" fill="#fff" stroke="#9DB4C8" stroke-width="2"/><path d="M42 98 v -8 h 8" stroke="#9AA4B8" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+}
+// Caminito de piedras del Jardín, que se aleja hacia la cerca
+const gardenPath = () => [.97, .86, .76, .67, .59, .52, .46].map((z, i) => { const [x, y] = fp(.53 + i * .012 + (i % 2 ? .05 : -.05), z), k = ZF / z;
+  return `<ellipse cx="${x.toFixed(1)}" cy="${(y + 1.5 * k).toFixed(1)}" rx="${(13 * k).toFixed(1)}" ry="${(4.6 * k).toFixed(1)}" fill="#5E9C48" opacity=".5"/><ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(13 * k).toFixed(1)}" ry="${(4.6 * k).toFixed(1)}" fill="#E3DACB"/>`; }).join('');
+const bathTub = () => `<ellipse cx="162" cy="190" rx="40" ry="5" fill="#000" opacity=".12"/><rect x="126" y="150" width="72" height="34" rx="10" fill="#fff" stroke="#9DB4C8" stroke-width="2"/><path d="M130 160 h 64" stroke="#E4EEF6" stroke-width="6" stroke-linecap="round"/><rect x="122" y="146" width="80" height="8" rx="4" fill="#F4FAFF" stroke="#9DB4C8" stroke-width="2"/><path d="M134 184 v 6 M190 184 v 6" stroke="#E0A000" stroke-width="3" stroke-linecap="round"/><path d="M190 146 v -18 h -10" stroke="#9AA4B8" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
 // Huerto del Jardín (1.34.0): 3 parcelas junto a la cerca. garden = [{ stage: 0 vacía | 1 brote | 2 hojas | 3 lista, e: emoji, state }]
 export function plotSVG({ stage = 0, e = '', state = 'ok' } = {}, x = 0, y = 0, k = 1) {
   // state: ok (regada hoy) · agua (le toca hoy) · sed (marchita: ayer no la regaron) · seca (se perdió)
@@ -536,11 +624,15 @@ const bigBedFront = () => `<path d="M28 172 h 144 v 10 q 0 8 -8 8 H36 q -8 0 -8 
 // Cosas acomodadas: [{ id, dx, dy, f }] · front = las que van delante de la mascota (las que se corrieron hacia adelante en el piso)
 const ITEM_BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const decoBottom = d => (BOTTOM[ITEM_BY[d.id]?.slot] ?? 0) + (d.dy || 0);
-function decoSVG(list, species, front, sel) {
-  return list.filter(d => ITEM_BY[d.id] && ROOM[d.id] && (decoBottom(d) > 189) === front).sort((a, b) => decoBottom(a) - decoBottom(b)).map(d => {
-    const m = MOVE[ITEM_BY[d.id].slot] || MOVE.juguete;
-    return `<g data-deco="${d.id}"${sel === d.id ? ' class="pa-sel"' : ''} transform="translate(${d.dx || 0} ${d.dy || 0})${d.f ? ` translate(${2 * m.cx} 0) scale(-1 1)` : ''}">${ROOM[d.id](species)}</g>`;
-  }).join('');
+// layer: wall (cuadros y techo, dentro de la pared del fondo) · back (piso, detrás de la mascota) · front (piso, delante)
+const SHADOW_R = { izq: 15, der: 20, juguete: 17 }, NO_SHADOW = new Set(['alfbano']);
+function decoSVG(list, species, layer, sel) {
+  return list.filter(d => { const it = ITEM_BY[d.id]; if (!it || !ROOM[d.id]) return false; const wall = isWallSlot(it.slot); return layer === 'wall' ? wall : !wall && (decoBottom(d) > 189) === (layer === 'front'); })
+    .sort((a, b) => decoBottom(a) - decoBottom(b)).map(d => {
+      const it = ITEM_BY[d.id], m = MOVE[it.slot] || MOVE.juguete, b = BOTTOM[it.slot], r = SHADOW_R[it.slot];
+      const sh = b != null && r && !NO_SHADOW.has(d.id) ? `<ellipse cx="${m.cx}" cy="${b + 1}" rx="${r}" ry="${(r * .26).toFixed(1)}" fill="#2B1E2E" opacity=".14"/>` : '';
+      return `<g data-deco="${d.id}"${sel === d.id ? ' class="pa-sel"' : ''} transform="${decoTransform(d)}">${sh}${ROOM[d.id](species)}</g>`;
+    }).join('');
 }
 // time: dia | tarde | noche · weather: { code, temp } · food: 0..100 (cómo está el platito) · away: salió de paseo
 // room (1.33.0): sala | bano | cuarto | jardin · roomWear: { pared, piso } de ese cuarto (la Sala usa wear) · deco: lo acomodado
@@ -548,12 +640,18 @@ function decoSVG(list, species, front, sel) {
 export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = false, food = null, time = timeOfDay(), weather = null, xmas = false, label = 'Su mascota', away = false, holding = null, party = false,
   room = 'sala', roomWear = {}, deco = null, edit = false, sel = null, dirty = 0, shine = false, garden = null } = {}) {
   const w = { ...wear }; if (w.room && LEGACY_ROOM[w.room] && !w[LEGACY_ROOM[w.room]]) w[LEGACY_ROOM[w.room]] = w.room;
-  const sala = room === 'sala';
-  let s = sala ? wallSVG(w.pared) + floorSVG(w.piso) + windowSVG({ time, weather, wear: w, xmas }) : roomBack(room, { ...roomWear, time, weather, xmas });
+  const sala = room === 'sala', out = room === 'jardin';
+  // Sin lista de lo acomodado (huevo): lo puesto en wear, cada cosa en su lugar de siempre
+  const list = deco || DECO_SLOTS.map(k => w[k]).filter(id => ROOM[id]).map(id => ({ id, dx: 0, dy: 0, f: false }));
+  // 1.37.0: piso en perspectiva, paredes de los lados y techo, y la pared del fondo (con lo que tiene pegado) más atrás
+  const wall = sala ? { s: wallSVG(w.pared) + windowSVG({ time, weather, wear: w, xmas }), c: (WALL[w.pared] || WALL[''])[0] } : roomWall(room, { ...roomWear, time, weather, xmas });
+  let s = floor3D(out ? 'cesped' : sala ? w.piso || '' : roomWear.piso || (room === 'bano' ? 'banoTiles' : ''));
+  s += out ? gardenPath() : sideWalls(wall.c, wall.band) + windowLight(time);
+  s += wallG(wall.s + (room === 'bano' ? bathWall(time, weather) : '') + (out ? '' : wallShade()) + decoSVG(list, species, 'wall', sel));
+  if (room === 'bano') s += bathTub();
   if (time === 'noche') s += `<rect width="200" height="200" fill="#1B1338" opacity=".28"/>`;
   if (room === 'jardin' && garden) s += gardenSVG(garden);
-  if (deco) s += decoSVG(deco, species, false, sel);
-  else s += (ROOM[w.cuadro]?.(species) || '') + (ROOM[w.techo]?.(species) || '') + (ROOM[w.izq]?.(species) || '') + (ROOM[w.der]?.(species) || '');
+  s += decoSVG(list, species, 'back', sel);
   if (sala) s += rugSVG(w.alfombra) + bedSVG(w.cama);
   if (room === 'cuarto') s += bigBedBack();
   if (party) s += `<g><rect x="52" y="168" width="26" height="16" rx="3" fill="#FFF0F4" stroke="#4A3346" stroke-width="2"/><rect x="52" y="168" width="26" height="5" fill="#FF8FA8"/><rect x="64" y="158" width="3" height="10" fill="#7FB5EA"/><path class="pa-twinkle" d="M65.5 152 q 3 3 0 6 q -3 -3 0 -6 z" fill="#FFB547"/></g>`;
@@ -570,10 +668,11 @@ export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = fa
     if (!egg && shine) s += around([[70, 100, 6], [130, 92, 5], [138, 140, 4], [64, 148, 4], [100, 76, 5]].map(([x, y, r], i) => `<g class="pa-twinkle" style="animation-delay:${i * .3}s">${STAR(x, y, r, '#FFF6B0')}</g>`).join(''));
   }
   if (room === 'cuarto') s += `<g${petAttr}>${bigBedFront()}</g>`;
-  if (deco) s += decoSVG(deco, species, true, sel);
-  else if (ROOM[w.juguete]) s += ROOM[w.juguete]();
+  s += decoSVG(list, species, 'front', sel);
   if (!egg && sala) s += `<g${edit ? ' pointer-events="none"' : ''}>${bowlSVG(food != null ? food : fed ? 100 : 0)}</g>`;
-  return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}">${s}</svg>`;
+  // El piso, el techo y el cielo en perspectiva se dibujan más grandes que el cuadro: se recortan aquí
+  const clip = 'sc' + (++uidN);
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}"><defs><clipPath id="${clip}"><rect width="200" height="200"/></clipPath></defs><g clip-path="url(#${clip})">${s}</g></svg>`;
 }
 // La mascota sola como imagen (para los juegos, que la dibujan en un canvas)
 export function petImage(opts, size = 160) {

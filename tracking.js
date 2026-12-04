@@ -138,7 +138,10 @@ addEventListener('click', e => {
   const el = e.target.closest?.(CLICKABLE);
   if (!el) {
     // ¿Había un botón debajo del dedo que no recibió el toque? (algo transparente encima)
-    const under = document.elementsFromPoint?.(e.clientX, e.clientY)?.find(x => x.matches?.('button, [onclick]'));
+    // 1.37.0: solo en la misma capa. Un texto de una ventana u hoja abierta (p. ej. «Acomodar») no «tapa» los botones de la
+    // pantalla que quedó detrás: eso salía como toque tapado sin serlo.
+    const layer = x => x.closest?.('.dialog, #sheet, #viewer') || null, top0 = layer(e.target);
+    const under = document.elementsFromPoint?.(e.clientX, e.clientY)?.find(x => x.matches?.('button, [onclick]') && layer(x) === top0);
     if (under && e.clientX + e.clientY > 0) {
       const top = e.target, desc = `${top.tagName?.toLowerCase()}${top.id ? '#' + top.id : ''}${top.classList?.length ? '.' + [...top.classList].slice(0, 3).join('.') : ''}`;
       addStep('toque', `(tapado por ${desc}) ${tapName(under)}`);
