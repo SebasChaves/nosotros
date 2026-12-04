@@ -88,11 +88,12 @@ async function ajReset() {
 /* ---------- 2. Editor de niveles ---------- */
 const published = L => docOf(game, 'lv-' + L);
 function current(L) {
-  if (game === 'fruta') { const c = published(L); return JSON.parse(JSON.stringify(c?.level || pick(FE.levelSpec(L)))); }
+  if (game === 'fruta') { const c = published(L), d = JSON.parse(JSON.stringify(c?.level || pick(FE.levelSpec(L)))); d.box ||= zeros(d); d.wet ||= zeros(d); d.tide ||= 0; return d; }
   if (game === 'arrows') return { ...arrowsLevelInfo(L), ...(published(L)?.params || {}) };
   const sp = busLevelSpec(L); return { w: sp.w, h: sp.h, count: sp.count, colors: sp.colors, diag: Math.round((sp.diag || 0) * 100) / 100, seed: sp.seed, ...(published(L)?.params || {}) };
 }
-const pick = s => ({ w: s.w, h: s.h, colors: s.colors, moves: s.moves, mask: s.mask, leaf: s.leaf, stone: s.stone, vine: s.vine, pinas: s.pinas || 0, goals: { ...s.goals } });
+const zeros = s => '0'.repeat(s.w * s.h);
+const pick = s => ({ w: s.w, h: s.h, colors: s.colors, moves: s.moves, mask: s.mask, leaf: s.leaf, stone: s.stone, vine: s.vine, box: s.box || zeros(s), wet: s.wet || zeros(s), tide: s.tide || 0, pinas: s.pinas || 0, goals: { ...s.goals } });
 function edit(G) {
   if (!draft) draft = current(edL);
   const c = published(edL);
@@ -112,12 +113,12 @@ function edit(G) {
 function ajLevel(n) { edL = n; draft = null; sim = null; rerender(); }
 function ajNew() { edL = totalOf(game) + 1; draft = null; sim = null; rerender(); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }
 // Pura fruta: tablero dibujado
-const TOOLS = [['cell', '⬜', 'Casilla'], ['hole', '✖️', 'Hueco'], ['leaf1', '🍃', 'Hoja'], ['leaf2', '🌿', 'Hoja doble'], ['stone1', '🪨', 'Piedra'], ['stone2', '⛰️', 'Piedra doble'], ['vine', '🕸️', 'Bejuco']];
+const TOOLS = [['cell', '⬜', 'Casilla'], ['hole', '✖️', 'Hueco'], ['leaf1', '🍃', 'Hoja'], ['leaf2', '🌿', 'Hoja doble'], ['stone1', '🪨', 'Piedra'], ['stone2', '⛰️', 'Piedra doble'], ['vine', '🕸️', 'Bejuco'], ['box', '📦', 'Caja sorpresa'], ['wet', '🌊', 'Agua']];
 function frutaEditor() {
   const d = draft, n = d.w * d.h, g = d.goals || {};
   const cells = Array.from({ length: n }, (_, i) => {
-    const m = d.mask[i] === '1', L = Number(d.leaf[i]), s = Number(d.stone[i]), v = d.vine[i] === '1';
-    return `<button class="aj-cell ${m ? '' : 'hole'} ${L ? 'l' + L : ''} ${s ? 's' + s : ''} ${v ? 'vn' : ''}" aria-label="Casilla ${i + 1}" onclick="ajPaint(${i})">${s ? (s === 2 ? '⛰️' : '🪨') : v ? '🕸️' : ''}</button>`;
+    const m = d.mask[i] === '1', L = Number(d.leaf[i]), s = Number(d.stone[i]), v = d.vine[i] === '1', bx = d.box[i] === '1', wt = d.wet[i] === '1';
+    return `<button class="aj-cell ${m ? '' : 'hole'} ${L ? 'l' + L : ''} ${s ? 's' + s : ''} ${v ? 'vn' : ''} ${wt ? 'wt' : ''}" aria-label="Casilla ${i + 1}" onclick="ajPaint(${i})">${bx ? '📦' : s ? (s === 2 ? '⛰️' : '🪨') : v ? '🕸️' : wt ? '🌊' : ''}</button>`;
   }).join('');
   return `<div class="grid3"><label class="f">Ancho<select onchange="ajSize('w', this.value)">${[5, 6, 7, 8, 9].map(x => `<option ${x === d.w ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="f">Alto<select onchange="ajSize('h', this.value)">${[5, 6, 7, 8, 9].map(x => `<option ${x === d.h ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
@@ -127,26 +128,32 @@ function frutaEditor() {
     <p class="tiny muted" style="margin:0">Toca casillas con la herramienta elegida. «Casilla» la deja limpia.</p>
     <div class="grid2"><label class="f">Movimientos<input type="number" min="5" max="99" value="${d.moves}" onchange="ajSet('moves', +this.value)"></label>
       <label class="f">Piñas a bajar (0 = ninguna)<input type="number" min="0" max="8" value="${g.pinas ? d.pinas || 3 : 0}" onchange="ajPinas(+this.value)"></label></div>
+    <div class="grid2"><label class="f">🌊 Marea cada (0 = no sube)<input type="number" min="0" max="20" value="${d.tide || 0}" onchange="ajSet('tide', +this.value)"></label>
+      <label class="f">🌊 Charcos a secar (0 = no)<input type="number" min="0" max="99" value="${g.wet || ''}" onchange="ajGoal('wet', +this.value)"></label></div>
     <span class="f">Frutas que hay que juntar (vacío = no)</span>
     <div class="aj-goals">${FE.FRUITS.slice(0, d.colors).map(([e], c) => `<label>${e}<input type="number" min="0" max="99" value="${g['c' + c] || ''}" onchange="ajGoal('c${c}', +this.value)"></label>`).join('')}</div>
     <div class="grid2"><label class="check"><input type="checkbox" ${g.leaf ? 'checked' : ''} onchange="ajGoal('leaf', this.checked)"> Limpiar todas las hojas</label>
-      <label class="check"><input type="checkbox" ${g.stone ? 'checked' : ''} onchange="ajGoal('stone', this.checked)"> Romper todas las piedras</label></div>`;
+      <label class="check"><input type="checkbox" ${g.stone ? 'checked' : ''} onchange="ajGoal('stone', this.checked)"> Romper todas las piedras</label>
+      <label class="check"><input type="checkbox" ${g.box ? 'checked' : ''} onchange="ajGoal('box', this.checked)"> Abrir todas las cajas</label></div>`;
 }
 function ajTool(k) { tool = k; rerender(); }
 function setCh(str, i, ch) { return str.slice(0, i) + ch + str.slice(i + 1); }
 function ajPaint(i) {
   const d = draft;
-  if (tool === 'cell') { d.mask = setCh(d.mask, i, '1'); d.leaf = setCh(d.leaf, i, '0'); d.stone = setCh(d.stone, i, '0'); d.vine = setCh(d.vine, i, '0'); }
-  if (tool === 'hole') { d.mask = setCh(d.mask, i, d.mask[i] === '1' ? '0' : '1'); d.leaf = setCh(d.leaf, i, '0'); d.stone = setCh(d.stone, i, '0'); d.vine = setCh(d.vine, i, '0'); }
-  if (tool.startsWith('leaf')) { d.mask = setCh(d.mask, i, '1'); d.stone = setCh(d.stone, i, '0'); d.leaf = setCh(d.leaf, i, d.leaf[i] === tool.slice(-1) ? '0' : tool.slice(-1)); }
-  if (tool.startsWith('stone')) { d.mask = setCh(d.mask, i, '1'); d.leaf = setCh(d.leaf, i, '0'); d.vine = setCh(d.vine, i, '0'); d.stone = setCh(d.stone, i, d.stone[i] === tool.slice(-1) ? '0' : tool.slice(-1)); }
-  if (tool === 'vine') { if (d.stone[i] !== '0' || d.mask[i] !== '1') return; d.vine = setCh(d.vine, i, d.vine[i] === '1' ? '0' : '1'); }
+  const clearBW = () => { d.box = setCh(d.box, i, '0'); d.wet = setCh(d.wet, i, '0'); };
+  if (tool === 'cell') { d.mask = setCh(d.mask, i, '1'); d.leaf = setCh(d.leaf, i, '0'); d.stone = setCh(d.stone, i, '0'); d.vine = setCh(d.vine, i, '0'); clearBW(); }
+  if (tool === 'hole') { d.mask = setCh(d.mask, i, d.mask[i] === '1' ? '0' : '1'); d.leaf = setCh(d.leaf, i, '0'); d.stone = setCh(d.stone, i, '0'); d.vine = setCh(d.vine, i, '0'); clearBW(); }
+  if (tool.startsWith('leaf')) { d.mask = setCh(d.mask, i, '1'); d.stone = setCh(d.stone, i, '0'); d.box = setCh(d.box, i, '0'); d.leaf = setCh(d.leaf, i, d.leaf[i] === tool.slice(-1) ? '0' : tool.slice(-1)); }
+  if (tool.startsWith('stone')) { d.mask = setCh(d.mask, i, '1'); d.leaf = setCh(d.leaf, i, '0'); d.vine = setCh(d.vine, i, '0'); clearBW(); d.stone = setCh(d.stone, i, d.stone[i] === tool.slice(-1) ? '0' : tool.slice(-1)); }
+  if (tool === 'vine') { if (d.stone[i] !== '0' || d.mask[i] !== '1') return; d.wet = setCh(d.wet, i, '0'); d.vine = setCh(d.vine, i, d.vine[i] === '1' ? '0' : '1'); }
+  if (tool === 'box') { const on = d.box[i] !== '1'; d.mask = setCh(d.mask, i, '1'); d.leaf = setCh(d.leaf, i, '0'); d.vine = setCh(d.vine, i, '0'); d.wet = setCh(d.wet, i, '0'); d.box = setCh(d.box, i, on ? '1' : '0'); d.stone = setCh(d.stone, i, on ? '1' : '0'); }
+  if (tool === 'wet') { if (d.stone[i] !== '0' || d.mask[i] !== '1') return; d.vine = setCh(d.vine, i, '0'); d.wet = setCh(d.wet, i, d.wet[i] === '1' ? '0' : '1'); }
   sim = null; rerender();
 }
 function ajSize(k, v) {
   const d = draft, w0 = d.w, h0 = d.h, w = k === 'w' ? +v : w0, h = k === 'h' ? +v : h0;
   const remap = (s, def) => { let o = ''; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o += x < w0 && y < h0 ? s[y * w0 + x] : def; return o; };
-  Object.assign(d, { w, h, mask: remap(d.mask, '1'), leaf: remap(d.leaf, '0'), stone: remap(d.stone, '0'), vine: remap(d.vine, '0') });
+  Object.assign(d, { w, h, mask: remap(d.mask, '1'), leaf: remap(d.leaf, '0'), stone: remap(d.stone, '0'), vine: remap(d.vine, '0'), box: remap(d.box, '0'), wet: remap(d.wet, '0') });
   sim = null; rerender();
 }
 function ajSet(k, v) { draft[k] = v; sim = null; }

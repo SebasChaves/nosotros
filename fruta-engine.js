@@ -2,11 +2,13 @@
 // (editor de niveles y «probar 200 veces») y las pruebas en Node. Todo es determinista con una semilla.
 //
 // Tablero w×h (máx. 9×9). Cada casilla: mask (existe o es hueco), stone (piedra 0-2 golpes), leaf (hojas 0-2 capas),
+// box (📦 caja sorpresa, 1.36.0: es una piedra de un golpe que al romperse suelta un especial o monedas), wet (🌊 agua: la fruta
+// no se mueve hasta juntarla con otras; la marea, tide = cada cuántos movimientos, inunda 2 casillas más desde abajo),
 // vine (bejuco: amarra la fruta) y piece { id, t, sp }: t = color 0..5 o 'P' (piña), sp = null | 'h' | 'v' (machete que
 // corta fila / columna) | 'b' (coco explosivo, 3×3) | 'f' (flor tropical: un color entero) | 'l' (lapa: se lleva una casilla
 // que ayude al objetivo).
 // Nivel (JSON, lo mismo que guarda el editor): { w, h, colors, moves, mask?: '1101…', leaf?: '0120…', stone?: '…',
-//   vine?: '…', pinas?: n, goals: { c0..c5?: n, leaf?: true, stone?: true, pinas?: true, score?: n } }
+//   vine?: '…', box?: '…', wet?: '…', tide?: n, pinas?: n, goals: { c0..c5?: n, leaf?: true, stone?: true, pinas?: true, box?: true, wet?: n, score?: n } }
 
 export const FRUITS = [['🍊', 'naranjas'], ['🍉', 'sandías'], ['🫐', 'arándanos'], ['🍇', 'uvas'], ['🍋', 'limones'], ['🥭', 'mangos']];
 export const SPECIALS = { h: 'Machete', v: 'Machete', b: 'Coco explosivo', f: 'Flor tropical', l: 'Lapa' };
@@ -23,11 +25,16 @@ export function createGame(level, seed = 1, assist = 0) {
   const st = {
     w, h, n, R, colors: level.colors || 5, movesMax: level.moves, moves: level.moves, score: 0, idc: 1, chain: 0,
     mask: level.mask ? str(level.mask, n) : Array(n).fill(1), stone: str(level.stone, n), leaf: str(level.leaf, n), vine: str(level.vine, n).map(Boolean),
-    cells: Array(n).fill(null), goals: level.goals || {}, got: { c: [0, 0, 0, 0, 0, 0], leaf: 0, stone: 0, pinas: 0 },
+    box: str(level.box, n).map(Boolean), wet: str(level.wet, n).map(Boolean), tide: level.tide || 0, used: 0, coins: 0,
+    cells: Array(n).fill(null), goals: level.goals || {}, got: { c: [0, 0, 0, 0, 0, 0], leaf: 0, stone: 0, pinas: 0, box: 0, wet: 0 },
     pinasTotal: level.goals?.pinas ? (level.pinas || 3) : 0, pinasSpawned: 0, events: [], assist: Math.max(0, Math.min(3, assist | 0)),
   };
-  for (let i = 0; i < n; i++) if (!st.mask[i]) { st.stone[i] = 0; st.leaf[i] = 0; st.vine[i] = false; }
-  st.leafTotal = st.leaf.filter(x => x > 0).length; st.stoneTotal = st.stone.filter(x => x > 0).length;
+  for (let i = 0; i < n; i++) {
+    if (!st.mask[i]) { st.stone[i] = 0; st.leaf[i] = 0; st.vine[i] = false; st.box[i] = false; st.wet[i] = false; }
+    if (st.box[i]) { st.stone[i] = Math.max(1, st.stone[i]); st.vine[i] = false; st.leaf[i] = 0; }
+    if (st.stone[i] || st.vine[i]) st.wet[i] = false;
+  }
+  st.leafTotal = st.leaf.filter(x => x > 0).length; st.stoneTotal = st.stone.filter((x, i) => x > 0 && !st.box[i]).length; st.boxTotal = st.box.filter(Boolean).length;
   // Fruta inicial sin combinaciones hechas; las piñas empiezan arriba
   let best = null, bestV = -1;
   for (let cand = 0; cand < 1 + st.assist * 3; cand++) { // con ayuda: el mejor de varios tableros
@@ -66,8 +73,8 @@ function colorNoMatch(st, i) {
   }
   return Math.floor(st.R() * st.colors);
 }
-function firstRow(st, x) { for (let y = 0; y < st.h; y++) { const i = y * st.w + x; if (holds(st, i)) return i; if (!st.mask[i] || st.stone[i]) return -1; } return -1; }
-const movable = (st, i) => holds(st, i) && st.cells[i] && !st.vine[i];
+function firstRow(st, x) { for (let y = 0; y < st.h; y++) { const i = y * st.w + x; if (holds(st, i)) return st.wet[i] ? -1 : i; if (!st.mask[i] || st.stone[i]) return -1; } return -1; }
+const movable = (st, i) => holds(st, i) && st.cells[i] && !st.vine[i] && !st.wet[i];
 const colorOf = p => p && typeof p.t === 'number' && p.sp !== 'f' ? p.t : -1;
 export const adjacent = (st, a, b) => (Math.abs(a - b) === 1 && Math.floor(a / st.w) === Math.floor(b / st.w)) || Math.abs(a - b) === st.w;
 
@@ -154,8 +161,34 @@ export function play(st, a, b) {
   let first = null;
   if ((A.sp && B.sp) || A.sp === 'f' || B.sp === 'f') first = combo(st, b, a);
   resolve(st, steps, first, [a, b]);
+  tideRise(st, steps);
   return steps;
 }
+// Tocar un especial (1.36.0): explota solo, gasta un movimiento
+export const canActivate = (st, i) => { const p = st.cells[i]; return !!(p && p.sp && !p.used && movable(st, i)); };
+export function activate(st, i) {
+  if (!canActivate(st, i)) return null;
+  const steps = []; st.moves--; st.chain = 0;
+  steps.push({ kind: 'tap', at: i });
+  resolve(st, steps, { area: new Set([i]), from: [], fx: [] }, []);
+  tideRise(st, steps);
+  return steps;
+}
+// Marea (La laguna): cada «tide» movimientos el agua atrapa 2 frutas más, empezando por abajo
+function tideRise(st, steps) {
+  if (!st.tide) return;
+  st.used++;
+  if (won(st) || st.moves <= 0 || st.used % st.tide) return;
+  const cand = [];
+  for (let i = 0; i < st.n; i++) { const p = st.cells[i]; if (holds(st, i) && p && typeof p.t === 'number' && !p.sp && !st.wet[i] && !st.vine[i]) cand.push([i, Math.floor(i / st.w) + st.R() * 0.9]); }
+  cand.sort((a, b) => b[1] - a[1]);
+  const cells = cand.slice(0, 2).map(c => c[0]);
+  if (!cells.length) return;
+  cells.forEach(i => { st.wet[i] = true; });
+  steps.push({ kind: 'tide', cells, tiles: tilesOf(st) });
+  if (!hasMove(st)) steps.push(shuffle(st));
+}
+const tilesOf = st => ({ leaf: st.leaf.slice(), stone: st.stone.slice(), vine: st.vine.slice(), box: st.box.slice(), wet: st.wet.slice() });
 // Martillo (ayuda): rompe una casilla
 export function hammer(st, i) {
   if (!st.mask[i]) return null;
@@ -204,7 +237,7 @@ const mostColor = st => { const n = Array(6).fill(0); for (const p of st.cells) 
 function lapaTarget(st, skip = new Set()) {
   const g = st.goals, pick = arr => arr.length ? arr[Math.floor(st.R() * arr.length)] : -1, all = [];
   for (let i = 0; i < st.n; i++) if (st.mask[i] && !skip.has(i)) all.push(i);
-  const pref = [g.stone && all.filter(i => st.stone[i]), g.leaf && all.filter(i => st.leaf[i] && st.cells[i]), all.filter(i => st.vine[i]),
+  const pref = [g.box && all.filter(i => st.box[i]), g.stone && all.filter(i => st.stone[i] && !st.box[i]), g.wet && all.filter(i => st.wet[i]), g.leaf && all.filter(i => st.leaf[i] && st.cells[i]), all.filter(i => st.vine[i]),
     all.filter(i => { const c = colorOf(st.cells[i]); return c >= 0 && g['c' + c] && st.got.c[c] < g['c' + c]; })].filter(x => x && x.length);
   return pick(pref[0] || all.filter(i => st.cells[i] && st.cells[i].t !== 'P'));
 }
@@ -243,6 +276,7 @@ function resolve(st, steps, first, swapped) {
       if (st.stone[i]) { hitStones.add(i); continue; }
       const p = st.cells[i];
       if (st.vine[i]) { st.vine[i] = false; st.score += 40; cleared.push({ i, vine: true }); continue; }
+      if (st.wet[i]) { st.wet[i] = false; st.got.wet++; st.score += 80; }
       if (st.leaf[i] && (p || area.size)) { st.leaf[i]--; if (!st.leaf[i]) st.got.leaf++; st.score += 100; }
       if (!p || p.t === 'P') continue;
       if (typeof p.t === 'number') st.got.c[p.t]++;
@@ -250,10 +284,22 @@ function resolve(st, steps, first, swapped) {
       cleared.push({ i, id: p.id, t: p.t, sp: p.sp });
       st.cells[i] = null;
     }
-    for (const j of hitStones) if (st.stone[j]) { st.stone[j]--; st.score += 200; if (!st.stone[j]) st.got.stone++; cleared.push({ i: j, stone: st.stone[j] }); }
+    const prizes = [];
+    for (const j of hitStones) if (st.stone[j]) {
+      st.stone[j]--; st.score += 200;
+      if (!st.stone[j]) { if (st.box[j]) { st.box[j] = false; st.got.box++; prizes.push(j); } else st.got.stone++; }
+      cleared.push({ i: j, stone: st.stone[j] });
+    }
     const made = [];
     for (const c of create) { if (st.cells[c.at] || !holds(st, c.at)) continue; st.cells[c.at] = newPiece(st, c.t, c.sp); st.score += 200; made.push({ i: c.at, id: st.cells[c.at].id, t: c.t, sp: c.sp }); }
-    steps.push({ kind: 'clear', cleared, made, fx, chain: st.chain, tiles: { leaf: st.leaf.slice(), stone: st.stone.slice(), vine: st.vine.slice() }, score: st.score });
+    // Caja sorpresa abierta: 1 de cada 4 trae 3 monedas; las demás, un especial en su casilla
+    for (const j of prizes) {
+      if (st.R() < 0.25) { st.coins += 3; fx.push({ fx: 'coin', at: j }); continue; }
+      if (st.cells[j]) continue;
+      const sp = ['h', 'v', 'b', 'l'][Math.floor(st.R() * 4)]; st.cells[j] = newPiece(st, undefined, sp);
+      made.push({ i: j, id: st.cells[j].id, t: st.cells[j].t, sp }); fx.push({ fx: 'box', at: j });
+    }
+    steps.push({ kind: 'clear', cleared, made, fx, chain: st.chain, tiles: tilesOf(st), score: st.score });
     fall(st, steps);
   }
   if (!won(st) && st.moves > 0 && !hasMove(st)) { steps.push(shuffle(st)); }
@@ -286,7 +332,7 @@ function fall(st, steps) {
 }
 // ¿Esta casilla vacía puede recibir fruta desde arriba (aunque haya huecos de por medio que no estorban)?
 function feedsFromAbove(st, x, y) {
-  for (let yy = y - 1; yy >= 0; yy--) { const i = yy * st.w + x; if (!st.mask[i]) return isTopOpen(st, x, yy + 1); if (st.stone[i] || st.vine[i]) return false; }
+  for (let yy = y - 1; yy >= 0; yy--) { const i = yy * st.w + x; if (!st.mask[i]) return isTopOpen(st, x, yy + 1); if (st.stone[i] || st.vine[i] || st.wet[i]) return false; }
   return true;
 }
 function isTopOpen(st, x, y) { for (let yy = y - 1; yy >= 0; yy--) if (st.mask[yy * st.w + x]) return false; return true; }
@@ -310,6 +356,8 @@ export function goalList(st) {
   if (g.leaf) out.push({ k: 'leaf', label: 'hojas', need: st.leafTotal, have: st.got.leaf });
   if (g.stone) out.push({ k: 'stone', label: 'piedras', need: st.stoneTotal, have: st.got.stone });
   if (g.pinas) out.push({ k: 'pinas', label: 'piñas', need: st.pinasTotal, have: st.got.pinas });
+  if (g.box) out.push({ k: 'box', label: 'cajas', need: st.boxTotal, have: st.got.box });
+  if (g.wet) out.push({ k: 'wet', label: 'charcos', need: g.wet, have: Math.min(g.wet, st.got.wet) });
   if (g.score) out.push({ k: 'score', label: 'puntos', need: g.score, have: Math.min(g.score, st.score) });
   return out;
 }
@@ -321,7 +369,7 @@ function bonus(st, steps) {
   st.bonusDone = true; st.leftAtWin = st.moves;
   const n = Math.min(st.moves, 12);
   if (!n) return;
-  const pool = []; for (let i = 0; i < st.n; i++) if (st.cells[i] && typeof st.cells[i].t === 'number' && !st.cells[i].sp && !st.vine[i]) pool.push(i);
+  const pool = []; for (let i = 0; i < st.n; i++) if (st.cells[i] && typeof st.cells[i].t === 'number' && !st.cells[i].sp && !st.vine[i] && !st.wet[i]) pool.push(i);
   const area = new Set();
   for (let k = 0; k < n && pool.length; k++) { const i = pool.splice(Math.floor(st.R() * pool.length), 1)[0]; st.cells[i].sp = st.R() < 0.5 ? 'h' : 'v'; area.add(i); }
   st.score += st.moves * 300; st.moves = 0;
@@ -343,7 +391,7 @@ export function botMove(st, noise = 0.35) {
     for (const g of findGroups(st, [a, b])) {
       v += g.cells.length + (g.sp ? { f: 30, b: 14, h: 10, v: 10, l: 8 }[g.sp] : 0);
       if (st.goals['c' + g.color] && st.got.c[g.color] < st.goals['c' + g.color]) v += g.cells.length * 2;
-      for (const c of g.cells) { if (st.leaf[c]) v += 3; if (st.vine[c]) v += 2; for (const d of [-1, 1, -st.w, st.w]) if (st.stone[c + d] && adjacent(st, c, c + d)) v += 2; }
+      for (const c of g.cells) { if (st.leaf[c]) v += 3; if (st.vine[c]) v += 2; if (st.wet[c]) v += st.goals.wet ? 4 : 2; for (const d of [-1, 1, -st.w, st.w]) if (st.stone[c + d] && adjacent(st, c, c + d)) v += 2; }
       // bajar piñas: jugar debajo de ellas
       if (st.goals.pinas) for (const c of g.cells) for (let y = Math.floor(c / st.w) - 1; y >= 0; y--) if (st.cells[y * st.w + c % st.w]?.t === 'P') v += 2;
     }
@@ -364,12 +412,15 @@ export function simulate(level, runs = 200, seed0 = 1, assist = 0) {
 }
 export const difficultyLabel = rate => rate >= 0.85 ? 'Fácil' : rate >= 0.6 ? 'Normal' : rate >= 0.35 ? 'Difícil' : rate >= 0.12 ? 'Muy difícil' : 'Casi imposible';
 
-/* ---------- Los 100 niveles (generados con semilla; el editor de Administración puede reemplazar cualquiera) ---------- */
-export const LEVELS = 100;
+/* ---------- Los 150 niveles (generados con semilla; el editor de Administración puede reemplazar cualquiera) ----------
+   1-100: playa, selva y volcán (levelSpec). 101-150 (1.36.0): 🏝️ La laguna, con cajas sorpresa y marea (lagoonSpec). */
+export const LEVELS = 150;
 // Movimientos de cada nivel: calibrados con simulate() para que la dificultad suba pareja, más un margen para personas
-export const MOVES = [18,18,18,18,18,18,26,18,18,19,42,15,18,23,36,16,18,24,28,15,22,19,31,15,18,25,24,15,17,17,30,15,18,18,33,15,18,18,27,20,16,24,31,15,17,23,31,16,17,32,34,15,18,20,45,18,18,25,31,26,20,24,26,17,18,26,36,15,18,32,34,15,17,20,30,17,19,27,34,31,38,42,53,20,45,47,57,16,34,47,56,22,34,48,56,25,39,45,53,31];
+export const MOVES = [18,18,18,18,18,18,26,18,18,19,42,15,18,23,36,16,18,24,28,15,22,19,31,15,18,25,24,15,17,17,30,15,18,18,33,15,18,18,27,20,16,24,31,15,17,23,31,16,17,32,34,15,18,20,45,18,18,25,31,26,20,24,26,17,18,26,36,15,18,32,34,15,17,20,30,17,19,27,34,31,38,42,53,20,45,47,57,16,34,47,56,22,34,48,56,25,39,45,53,31,
+  // 101-150, La laguna (1.36.0)
+  15,21,16,21,15,25,15,25,15,30,15,23,15,25,15,24,15,29,16,35,17,28,17,30,15,31,40,30,19,36,37,32,19,35,38,34,21,38,43,40,23,45,34,31,20,44,45,36,25,42];
 export const isBoss = L => L % 10 === 0;
-export const zoneOf = L => L <= 33 ? ['🏖️', 'La playa'] : L <= 66 ? ['🌴', 'La selva'] : ['🌋', 'El volcán'];
+export const zoneOf = L => L <= 33 ? ['🏖️', 'La playa'] : L <= 66 ? ['🌴', 'La selva'] : L <= 100 ? ['🌋', 'El volcán'] : ['🏝️', 'La laguna'];
 const SHAPES = {
   corners: (w, h) => (x, y) => !((x === 0 || x === w - 1) && (y === 0 || y === h - 1)),
   heart: (w, h) => (x, y) => { const cx = (w - 1) / 2; return !(y === 0 && (Math.abs(x - cx) < 1 || x === 0 || x === w - 1)) && !(y >= h - 2 && Math.abs(x - cx) > (h - 1 - y) * 1.6 + 0.6) && !(y === h - 3 && (x === 0 || x === w - 1)); },
@@ -379,7 +430,8 @@ const SHAPES = {
 };
 const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
 export function levelSpec(L) {
-  const R = rng(hash('fruta-' + L)), t = (L - 1) / (LEVELS - 1), boss = isBoss(L);
+  if (L > 100) return lagoonSpec(L);
+  const R = rng(hash('fruta-' + L)), t = (L - 1) / 99, boss = isBoss(L);
   const w = L <= 12 ? 7 : 8, h = L <= 12 ? 7 : L <= 40 ? 8 : 9, n = w * h;
   const colors = L <= 8 ? 4 : L <= 45 ? 5 : boss || L > 80 ? 6 : 5;
   const kinds = ['c', 'leaf', 'pinas', 'stone'];
@@ -411,6 +463,35 @@ export function levelSpec(L) {
   const moves = MOVES[L - 1] || Math.round(lerp(26, 20, t) + work * lerp(5, 3, t) + (colors === 6 ? 4 : 0) + (boss ? 4 : 0));
   return { num: L, title: `${boss ? '👑 ' : ''}Nivel ${L}`, boss, w, h, colors, moves, goals, pinas,
     mask: mask.join(''), leaf: leaf.join(''), stone: stone.join(''), vine: vine.join(''), seed: hash('fruta-seed-' + L), shape: shapeName };
+}
+// La laguna (101-150): cuatro tipos que se turnan. box = abrir todas las cajas · wet = secar charcos con marea ·
+// mix = juntar fruta con cajas de ayuda y marea suave · wetbox = secar charcos con cajas de ayuda. Los jefes además piden fruta.
+function lagoonSpec(L) {
+  const R = rng(hash('fruta-' + L)), t = (L - 101) / 49, boss = isBoss(L), w = 8, h = 9, n = w * h;
+  const colors = boss || L > 125 ? 6 : 5, kind = ['box', 'wet', 'mix', 'wetbox'][(L - 101) % 4];
+  const shapes = ['corners', 'hole', 'pillars'], shapeName = R() > (boss ? 0.7 : 0.5) ? null : shapes[Math.floor(R() * shapes.length)];
+  const shape = shapeName ? SHAPES[shapeName](w, h) : () => true;
+  const mask = [], leaf = Array(n).fill(0), stone = Array(n).fill(0), vine = Array(n).fill(0), box = Array(n).fill(0), wet = Array(n).fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask.push(shape(x, y) ? 1 : 0);
+  const cells = mask.map((m, i) => m ? i : -1).filter(i => i >= 0), row = i => Math.floor(i / w);
+  const pickN = (k, filt = () => true) => { const pool = cells.filter(filt); const out = []; while (out.length < k && pool.length) out.push(pool.splice(Math.floor(R() * pool.length), 1)[0]); return out; };
+  const goals = {};
+  const nBox = kind === 'box' ? Math.round(lerp(13, 20, t)) : kind === 'wet' ? 0 : Math.round(lerp(3, 6, t));
+  for (const i of pickN(nBox, i => row(i) >= 1 && row(i) <= h - 2)) { box[i] = 1; if (kind === 'box' && R() < lerp(0.55, 0.95, t)) stone[i] = 2; } // cajas de dos golpes
+  if (kind === 'box') goals.box = true;
+  let tide = 0;
+  if (kind !== 'box') {
+    const rows = kind === 'mix' ? 1 : Math.round(lerp(1, 3, t)); let n0 = 0;
+    for (const i of cells) if (row(i) >= h - rows && !box[i]) { wet[i] = 1; n0++; }
+    tide = Math.round(kind === 'mix' ? lerp(7, 4, t) : lerp(6, 3, t));
+    if (kind !== 'mix') goals.wet = n0 + Math.round(lerp(4, 12, t));
+  }
+  if (kind === 'mix' || boss) { const c1 = Math.floor(R() * colors); goals['c' + c1] = Math.round((kind === 'mix' ? lerp(34, 52, t) : lerp(22, 38, t)) * (boss ? 1.15 : 1)); }
+  if (kind === 'mix' && L > 115) { let c2; do { c2 = Math.floor(R() * colors); } while (goals['c' + c2]); goals['c' + c2] = Math.round(lerp(14, 26, t)); }
+  for (const i of pickN(Math.round(lerp(2, 8, t)), i => !box[i] && !wet[i] && row(i) >= 1)) vine[i] = 1;
+  const moves = MOVES[L - 1] || Math.round(24 + (goals.box ? 6 : 0) + (goals.wet ? 8 : 0) + (boss ? 6 : 0));
+  return { num: L, title: `${boss ? '👑 ' : ''}Nivel ${L}`, boss, w, h, colors, moves, goals, pinas: 0, tide,
+    mask: mask.join(''), leaf: leaf.join(''), stone: stone.join(''), vine: vine.join(''), box: box.join(''), wet: wet.join(''), seed: hash('fruta-seed-' + L), shape: shapeName };
 }
 // Reto del día: el mismo tablero y las mismas frutas para los dos; gana más puntos
 export function dailySpec(day) {

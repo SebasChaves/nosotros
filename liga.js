@@ -42,7 +42,8 @@ const hist = () => (S.data.liga || []).filter(d => /^\d{4}-\d{2}$/.test(d.id) &&
 // Cierre del mes anterior (una vez, cualquiera de los dos teléfonos)
 let closing = false;
 function closePrev() {
-  const p = partnerUid(); if (!S.me || !p || closing) return;
+  if (!S.me) return; // se llama 3 s después de un cambio: puede que ya se haya cerrado la sesión
+  const p = partnerUid(); if (!p || closing) return;
   const m = prevYm();
   if ((S.data.liga || []).some(d => d.id === m && d.closed)) return;
   const { pts } = ligaScores(m), win = leader(pts);

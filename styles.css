@@ -1487,7 +1487,24 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .fr-tile.st { z-index: 3; }
 .fr-tile.st::before { inset: 3px; border-radius: 12px; background: radial-gradient(circle at 35% 30%, #c9c3bb, #8d867d 60%, #6a645c); box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
 .fr-tile.st.s1::after { content: ''; position: absolute; left: 30%; top: 25%; width: 40%; height: 50%; border-left: 2px solid #4c4740; border-bottom: 2px solid #4c4740; transform: skew(-20deg); opacity: .7; }
-.fr-tile.vn { z-index: 4; pointer-events: none; }
+/* Bejuco y agua: solo el dibujo de encima (::after) va sobre la fruta; antes toda la casilla la tapaba y no se veía qué fruta era */
+.fr-tile.vn, .fr-tile.wt { pointer-events: none; } .fr-tile.vn::after { z-index: 4; }
+.fr-tile.wt::after { content: ''; position: absolute; inset: 2px; border-radius: 10px; z-index: 4; background: linear-gradient(180deg, rgba(120,200,255,.28), rgba(30,120,220,.5)); box-shadow: inset 0 3px 0 rgba(255,255,255,.6), inset 0 0 0 2px rgba(40,130,230,.55); animation: frWave 2.6s ease-in-out infinite; left: 2px; right: 2px; top: 2px; bottom: 2px; height: auto; transform: none; }
+@keyframes frWave { 50% { box-shadow: inset 0 6px 0 rgba(255,255,255,.45), inset 0 0 0 2px rgba(40,130,230,.55); } }
+.fr-tile.st.bx::before { inset: 3px; border-radius: 8px; background: repeating-linear-gradient(0deg, #d29455 0 7px, #a86a32 7px 9px); box-shadow: inset 0 0 0 3px #7b4523, 0 2px 0 rgba(0,0,0,.2); }
+.fr-tile.st.bx::after, .fr-tile.st.bx.s1::after { content: '?'; position: absolute; inset: 0; left: 0; top: 0; width: auto; height: auto; border: 0; transform: none; opacity: 1; display: grid; place-items: center; font-weight: 900; font-size: calc(var(--c) * .45); color: #fff3d6; text-shadow: 0 2px 0 #7b4523; }
+.fx-box, .fx-coin { display: grid; place-items: center; height: var(--c); font-size: calc(var(--c) * .55); font-weight: 800; color: #7b4523; animation: frPrize .6s ease-out forwards; }
+@keyframes frPrize { from { transform: scale(.3); opacity: 0; } 40% { transform: scale(1.3); opacity: 1; } to { transform: translateY(-18px); opacity: 0; } }
+/* Navidad en Pura fruta (1.36.0): cielo de invierno con nieve que cae detrás del tablero y nieve sobre el borde de arriba */
+.dialog.fr-view.xmas { background: linear-gradient(180deg, #8ec8ec 0%, #d8eefa 38%, #fff3d6 70%, #ffd9a8 100%); }
+.fr-view.xmas::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .95;
+  background-image: radial-gradient(3px 3px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 90px 120px, #fff 50%, transparent 51%), radial-gradient(4px 4px at 160px 60px, #fff 50%, transparent 51%), radial-gradient(2.5px 2.5px at 60px 170px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 130px 190px, #fff 50%, transparent 51%);
+  background-size: 200px 200px; animation: frSnow 14s linear infinite; }
+@keyframes frSnow { to { background-position: 30px 200px, -20px 200px, 10px 200px, -30px 200px, 20px 200px; } }
+@media (prefers-reduced-motion: reduce) { .fr-view.xmas::before { animation: none; } }
+.fr-view.xmas .fr-board::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px; z-index: 5; pointer-events: none; border-radius: 22px 22px 0 0;
+  background: radial-gradient(circle at 8px 0, #fff 7px, transparent 8px) 0 0 / 18px 9px repeat-x, linear-gradient(#fff, #fff) 0 0 / 100% 3px no-repeat; }
+.fr-xmas { flex-direction: row; align-items: center; gap: 10px; font-size: 22px; }.fr-tide { display: block; color: #1f6fb8; font-weight: 700; } .fr-tide:empty { display: none; }
 .fr-tile.vn::after { content: ''; position: absolute; inset: 4px; border-radius: 10px; background: repeating-linear-gradient(45deg, transparent 0 7px, rgba(110,70,30,.9) 7px 10px), repeating-linear-gradient(-45deg, transparent 0 7px, rgba(70,120,40,.85) 7px 10px); }
 .fr-p { display: grid; place-items: center; transition: transform .18s ease-in, opacity .2s; z-index: 2; pointer-events: none; }
 .fr-p .g { position: relative; display: block; width: 74%; height: 74%; transition: transform .2s ease; }
@@ -1561,7 +1578,7 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .aj-cell.hole { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
 .aj-cell.l1 { background: #b9ec95; } .aj-cell.l2 { background: #6cc45a; }
 .aj-cell.s1, .aj-cell.s2 { background: #9a938a; }
-.aj-cell.vn { box-shadow: inset 0 0 0 3px #7a4a24; }
+.aj-cell.vn { box-shadow: inset 0 0 0 3px #7a4a24; } .aj-cell.wt { background: #9bd3ff; }
 .aj-goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .aj-goals label { display: flex; align-items: center; gap: 6px; font-size: 20px; }
 .aj-goals input { width: 100%; min-width: 0; }

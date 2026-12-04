@@ -18,6 +18,10 @@ import { notify, meForPartner } from './push.js';
 import { pet, coins } from './pet.js';
 import { isOwner } from './gifts.js';
 import * as E from './fruta-engine.js';
+import { xmasOn, seasonNow } from './season.js';
+// Navidad (1.36.0): con el estilo navideño encendido, nieve en el juego y aviso en el mapa; el 24 y 25 de diciembre el reto del
+// día se llama «Reto de Navidad» y quien lo termine primero gana 20 monedas en vez de 10.
+const xmasDay = () => { const d = seasonNow(); return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25); };
 
 /* ---------- Datos ---------- */
 const doc = id => S.data.fruta?.find(d => d.id === id) || null;
@@ -68,20 +72,22 @@ function render() {
       <span class="small">${goalsTxt(sp)}</span><span class="tiny muted">${sp.moves} movimientos</span></div>
       <button class="btn" onclick="playFruta('l${L}')">${done ? `Repetir el ${L}` : `Jugar nivel ${L}`}</button>
       <div class="ar-bar"><i style="width:${Math.min(100, (myLevel() - 1) / T * 100)}%"></i></div></div>
-    <div class="glass stack"><div class="row"><span class="label">🗓️ Reto del día</span><span class="tiny muted">El mismo tablero para los dos</span></div>
+    <div class="glass stack"><div class="row"><span class="label">${xmasDay() ? '🎄 Reto de Navidad' : '🗓️ Reto del día'}</span><span class="tiny muted">El mismo tablero para los dos</span></div>
       <p class="tiny muted" style="margin:0">25 movimientos: gana quien haga más puntos.</p>
       <div class="row"><span>Tú</span><b>${me ? me.score.toLocaleString('es') : '<span class="muted small">sin jugar</span>'}</b></div>
       ${p ? `<div class="row"><span>${esc(nameOf(p))}</span><b>${them ? them.score.toLocaleString('es') : '<span class="muted small">sin jugar</span>'}</b></div>` : ''}
       ${me && them ? `<p class="small center" style="margin:0"><b>${me.score === them.score ? '¡Empate! 🤝' : me.score > them.score ? '¡Hoy ganas tú! 🏆' : `Hoy gana ${esc(nameOf(p))} 🏆`}</b></p>` : ''}
       ${me ? '<p class="tiny muted center" style="margin:0">Mañana hay otro 😉</p>' : `<button class="btn ghost" onclick="playFruta('day')">Jugar el reto de hoy</button>`}</div>
+    ${xmasOn() ? `<div class="glass fr-xmas">🎄 <span class="small">${xmasDay() ? '<b>¡Feliz Navidad!</b> Hoy el reto del día da <b>el doble de monedas</b> a quien lo termine primero 🎁' : 'Navidad en Pura fruta: el 24 y el 25 de diciembre el reto del día da el doble de monedas 🎁'}</span></div>` : ''}
     ${duelCard()}
-    <div class="glass stack">${zone(1, 33)}${zone(34, 66)}${zone(67, 100)}${zone(101, T)}</div>
-    <p class="tiny muted center" style="margin:0 8px">Junta 3 o más frutas iguales. Con 4 en línea sale un 🔪 machete, en L o T un 🥥 coco explosivo, con 5 en línea una 🌺 flor y con un cuadrito una 🦜 lapa. Junten dos especiales para un efecto más grande. Ayudas con las monedas de su mascota 🪙.</p>`;
+    <div class="glass stack">${zone(1, 33)}${zone(34, 66)}${zone(67, 100)}${zone(101, Math.min(T, 150))}${zone(151, T)}</div>
+    <p class="tiny muted center" style="margin:0 8px">Junta 3 o más frutas iguales. Con 4 en línea sale un 🔪 machete, en L o T un 🥥 coco explosivo, con 5 en línea una 🌺 flor y con un cuadrito una 🦜 lapa. Junten dos especiales para un efecto más grande, o toquen uno para explotarlo (gasta un movimiento). En 🏝️ La laguna hay 📦 cajas sorpresa (rómpanlas jugando al lado: sueltan un especial o monedas) y 🌊 agua que atrapa la fruta y sube con la marea: júntenla con otras para secarla. Ayudas con las monedas de su mascota 🪙.</p>`;
 }
 function goalsTxt(sp) {
   const g = sp.goals || {}, out = [];
   for (let c = 0; c < 6; c++) if (g['c' + c]) out.push(`${g['c' + c]} ${E.FRUITS[c][0]}`);
   if (g.leaf) out.push('🍃 limpiar las hojas'); if (g.stone) out.push('🪨 romper las piedras'); if (g.pinas) out.push(`🍍 bajar ${sp.pinas || 3} piñas`);
+  if (g.box) out.push('📦 abrir las cajas'); if (g.wet) out.push(`🌊 secar ${g.wet} charcos`);
   return out.join(' · ') || 'Hacer puntos';
 }
 function frutaTest() { const n = Number($('frTestLv')?.value); if (!(n >= 1 && n <= totalLevels())) return toast(`Escribe un nivel del 1 al ${totalLevels()}`); playFruta('t' + n); }
@@ -135,7 +141,8 @@ let G = null, view = null, busy = false, hintT = null, sel = -1;
 function specOf(what) {
   if (what === 'day') {
     const prog = doc('day-' + todayKey())?.num; // reto programado en Administración: ese tablero, 25 movimientos, gana más puntos
-    return prog ? { ...levelOf(prog), title: 'Reto del día', day: true, boss: false, seed: E.hash('fruta-dia-' + todayKey()), goals: { score: 999999999 }, moves: 25, what } : { ...E.dailySpec(todayKey()), what };
+    const ttl = xmasDay() ? '🎄 Reto de Navidad' : 'Reto del día';
+    return prog ? { ...levelOf(prog), title: ttl, day: true, boss: false, seed: E.hash('fruta-dia-' + todayKey()), goals: { score: 999999999 }, moves: 25, what } : { ...E.dailySpec(todayKey()), title: ttl, what };
   }
   if (what === 'duel') { const d = duelDoc(); return d ? { ...levelOf(d.level), seed: d.seed, duel: d.did, what, title: `⚔️ Duelo · nivel ${d.level}` } : null; }
   const t = /^t(\d+)$/.exec(what); if (t) return isOwner() ? { ...levelOf(Number(t[1])), test: true, what, title: '🧪 Nivel ' + t[1] } : null;
@@ -152,6 +159,7 @@ export function playFruta(what, seed) {
   G = { spec, st, els: new Map(), pos: new Map(), help: 0, startAt: Date.now() };
   view?.remove();
   view = document.createElement('div'); view.className = 'dialog fr-view'; view.setAttribute('role', 'dialog'); view.setAttribute('aria-modal', 'true'); view.setAttribute('aria-label', 'Pura fruta');
+  view.classList.toggle('xmas', xmasOn());
   document.body.appendChild(view); syncBack();
   paintView(); hintLater();
 }
@@ -159,7 +167,7 @@ const CELL = () => Math.min(48, Math.floor((Math.min(innerWidth, 460) - 28) / G.
 function paintView() {
   const { st, spec } = G, c = CELL(), test = spec.test; lastCell = c;
   view.innerHTML = `<div class="fr-top"><button class="icon-btn" aria-label="Salir" onclick="closeFruta()">✕</button>
-      <div class="fr-title"><b>${esc(spec.title)}</b><span class="tiny">${spec.day ? 'Gana quien haga más puntos' : goalsTxt(spec)}</span></div>
+      <div class="fr-title"><b>${esc(spec.title)}</b><span class="tiny">${spec.day ? 'Gana quien haga más puntos' : goalsTxt(spec)}</span><span class="tiny fr-tide" id="frTide"></span></div>
       <div class="fr-moves"><span class="tiny">Movimientos</span><b id="frMoves">${st.moves}</b></div>
       <button class="icon-btn fr-bug" aria-label="Reportar un problema" onclick="frutaReport()">🐞</button></div>
     <div class="fr-goals" id="frGoals"></div>
@@ -169,7 +177,7 @@ function paintView() {
   const board = $('frBoard'), frag = document.createDocumentFragment();
   for (let i = 0; i < st.n; i++) if (st.mask[i]) { const t = document.createElement('div'); t.className = 'fr-tile'; t.dataset.i = i; place(t, i); frag.appendChild(t); }
   board.appendChild(frag);
-  syncTiles({ leaf: st.leaf, stone: st.stone, vine: st.vine });
+  syncTiles(st);
   for (let i = 0; i < st.n; i++) if (st.cells[i]) addPiece(st.cells[i], i);
   board.addEventListener('pointerdown', onDown);
   hud();
@@ -187,14 +195,15 @@ function addPiece(p, i, fromAbove = 0) {
 function syncTiles(t) {
   for (const tile of $('frBoard')?.querySelectorAll('.fr-tile') || []) {
     const i = Number(tile.dataset.i), L = t.leaf[i], s = t.stone[i];
-    tile.className = `fr-tile${L ? ' l' + L : ''}${s ? ' st s' + s : ''}${t.vine[i] ? ' vn' : ''}`;
+    tile.className = `fr-tile${L ? ' l' + L : ''}${s ? ' st s' + s : ''}${t.box?.[i] ? ' bx' : ''}${t.wet?.[i] ? ' wt' : ''}${t.vine[i] ? ' vn' : ''}`;
   }
 }
 function hud() {
   if (!G || !view) return;
   const { st } = G, gl = E.goalList(st).filter(g => !(G.spec.day && g.k === 'score'));
   $('frMoves').textContent = st.moves; $('frScore').textContent = st.score.toLocaleString('es');
-  $('frGoals').innerHTML = gl.map(g => `<span class="fr-goal ${g.have >= g.need ? 'ok' : ''}">${g.fruit != null ? `<i class="fr-mini t${g.fruit}"><i class="g"></i></i>` : g.k === 'leaf' ? '🍃' : g.k === 'stone' ? '🪨' : g.k === 'pinas' ? '🍍' : '⭐'}<b>${g.have >= g.need ? '✓' : `${g.have}/${g.need}`}</b></span>`).join('');
+  const td = $('frTide'); if (td) td.textContent = st.tide ? `🌊 sube en ${st.tide - st.used % st.tide}` : '';
+  $('frGoals').innerHTML = gl.map(g => `<span class="fr-goal ${g.have >= g.need ? 'ok' : ''}">${g.fruit != null ? `<i class="fr-mini t${g.fruit}"><i class="g"></i></i>` : g.k === 'leaf' ? '🍃' : g.k === 'stone' ? '🪨' : g.k === 'pinas' ? '🍍' : g.k === 'box' ? '📦' : g.k === 'wet' ? '🌊' : '⭐'}<b>${g.have >= g.need ? '✓' : `${g.have}/${g.need}`}</b></span>`).join('');
   const pct = G.spec.day ? Math.min(100, st.score / 300) : Math.round(gl.reduce((s, g) => s + Math.min(1, g.have / g.need), 0) / Math.max(1, gl.length) * 100);
   $('frSbar').style.width = pct + '%';
   const p = pet();
@@ -222,7 +231,13 @@ function onDown(e) {
 }
 function tap(i) {
   if (sel >= 0 && E.adjacent(G.st, sel, i)) { const a = sel; select(-1); return trySwap(a, i); }
+  if (E.canActivate(G.st, i)) { select(-1); return popSpecial(i); } // 1.36.0: tocar un especial lo explota (gasta un movimiento)
   select(sel === i ? -1 : i);
+}
+function popSpecial(i) {
+  if (busy || !G || G.over) return;
+  clearHint(); navigator.vibrate?.(10);
+  doSteps(E.activate(G.st, i));
 }
 function select(i) {
   if (sel >= 0) G.els.get(G.st.cells[sel]?.id)?.classList.remove('sel');
@@ -298,6 +313,7 @@ async function animate(steps, g0) {
     }
     // (antes no se borraba su posición: la siguiente jugada en esa casilla movía una «piña fantasma» y el juego se trababa)
     if (s.kind === 'pinas') { for (const p of s.got) { const el = G.els.get(p.id); el?.classList.add('gone'); G.els.delete(p.id); G.pos.delete(p.id); setTimeout(() => el?.remove(), 400); } toast('🍍 ¡Piña abajo!'); await wait(300); }
+    if (s.kind === 'tide') { syncTiles(s.tiles); cheer(0, '🌊 ¡Sube la marea!'); navigator.vibrate?.(15); await wait(520); }
     if (s.kind === 'shuffle') { toast('🔀 No quedaban jugadas: se mezcló el tablero'); repaintPieces(); await wait(400); }
     if (s.kind === 'bonus') { cheer(0, '¡Fruta extra!'); for (const x of s.ids) G.els.get(x.id)?.classList.add('sp-' + x.sp); await wait(450); }
     hud();
@@ -332,7 +348,7 @@ function boardShot() {
     cv.width = W * 2 + pad * 3; cv.height = H + pad * 2 + 18;
     const g = cv.getContext('2d'); g.fillStyle = '#fff3d6'; g.fillRect(0, 0, cv.width, cv.height);
     g.font = 'bold 12px sans-serif'; g.fillStyle = '#3b2412'; g.fillText('Lo que se veía', pad, 13); g.fillText('El tablero del juego', W + pad * 2, 13);
-    const cellBg = (ox, i) => { const x = ox + (i % st.w) * c, y = 18 + pad + Math.floor(i / st.w) * c; if (!st.mask[i]) return; g.fillStyle = st.stone[i] ? '#8d867d' : st.leaf[i] ? '#b9ec95' : '#e9cfa6'; g.fillRect(x + 1, y + 1, c - 2, c - 2); if (st.vine[i]) { g.strokeStyle = '#6e461e'; g.strokeRect(x + 3, y + 3, c - 6, c - 6); } };
+    const cellBg = (ox, i) => { const x = ox + (i % st.w) * c, y = 18 + pad + Math.floor(i / st.w) * c; if (!st.mask[i]) return; g.fillStyle = st.box[i] ? '#b0733a' : st.stone[i] ? '#8d867d' : st.wet[i] ? '#8fd0ff' : st.leaf[i] ? '#b9ec95' : '#e9cfa6'; g.fillRect(x + 1, y + 1, c - 2, c - 2); if (st.vine[i]) { g.strokeStyle = '#6e461e'; g.strokeRect(x + 3, y + 3, c - 6, c - 6); } };
     const dot = (x, y, cls, bad) => {
       const t = /\bt(\d)\b/.exec(cls)?.[1], pina = /\bpina\b/.test(cls), sp = /sp-(\w)/.exec(cls)?.[1];
       g.beginPath(); g.arc(x + c / 2, y + c / 2, c * 0.34, 0, 7); g.fillStyle = pina ? '#e0a020' : SHOT_COL[t] || '#999'; g.fill();
@@ -358,10 +374,10 @@ function boardShot() {
     return cv.toDataURL('image/png');
   } catch (e) { return ''; }
 }
-// El tablero en texto (para el reporte): . vacío · # piedra · espacio hueco · número = color · P piña · letra = especial
+// El tablero en texto (para el reporte): . vacío · # piedra · B caja · ~ fruta en el agua · espacio hueco · número = color · P piña · letra = especial
 function boardText() {
   const { st } = G; let s = `${G.spec.title} · movimientos ${st.moves}/${st.movesMax}\n`;
-  for (let y = 0; y < st.h; y++) { for (let x = 0; x < st.w; x++) { const i = y * st.w + x, p = st.cells[i]; s += !st.mask[i] ? ' ' : st.stone[i] ? '#' : !p ? '.' : p.t === 'P' ? 'P' : p.sp ? p.sp : String(p.t); } s += '\n'; }
+  for (let y = 0; y < st.h; y++) { for (let x = 0; x < st.w; x++) { const i = y * st.w + x, p = st.cells[i]; s += !st.mask[i] ? ' ' : st.box[i] ? 'B' : st.stone[i] ? '#' : st.wet[i] ? '~' : !p ? '.' : p.t === 'P' ? 'P' : p.sp ? p.sp : String(p.t); } s += '\n'; }
   return s;
 }
 function frutaReport() { if (!G) return openReport({ where: 'Pura fruta' }); openReport({ where: 'Pura fruta · ' + G.spec.title, shot: boardShot(), data: boardText() }); }
@@ -372,6 +388,7 @@ function fx(f) {
   if (f.fx === 'col') { el.style.left = (x + c / 2 - 4) + 'px'; }
   if (f.fx === 'cross') { const v = document.createElement('div'); v.className = 'fr-fx fx-col'; v.style.left = (x + c / 2 - 4) + 'px'; b.appendChild(v); setTimeout(() => v.remove(), 500); el.className = 'fr-fx fx-row'; }
   if (['boom', 'boom2', 'cross3', 'flor', 'all'].includes(f.fx)) { el.style.left = (x + c / 2) + 'px'; el.style.top = (y + c / 2) + 'px'; }
+  if (f.fx === 'box' || f.fx === 'coin') { el.textContent = f.fx === 'box' ? '🎁' : '🪙+3'; el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = c + 'px'; }
   if (f.fx === 'lapa') { const [x2, y2] = xy(f.to); el.textContent = '🦜'; el.style.left = (x + 4) + 'px'; el.style.top = (y + 4) + 'px'; el.style.setProperty('--dx', (x2 - x) + 'px'); el.style.setProperty('--dy', (y2 - y) + 'px'); }
   b.appendChild(el); setTimeout(() => el.remove(), 600);
 }
@@ -398,7 +415,7 @@ async function frutaHelp(k) {
   if (k === 'hammer') { G.hammer = true; view.classList.add('hammering'); toast('🔨 Toca la casilla que quieres romper'); }
   if (k === 'shuffle') { E.shuffle(G.st); repaintPieces(); }
   if (k === 'plus') { G.st.moves += 5; G.st.movesMax += 5; hud(); toast('+5 movimientos'); }
-  if (k === 'lapa') { const pool = []; for (let i = 0; i < G.st.n; i++) { const q = G.st.cells[i]; if (q && typeof q.t === 'number' && !q.sp && !G.st.vine[i]) pool.push(i); } const i = pool[Math.floor(Math.random() * pool.length)]; if (i != null) { G.st.cells[i].sp = 'l'; repaintPieces(); toast('🦜 ¡Una lapa! Júntala con otras frutas'); } }
+  if (k === 'lapa') { const pool = []; for (let i = 0; i < G.st.n; i++) { const q = G.st.cells[i]; if (q && typeof q.t === 'number' && !q.sp && !G.st.vine[i] && !G.st.wet[i]) pool.push(i); } const i = pool[Math.floor(Math.random() * pool.length)]; if (i != null) { G.st.cells[i].sp = 'l'; repaintPieces(); toast('🦜 ¡Una lapa! Júntala con otras frutas'); } }
   hud();
 }
 
@@ -424,11 +441,12 @@ function end() {
   if (spec.day) {
     const day = todayKey(), d = daily(day), first = !Object.keys(d).some(k => k !== 'id' && d[k]?.score != null), them = p && d[p];
     b.set(ref('fruta', 'd-' + day), { [uid()]: { score: st.score, at: Date.now(), help: G.help } }, { merge: true });
-    if (first && pt?.hatchedAt) b.update(ref('pet', 'main'), { bonus: increment(10) });
+    const firstCoins = xmasDay() ? 20 : 10;
+    if (first && pt?.hatchedAt) b.update(ref('pet', 'main'), { bonus: increment(firstCoins) });
     write(b.commit());
     notify('fruta', { title: `🍍 ${meForPartner()} hizo ${st.score.toLocaleString('es')} puntos en el reto de Pura fruta`, body: them ? (st.score > them.score ? 'Te ganó hoy 😏' : 'Le ganaste hoy 🏆') : '¿Le ganas? El tablero es el mismo para los dos', url: './?open=fruta', tag: 'fruta-' + day });
     celebrate();
-    return overlay(`<div style="font-size:46px">🍍</div><h2>¡Reto del día listo!</h2><p style="margin:0" class="center"><b style="font-size:26px">${st.score.toLocaleString('es')}</b> puntos${first && pt?.hatchedAt ? '<br>¡Fuiste primero! +10 🪙' : ''}${them ? `<br>${st.score > them.score ? '🏆 ¡Le ganaste a ' : st.score === them.score ? '🤝 Empate con ' : '😅 Te ganó '}${esc(nameOf(p))} (${them.score.toLocaleString('es')})` : ''}</p><button class="btn" onclick="closeFruta()">Listo</button>`);
+    return overlay(`<div style="font-size:46px">🍍</div><h2>${xmasDay() ? '🎄 ¡Reto de Navidad listo!' : '¡Reto del día listo!'}</h2><p style="margin:0" class="center"><b style="font-size:26px">${st.score.toLocaleString('es')}</b> puntos${first && pt?.hatchedAt ? `<br>¡Fuiste primero! +${firstCoins} 🪙` : ''}${them ? `<br>${st.score > them.score ? '🏆 ¡Le ganaste a ' : st.score === them.score ? '🤝 Empate con ' : '😅 Te ganó '}${esc(nameOf(p))} (${them.score.toLocaleString('es')})` : ''}</p><button class="btn" onclick="closeFruta()">Listo</button>`);
   }
   if (spec.duel) {
     const r = { won: win, left: win ? st.leftAtWin || 0 : 0, score: st.score, at: Date.now() };
@@ -438,7 +456,8 @@ function end() {
     return overlay(`<div style="font-size:46px">⚔️</div><h2>${win ? '¡Lo pasaste!' : 'No lo pasaste'}</h2><p style="margin:0">${resTxt(r)}</p><button class="btn" onclick="closeFruta()">Listo</button>`);
   }
   if (!win) { G.over = true; return overlay(`<div style="font-size:46px">😅</div><h2>Se acabaron los movimientos</h2><p style="margin:0">${E.goalList(st).filter(g => g.have < g.need).map(g => `Faltaron ${g.need - g.have} ${g.label}`).join(' · ')}</p><div class="grid2"><button class="btn ghost" onclick="closeFruta()">Salir</button><button class="btn" onclick="frutaRetry()">Reintentar</button></div>`); }
-  const L = spec.num, pr = progress(), had = pr.ls?.[L] || 0, coinsWon = coinsFor(L), msgDoc = doc('msg-' + L);
+  // Monedas de las cajas sorpresa (La laguna): se suman la primera vez que se pasa el nivel
+  const L = spec.num, pr = progress(), had = pr.ls?.[L] || 0, coinsWon = coinsFor(L) + (st.coins || 0), msgDoc = doc('msg-' + L);
   statInc('w', L);
   b.set(ref('fruta', 'p-' + uid()), { lv: Math.max(pr.lv || 1, L + 1), ls: { [L]: Math.max(had, s) }, best: { [L]: Math.max(pr.best?.[L] || 0, st.score) }, fl: { [L]: 0 } }, { merge: true });
   if (!had && pt?.hatchedAt) b.update(ref('pet', 'main'), { bonus: increment(coinsWon) });
