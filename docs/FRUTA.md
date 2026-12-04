@@ -37,6 +37,17 @@ Los movimientos de `MOVES` salen de buscar, nivel por nivel, el mínimo con el q
 objetivo (de ~95 % en el nivel 1 a ~42 % en el 100; jefes 8 puntos menos), más 15 % y 2 de margen (mínimo 18 en los
 primeros 10 y 15 después). Si cambias el generador, recalibra con `simulate()` (ver PENDIENTES para el script).
 
+## Bitácoras y reportes (1.35.2)
+- Al terminar cada jugada, `checkSync` compara lo que se ve (`G.pos`/`G.els`) con el tablero del motor; si no coincide, anota un
+  «Aviso» en Errores y manda un reporte automático con la foto del tablero (`boardShot`: izquierda lo que se veía, derecha el
+  tablero; rojo = encimadas o hueco) y el tablero en texto (`boardText`). Una vez por partida.
+- Si una animación falla, se anota y el tablero se redibuja con el estado real (antes el juego quedaba trabado).
+- El botón 🐞 de arriba abre «Reportar un problema» con la foto del tablero.
+- Arreglado en 1.35.2: casillas a las que no les podía caer fruta (piedra, bejuco o hueco arriba y a los lados) quedaban vacías;
+  ahora nace una fruta ahí (`fall`, `born[].here`). La piña que llegaba al fondo dejaba su posición en `G.pos` y la siguiente
+  jugada en esa casilla movía una «piña fantasma» (error y juego trabado). La piña al irse saltaba a la esquina (`.gone`).
+- Prueba sin pantalla: repetir la lógica de `doSteps` sobre un modelo y compararla con el motor en miles de partidas.
+
 ## Solo en el teléfono
 Deslizar el dedo en iPhone y Samsung, que las animaciones vayan fluidas y la vibración en combos.
 

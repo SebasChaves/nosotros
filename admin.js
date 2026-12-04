@@ -1,6 +1,6 @@
 // Panel de administración (solo visible para TESTERS), en tres pestañas:
 //   Ingresos (por día, horas, teléfonos, datos, errores) · Estadísticas (uso, notificaciones, quién hace más) · Pruebas.
-import { query, where, orderBy, limit, getDocs, getCountFromServer, writeBatch, increment, arrayUnion } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { query, where, orderBy, limit, getDocs, getCountFromServer, writeBatch, increment, arrayUnion, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, icon, paint, on, onShow, expose, toast, ask, col, ref, avatar, loadPhotos, nameOf, openSheet, celebrate,
          today, dayKey, todayKey, parseDate, fmtShort, fmtDay, plural, COLLECTIONS, uid, EMU, vnum, vlabel, auth, logCol, logRef, SECTIONS } from './core.js';
 import { isTester, testerCard } from './testing.js';
@@ -104,16 +104,18 @@ const migrateCard = () => !oldLogs ? '' : `<div class="glass stack" style="borde
   <button class="btn small" onclick="admMigrate()" ${migrating ? 'disabled' : ''}>${migrating ? 'Moviendo…' : `Mover ${oldLogs}`}</button></div>`;
 
 /* ---------- Bitácoras: se leen solo al abrir esa pestaña (cada registro es una lectura de Firebase) ---------- */
-let logs = { actions: [], perf: [], notif: [], worker: null, workerMsg: '', key: '' }, sub = 'acciones';
+let logs = { actions: [], perf: [], notif: [], reports: [], worker: null, workerMsg: '', key: '' }, sub = 'acciones';
 async function loadLogs(since, sinceKey) {
-  const [ac, pf, nl] = await Promise.all([
+  const [ac, pf, nl, rp] = await Promise.all([
     getDocs(query(logCol('actions'), where('day', '>=', sinceKey))).catch(() => null),
     getDocs(query(logCol('perf'), where('at', '>=', since), orderBy('at', 'desc'), limit(300))).catch(() => null),
     getDocs(query(logCol('notiflog'), where('day', '>=', sinceKey))).catch(() => null),
+    getDocs(query(logCol('reports'), orderBy('at', 'desc'), limit(30))).catch(() => null),
   ]);
   logs.actions = ac ? ac.docs.map(d => d.data()) : [];
   logs.perf = pf ? pf.docs.map(d => d.data()) : [];
   logs.notif = nl ? nl.docs.flatMap(d => d.data().list || []) : [];
+  logs.reports = rp ? rp.docs.map(d => ({ id: d.id, ...d.data() })) : [];
   logs.key = sinceKey;
   // Lo que anota el Worker (avisos programados, respaldos y sus errores) vive en su KV: se le pide con la sesión
   logs.worker = null; logs.workerMsg = '';
@@ -406,10 +408,10 @@ function byDayList(items, row) {
   return `<ul class="list adm-log">${html}</ul>${items.length > logMore ? `<button class="btn ghost small" onclick="admMore()">Ver más (${items.length - logMore})</button>` : ''}`;
 }
 function logsHTML(ids, days) {
-  const tabs = [['acciones', 'Acciones'], ['pasos', 'Pasos'], ['sesiones', 'Sesiones'], ['errores', 'Errores'], ['avisos', 'Avisos'], ['respaldos', 'Respaldos'], ['rendimiento', 'Rendimiento']];
+  const tabs = [['acciones', 'Acciones'], ['pasos', 'Pasos'], ['sesiones', 'Sesiones'], ['errores', 'Errores'], ['reportes', 'Reportes'], ['avisos', 'Avisos'], ['respaldos', 'Respaldos'], ['rendimiento', 'Rendimiento']];
   const nav = `<div class="chips scroll">${tabs.map(([k, l]) => `<button class="chip ${sub === k ? 'on' : ''}" onclick="admSub('${k}')">${l}</button>`).join('')}</div>`;
   if (loading && !logs.key) return nav + '<p class="small muted">Cargando…</p>';
-  const body = { acciones: actionsHTML, pasos: stepsHTML, sesiones: sessionsHTML, errores: errorsHTML, avisos: notifsHTML, respaldos: backupsHTML, rendimiento: perfHTML }[sub](ids, days);
+  const body = { acciones: actionsHTML, pasos: stepsHTML, sesiones: sessionsHTML, errores: errorsHTML, reportes: reportsHTML, avisos: notifsHTML, respaldos: backupsHTML, rendimiento: perfHTML }[sub](ids, days);
   return nav + body;
 }
 function actionsHTML(ids) {
@@ -497,6 +499,26 @@ function errorsHTML() {
       <div class="chips">${Object.entries(kinds).map(([k, n]) => `<span class="chip" style="cursor:default">${esc(ERR_KINDS[k] || k)} · ${n}</span>`).join('')}</div>
       <p class="tiny muted" style="margin:0">Código = error del programa · Guardar = Firebase no guardó · Sincronizar = falló la conexión en vivo · Foto = no se pudo abrir una foto · Aviso = la app no dejó hacer algo · Consola = error escrito en la consola · Toque = tocó un botón y no pasó nada, o algo lo tapaba. Si se repite, se suma (×). «Lo que hizo antes» = sus últimos pasos.</p>
       ${list}<button class="btn ghost small" onclick="admClearErrors()">Borrar errores</button></div>`;
+}
+/* Reportes (1.35.2, reportar.js): lo que mandó cada uno con 🐞 (texto, captura, foto del tablero y sus últimos pasos) */
+function reportsHTML() {
+  const r = logs.reports;
+  const row = x => `<li style="display:block"><div class="row start" style="gap:6px;flex-wrap:wrap"><span class="pill">${x.auto ? '⚙️ Automático' : '🐞 ' + esc(nameOf(x.uid))}</span>${x.where ? `<span class="pill">${esc(x.where)}</span>` : ''}<span class="tiny muted" style="margin-left:auto">${tm(x.at)}</span></div>
+    ${x.text ? `<div class="small" style="margin-top:4px;word-break:break-word;white-space:pre-wrap">${esc(x.text)}</div>` : ''}
+    <div class="tiny muted">${esc(nameOf(x.uid))} · ${esc((x.screen || '').replace(/^s-/, ''))} · ${esc([x.model || x.os, x.browser, x.app && 'v' + vlabel(x.app)].filter(Boolean).join(' · '))}</div>
+    ${x.img ? `<img class="adm-rep-img" src="${x.img}" alt="Captura que adjuntó" onclick="viewPhoto(this)">` : ''}
+    ${x.shot ? `<img class="adm-rep-img" src="${x.shot}" alt="Foto del tablero" onclick="viewPhoto(this)">` : ''}
+    ${x.taps?.length ? `<details><summary class="tiny muted">Lo que hizo antes (${x.taps.length})</summary><div class="adm-steps">${[...x.taps].reverse().map(stepRow).join('')}</div></details>` : ''}
+    ${x.data ? `<details><summary class="tiny muted">Detalle del juego</summary><pre class="adm-pre">${esc(x.data)}</pre></details>` : ''}
+    <button class="btn ghost small" onclick="admDelReport('${x.id}')">Borrar</button></li>`;
+  return `<div class="glass stack"><span class="label">Reportes · últimos ${r.length}</span>
+    <p class="tiny muted" style="margin:0">Lo que mandan con «🐞 Reportar un problema» (Ajustes o dentro de Pura fruta). ⚙️ = lo mandó Pura fruta sola porque lo que se veía no coincidía con el juego (máx. 3 por sesión).</p>
+    ${r.length ? byDayList(r, row) : '<p class="small muted" style="margin:0">Sin reportes 🎉</p>'}</div>`;
+}
+async function admDelReport(id) {
+  if (!(await ask('¿Borrar este reporte?', { ok: 'Borrar' }))) return;
+  await deleteDoc(logRef('reports', id)).catch(e => console.error(e));
+  logs.reports = logs.reports.filter(x => x.id !== id); render();
 }
 function notifsHTML(ids) {
   const wk = logs.worker ? Object.values(logs.worker.days).flatMap(d => (d.notifs || []).map(x => ({ ...x, src: 'worker' }))) : [];
@@ -604,4 +626,4 @@ async function admForceUpdate() {
 }
 
 onShow('s-admin', () => { render(); load(); });
-expose({ labSpecies, labStage, labMood, labTime, labFed, ...labWearFns, labAll, labNone, labRandom, labHatch, labGame, admTab, admSub, admMore, admF, admMigrate, admRange, admDay, admReload, admCsv, admPurge, admClearErrors, admForceUpdate });
+expose({ labSpecies, labStage, labMood, labTime, labFed, ...labWearFns, labAll, labNone, labRandom, labHatch, labGame, admTab, admSub, admMore, admF, admMigrate, admRange, admDay, admReload, admCsv, admPurge, admClearErrors, admDelReport, admForceUpdate });

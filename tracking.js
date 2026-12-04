@@ -92,6 +92,8 @@ export function logError(message, where, extra = {}) {
 }
 // Algo que la app no dejó hacer o que salió raro, sin ser un error del código (kind «aviso»). Ej.: logWarn('Cuarto sin comprar', 'pet: petRoom')
 export const logWarn = (message, where, extra = {}) => logError(message, where, { kind: 'aviso', ...extra });
+// Últimos pasos (toques, mensajes, preguntas) para adjuntarlos a un reporte (reportar.js)
+export const recentSteps = (n = 25) => steps.slice(-n);
 logHooks.error = logError;
 logHooks.warn = logWarn;
 addEventListener('error', e => logError(e.message, `${e.filename?.split('/').pop() || ''}:${e.lineno || ''}`, { stack: e.error?.stack }));

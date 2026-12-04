@@ -11,7 +11,8 @@
 //   lv-<n> { on, level{…} } (niveles hechos en Administración → Juegos; reemplazan al generado).
 import { setDoc, updateDoc, increment, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, EMU, db, esc, on, onShow, expose, toast, write, ref, uid, partnerUid, nameOf, partnerName, todayKey, celebrate, syncBack,
-         markActive, countStat, ask } from './core.js';
+         markActive, countStat, ask, warn } from './core.js';
+import { openReport, saveReport } from './reportar.js';
 import { backBar } from './lists.js';
 import { notify, meForPartner } from './push.js';
 import { pet, coins } from './pet.js';
@@ -156,10 +157,11 @@ export function playFruta(what, seed) {
 }
 const CELL = () => Math.min(48, Math.floor((Math.min(innerWidth, 460) - 28) / G.st.w));
 function paintView() {
-  const { st, spec } = G, c = CELL(), test = spec.test;
+  const { st, spec } = G, c = CELL(), test = spec.test; lastCell = c;
   view.innerHTML = `<div class="fr-top"><button class="icon-btn" aria-label="Salir" onclick="closeFruta()">✕</button>
       <div class="fr-title"><b>${esc(spec.title)}</b><span class="tiny">${spec.day ? 'Gana quien haga más puntos' : goalsTxt(spec)}</span></div>
-      <div class="fr-moves"><span class="tiny">Movimientos</span><b id="frMoves">${st.moves}</b></div></div>
+      <div class="fr-moves"><span class="tiny">Movimientos</span><b id="frMoves">${st.moves}</b></div>
+      <button class="icon-btn fr-bug" aria-label="Reportar un problema" onclick="frutaReport()">🐞</button></div>
     <div class="fr-goals" id="frGoals"></div>
     <div class="fr-score"><span id="frScore">0</span><div class="fr-sbar"><i id="frSbar"></i></div></div>
     <div class="fr-board" id="frBoard" style="width:${st.w * c + 12}px;height:${st.h * c + 12}px;--c:${c}px"></div>
@@ -214,8 +216,9 @@ function onDown(e) {
     if (j >= 0 && j < G.st.n && E.adjacent(G.st, a, j)) trySwap(a, j);
   };
   const up = () => { if (down) tap(down.i); down = null; cleanup(); };
-  const cleanup = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
-  addEventListener('pointermove', move); addEventListener('pointerup', up);
+  const cancel = () => { down = null; cleanup(); };
+  const cleanup = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
 }
 function tap(i) {
   if (sel >= 0 && E.adjacent(G.st, sel, i)) { const a = sel; select(-1); return trySwap(a, i); }
@@ -240,6 +243,33 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function doSteps(steps, noMove) {
   if (!steps) return;
   busy = true; const g0 = G;
+  try { await animate(steps, g0); }
+  catch (e) { // si una animación falla, el juego no se queda trabado: se anota y se redibuja con el estado real
+    warn('Pura fruta: falló una animación', 'fruta: doSteps', { stack: `${e?.message}\n${steps.map(s => s.kind).join(',')}\n${e?.stack || ''}` });
+  }
+  if (G !== g0 || !view) return;
+  checkSync(steps);
+  repaintPieces(); // por si algo quedó desfasado, se reconcilia con el estado real
+  busy = false; hud();
+  if (G.st.moves <= 0 || E.won(G.st)) return end();
+  hintLater();
+}
+// Bitácora: ¿lo que se ve coincide con el tablero del juego? Si no, se anota una vez por partida con una foto del tablero.
+function checkSync(steps) {
+  const { st } = G, bad = [], seen = new Map();
+  for (let i = 0; i < st.n; i++) {
+    const p = st.cells[i];
+    if (p && G.pos.get(p.id) !== i) bad.push(`fruta ${p.id} va en ${i} y se veía en ${G.pos.get(p.id) ?? 'ningún lado'}`);
+    if (E.holds(st, i) && !p) bad.push(`hueco en ${i}`);
+  }
+  for (const id of G.els.keys()) { const i = G.pos.get(id); if (seen.has(i)) bad.push(`dos frutas en ${i}`); seen.set(i, id); if (!st.cells.some(p => p?.id === id)) bad.push(`sobraba la fruta ${id}`); }
+  if (!bad.length || G.warned) return;
+  G.warned = true;
+  const detail = `${G.spec.title} · pasos ${steps.map(s => s.kind).join(',')}\n${bad.slice(0, 12).join('\n')}`;
+  warn('Pura fruta: la pantalla no coincidía con el tablero', 'fruta: checkSync', { stack: detail });
+  saveReport({ auto: true, where: 'Pura fruta', text: 'La app notó que lo que se veía no coincidía con el tablero', shot: boardShot(), data: detail + '\n' + boardText() });
+}
+async function animate(steps, g0) {
   for (const s of steps) {
     if (G !== g0 || !view) return;
     if (s.kind === 'swap') {
@@ -260,28 +290,81 @@ async function doSteps(steps, noMove) {
       // Posición final de cada fruta (una recién nacida puede moverse otra vez en la misma caída)
       const fin = new Map(); for (const m of [...s.born, ...s.moves]) fin.set(m.id, m.to);
       const bornIds = new Set(s.born.map(b => b.id)), perCol = {};
-      for (const b of s.born) { const x = fin.get(b.id) % G.st.w; perCol[x] = (perCol[x] || 0) + 1; }
-      for (const b of s.born) addPiece({ id: b.id, t: b.t, sp: null }, fin.get(b.id), perCol[fin.get(b.id) % G.st.w] + 1);
+      for (const b of s.born) if (!b.here) { const x = fin.get(b.id) % G.st.w; perCol[x] = (perCol[x] || 0) + 1; }
+      // here = nace en su casilla (no le puede caer fruta desde arriba)
+      for (const b of s.born) { const el = addPiece({ id: b.id, t: b.t, sp: null }, fin.get(b.id), b.here ? 0 : perCol[fin.get(b.id) % G.st.w] + 1); if (b.here) el.classList.add('born'); }
       for (const [id, to] of fin) if (!bornIds.has(id)) { const el = G.els.get(id); G.pos.set(id, to); if (el) place(el, to); }
       await wait(210);
     }
-    if (s.kind === 'pinas') { for (const p of s.got) { const el = G.els.get(p.id); el?.classList.add('gone'); G.els.delete(p.id); setTimeout(() => el?.remove(), 400); } toast('🍍 ¡Piña abajo!'); await wait(300); }
+    // (antes no se borraba su posición: la siguiente jugada en esa casilla movía una «piña fantasma» y el juego se trababa)
+    if (s.kind === 'pinas') { for (const p of s.got) { const el = G.els.get(p.id); el?.classList.add('gone'); G.els.delete(p.id); G.pos.delete(p.id); setTimeout(() => el?.remove(), 400); } toast('🍍 ¡Piña abajo!'); await wait(300); }
     if (s.kind === 'shuffle') { toast('🔀 No quedaban jugadas: se mezcló el tablero'); repaintPieces(); await wait(400); }
     if (s.kind === 'bonus') { cheer(0, '¡Fruta extra!'); for (const x of s.ids) G.els.get(x.id)?.classList.add('sp-' + x.sp); await wait(450); }
     hud();
   }
-  repaintPieces(); // por si algo quedó desfasado, se reconcilia con el estado real
-  busy = false; hud();
-  if (G.st.moves <= 0 || E.won(G.st)) return end();
-  hintLater();
 }
-const idAt = i => [...G.pos.entries()].find(([, p]) => p === i)?.[0];
+const idAt = i => [...G.pos.entries()].find(([id, p]) => p === i && G.els.has(id))?.[0];
 function repaintPieces() {
   const { st } = G, keep = new Set();
   for (let i = 0; i < st.n; i++) { const p = st.cells[i]; if (!p) continue; keep.add(p.id); const el = G.els.get(p.id); if (el) { el.className = pieceClass(p); place(el, i); G.pos.set(p.id, i); } else addPiece(p, i); }
-  for (const [id, el] of G.els) if (!keep.has(id)) { el.remove(); G.els.delete(id); G.pos.delete(id); }
+  for (const [id, el] of G.els) if (!keep.has(id)) { el.remove(); G.els.delete(id); }
+  for (const id of G.pos.keys()) if (!keep.has(id)) G.pos.delete(id);
   syncTiles(st);
 }
+// Si cambia el ancho de la pantalla (girar el teléfono, barras del navegador), el tablero se vuelve a medir y acomodar
+let lastCell = 0;
+addEventListener('resize', () => {
+  if (!G || !view || busy) return;
+  const c = CELL(); if (c === lastCell) return; lastCell = c;
+  const b = $('frBoard'); if (!b) return;
+  b.style.width = G.st.w * c + 12 + 'px'; b.style.height = G.st.h * c + 12 + 'px'; b.style.setProperty('--c', c + 'px');
+  b.querySelectorAll('.fr-tile').forEach(t => place(t, Number(t.dataset.i)));
+  repaintPieces();
+});
+
+/* ---------- Foto del tablero para los reportes (reportar.js) ---------- */
+// Dibuja lo que se veía en pantalla (posición real de cada fruta) y, al lado, el tablero del juego. Dos frutas en la misma
+// casilla o una casilla vacía se marcan en rojo.
+const SHOT_COL = ['#f39a2c', '#ff4d5e', '#3d6fe0', '#9a5ce8', '#9ad83c', '#f7c51e'];
+function boardShot() {
+  try {
+    const { st } = G, c = 26, pad = 8, W = st.w * c, H = st.h * c, cv = document.createElement('canvas');
+    cv.width = W * 2 + pad * 3; cv.height = H + pad * 2 + 18;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff3d6'; g.fillRect(0, 0, cv.width, cv.height);
+    g.font = 'bold 12px sans-serif'; g.fillStyle = '#3b2412'; g.fillText('Lo que se veía', pad, 13); g.fillText('El tablero del juego', W + pad * 2, 13);
+    const cellBg = (ox, i) => { const x = ox + (i % st.w) * c, y = 18 + pad + Math.floor(i / st.w) * c; if (!st.mask[i]) return; g.fillStyle = st.stone[i] ? '#8d867d' : st.leaf[i] ? '#b9ec95' : '#e9cfa6'; g.fillRect(x + 1, y + 1, c - 2, c - 2); if (st.vine[i]) { g.strokeStyle = '#6e461e'; g.strokeRect(x + 3, y + 3, c - 6, c - 6); } };
+    const dot = (x, y, cls, bad) => {
+      const t = /\bt(\d)\b/.exec(cls)?.[1], pina = /\bpina\b/.test(cls), sp = /sp-(\w)/.exec(cls)?.[1];
+      g.beginPath(); g.arc(x + c / 2, y + c / 2, c * 0.34, 0, 7); g.fillStyle = pina ? '#e0a020' : SHOT_COL[t] || '#999'; g.fill();
+      if (bad) { g.lineWidth = 3; g.strokeStyle = '#e00'; g.stroke(); g.lineWidth = 1; }
+      if (pina || sp) { g.fillStyle = '#fff'; g.font = 'bold 11px sans-serif'; g.fillText(pina ? 'P' : sp, x + c / 2 - 3, y + c / 2 + 4); }
+    };
+    for (let i = 0; i < st.n; i++) { cellBg(pad, i); cellBg(W + pad * 2, i); }
+    // Izquierda: cada fruta donde estaba dibujada (se lee su transform)
+    const k = c / CELL(), seen = {};
+    for (const el of view.querySelectorAll('.fr-p')) {
+      if (el.classList.contains('pop') || el.classList.contains('gone')) continue;
+      const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform || ''); if (!m) continue;
+      const x = (Number(m[1]) - 6) * k, y = (Number(m[2]) - 6) * k, key = Math.round(x / c) + ',' + Math.round(y / c);
+      seen[key] = (seen[key] || 0) + 1;
+      dot(pad + x, 18 + pad + y, el.className, seen[key] > 1);
+    }
+    // Derecha: el estado del juego; casilla que debería tener fruta y está vacía → cuadro rojo
+    for (let i = 0; i < st.n; i++) {
+      const x = W + pad * 2 + (i % st.w) * c, y = 18 + pad + Math.floor(i / st.w) * c, p = st.cells[i];
+      if (p) dot(x, y, p.t === 'P' ? 'pina' : `t${p.t}${p.sp ? ' sp-' + p.sp : ''}`, false);
+      else if (E.holds(st, i)) { g.strokeStyle = '#e00'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, c - 4, c - 4); g.lineWidth = 1; }
+    }
+    return cv.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
+// El tablero en texto (para el reporte): . vacío · # piedra · espacio hueco · número = color · P piña · letra = especial
+function boardText() {
+  const { st } = G; let s = `${G.spec.title} · movimientos ${st.moves}/${st.movesMax}\n`;
+  for (let y = 0; y < st.h; y++) { for (let x = 0; x < st.w; x++) { const i = y * st.w + x, p = st.cells[i]; s += !st.mask[i] ? ' ' : st.stone[i] ? '#' : !p ? '.' : p.t === 'P' ? 'P' : p.sp ? p.sp : String(p.t); } s += '\n'; }
+  return s;
+}
+function frutaReport() { if (!G) return openReport({ where: 'Pura fruta' }); openReport({ where: 'Pura fruta · ' + G.spec.title, shot: boardShot(), data: boardText() }); }
 function fx(f) {
   const b = $('frBoard'), c = CELL(), el = document.createElement('div'), [x, y] = f.at != null ? xy(f.at) : [0, 0];
   el.className = 'fr-fx fx-' + f.fx;
@@ -384,4 +467,4 @@ on('fruta profiles pet', () => { if ($('s-fruta')?.classList.contains('active') 
 on('fruta', duelWatch);
 onShow('s-fruta', render);
 if (EMU) window.__frG = () => G; // solo emulador: pruebas automáticas
-expose({ playFruta, closeFruta, frutaRetry, frutaMore, frutaHelp, frutaTest, frutaDuel });
+expose({ playFruta, closeFruta, frutaRetry, frutaMore, frutaHelp, frutaTest, frutaDuel, frutaReport });

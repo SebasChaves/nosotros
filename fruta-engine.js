@@ -275,6 +275,9 @@ function fall(st, steps) {
     }
     if (!changed) break;
   }
+  // Casillas a las que no les puede llegar fruta (piedra, bejuco o hueco arriba y a los lados): nace una ahí mismo.
+  // Antes quedaban vacías hasta que algo cambiara al lado (se veía como un hueco en el tablero).
+  for (let i = 0; i < st.n; i++) if (holds(st, i) && !st.cells[i]) { st.cells[i] = newPiece(st); born.push({ id: st.cells[i].id, to: i, t: st.cells[i].t, here: true }); }
   if (moves.length || born.length) steps.push({ kind: 'fall', moves, born });
   // Piñas que llegaron abajo
   const got = [];
