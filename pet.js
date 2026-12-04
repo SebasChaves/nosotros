@@ -14,14 +14,16 @@
 //   v2 (cuándo se renovó), needs { food|love|fun: { v, at } }, pantry { comida: n }, fedLog { day, n }, favFound { semana: uid },
 //   petDay { uid: día }, msgs { uidQueRecibe: { text, by, at, readAt? } }, msgLog [{ text, by, to, at }] (últimos 40),
 //   walk { by, start, end, place, name, reward { coins, item?, sticker?, card?, food? } }, walkDay, postcards [{ text, place, at, by }],
-//   stickers { s<i>: n }, missions { day, done { id: uid } }, city { name, lat, lng } }
+//   stickers { s<i>: n }, missions { day, done { id: uid } }, city { name, lat, lng },
+//   1.33.0: house { bano|cuarto|jardin: cuándo se compró }, rooms { <cuarto>: { pared, piso } } (la Sala usa wear),
+//   place { <cuarto>: { <cosa>: [dx, dy, volteada 0|1] } } (lo acomodado; la Sala, mientras nadie la acomode, usa wear) }
 // Monedas = 10 por cada día que comió (los dos hicieron algo) + bonus − spent (son de los dos).
 import { setDoc, updateDoc, increment, deleteField } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { $, S, esc, picon, paint, onShow, on, expose, toast, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
+import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
          plural, uid, celebrate, go, ask, fmtMoney, gateOn, weekKey } from './core.js';
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
-import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay } from './pet-art.js';
+import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, MOVE } from './pet-art.js';
 import { FOODS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
 import { GAMES, playGame } from './pet-games.js';
 import { arrowsVisible, arrowsWrapped } from './arrows.js';
@@ -166,13 +168,42 @@ function look(p) {
   const n = fedDays(p) + (petCfg(p).growBonus || 0), st = stageOf(n, p);
   return { n, st, egg: !p?.hatchedAt, ready: !p?.hatchedAt && n >= HATCH_AT, mood: petMood(p), time: timeOfDay() };
 }
-function petScene(p, size = '') {
+/* ---------- Casa (1.33.0): cuartos y lo acomodado ---------- */
+let roomSel = null; // cuarto que se está viendo (null = donde está: de noche duerme en el Cuarto si lo tienen)
+const ROOM_MAX = 12;
+const hasRoom = (p, r) => r === 'sala' || !!p?.house?.[r];
+const roomName = r => HOUSE.find(h => h[0] === r)?.[2] || 'Sala';
+const laRoom = r => r === 'sala' ? 'la Sala' : `el ${roomName(r)}`;
+function curRoom(p = pet()) {
+  if (roomSel && hasRoom(p, roomSel)) return roomSel;
+  return hasRoom(p, 'cuarto') && p?.hatchedAt && petMood(p) === 'dormido' ? 'cuarto' : 'sala';
+}
+const isDeco = it => DECO_SLOTS.includes(it?.slot);
+function decoFor(p, room) {
+  const pl = p?.place?.[room];
+  if (pl) return Object.entries(pl).filter(([id]) => p.owned?.[id]).map(([id, v]) => ({ id, dx: Number(v?.[0]) || 0, dy: Number(v?.[1]) || 0, f: !!v?.[2] }));
+  return room === 'sala' ? DECO_SLOTS.map(k => p?.wear?.[k]).filter(Boolean).map(id => ({ id, dx: 0, dy: 0, f: false })) : [];
+}
+const placeObj = list => Object.fromEntries(list.map(d => [d.id, [Math.round(d.dx), Math.round(d.dy), d.f ? 1 : 0]]));
+const clampMove = (it, dx, dy) => { const m = MOVE[it.slot] || MOVE.juguete; return [Math.max(m.x[0], Math.min(m.x[1], dx)), Math.max(m.y[0], Math.min(m.y[1], dy))]; };
+// Al agregar algo, si ya hay otra cosa de su mismo lugar, se corre un poco para que no queden encimadas
+function newSpot(it, list) {
+  const n = list.filter(d => ITEMS.find(i => i.id === d.id)?.slot === it.slot).length;
+  const [dx, dy] = clampMove(it, (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 36, 0);
+  return { id: it.id, dx, dy, f: false };
+}
+function petScene(p, size = '', room = curRoom(p)) {
   const L = look(p), cu = cumple(p);
   return sceneSVG({ species: p?.species, mood: L.mood, stage: L.st || 1, wear: p?.wear || {}, egg: L.egg, ready: L.ready, food: L.egg ? null : need('food', p),
     time: L.time, weather: weatherFor(p), xmas: document.body.classList.contains('xmas'), label: petLabel(p) || 'Su mascota',
-    away: !L.egg && isAway(p), holding: !L.egg && (letterForMe(p) || isBack(p)) ? 'carta' : null, party: !!cu })
+    away: !L.egg && isAway(p), holding: !L.egg && (letterForMe(p) || isBack(p)) ? 'carta' : null, party: !!cu,
+    room, roomWear: room === 'sala' ? {} : p?.rooms?.[room] || {}, deco: L.egg ? null : decoFor(p, room) })
     .replace('<svg ', `<svg class="pet-scene ${size}" `);
 }
+const roomNav = p => `<div class="chips scroll pet-rooms">${HOUSE.map(([k, e, n]) => hasRoom(p, k)
+  ? `<button class="chip ${curRoom(p) === k ? 'on' : ''}" onclick="petRoom('${k}')">${e} ${n}</button>`
+  : `<button class="chip locked" onclick="petShop('casa')" aria-label="${n}: ampliar la casa">🔒 ${n}</button>`).join('')}</div>`;
+function petRoom(k) { roomSel = k; render(); }
 const NEEDS = [['food', '🍖', 'Comida'], ['love', '💕', 'Cariño'], ['fun', '🎈', 'Diversión']];
 const barsHTML = p => `<div class="pet-needs">${NEEDS.map(([k, e, l]) => { const v = need(k, p); return `<div class="pn" title="${l}: ${v}%"><span aria-hidden="true">${e}</span><div class="pn-bar ${v < 25 ? 'low' : ''}" role="progressbar" aria-label="${l}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v}%"></i></div></div>`; }).join('')}</div>`;
 function statusText(p) {
@@ -402,8 +433,14 @@ function claimWalk() {
 
 /* ---------- Tienda, casita y ropa ---------- */
 const seasonOk = it => !it.season || (it.season === 'xmas' && xmasSeason());
+// ¿Está puesto? Lo que se acomoda y la pared/piso dependen del cuarto que se está viendo
+function isOn(p, it, room = curRoom(p)) {
+  if (isDeco(it)) return decoFor(p, room).some(d => d.id === it.id);
+  if ((it.slot === 'pared' || it.slot === 'piso') && room !== 'sala') return p.rooms?.[room]?.[it.slot] === it.id;
+  return p.wear?.[it.slot] === it.id;
+}
 function itemCard(p, it, mode) {
-  const owned = p.owned?.[it.id], on = p.wear?.[it.slot] === it.id;
+  const owned = p.owned?.[it.id], on = isOn(p, it);
   const sub = mode === 'wear' ? (on ? 'Puesto · tocar para quitar' : 'Ponérselo') : owned ? (on ? 'Puesto' : 'Ya es suyo') : it.rare ? '🔒 Solo en paseos' : !seasonOk(it) ? '🎄 Vuelve en Navidad' : `🪙 ${it.price}`;
   const fn = mode === 'wear' || owned ? `petWear('${it.id}')` : it.rare || !seasonOk(it) ? '' : `petBuy('${it.id}')`;
   return `<button class="pet-item ${on ? 'on' : ''} ${owned && mode !== 'wear' ? 'have' : ''} ${it.rare && !owned ? 'locked' : ''}" ${fn ? `onclick="${fn}"` : 'disabled'}>
@@ -415,20 +452,47 @@ function shopHTML(p) {
   if (shopCat === 'comida') body = `<p class="small muted" style="margin:0">Cada uno llena distinto. Esta semana hay una favorita: llena más y le da cariño.</p>
     <div class="pet-items">${FOODS.map(([id, e, n, pr, fill]) => `<button class="pet-item" onclick="petBuyFood('${id}')"><span class="pf-e">${e}</span><b>${esc(n)}</b><small>🪙 ${pr} · llena ${fill}%${pt[id] ? ` · tienen ${pt[id]}` : ''}</small></button>`).join('')}</div>`;
   else {
-    const slots = shopCat === 'ropa' ? CLOTH_SLOTS : ROOM_SLOTS;
-    body = slots.map(([k, l]) => { const list = ITEMS.filter(i => i.slot === k); return `<span class="label">${l}</span><div class="pet-items">${list.map(i => itemCard(p, i, 'shop')).join('')}</div>`; }).join('');
+    const slots = shopCat === 'ropa' ? CLOTH_SLOTS : ROOM_SLOTS, sec = (l, list) => `<span class="label">${l}</span><div class="pet-items">${list.map(i => itemCard(p, i, 'shop')).join('')}</div>`;
+    body = (shopCat === 'casa' ? houseShopHTML(p) : '') + slots.map(([k, l]) => sec(l, ITEMS.filter(i => i.slot === k && !i.zone))).join('');
+    if (shopCat === 'casa') body += sec('🛁 Para el baño', ITEMS.filter(i => i.zone === 'bano')) + sec('🌳 Para el jardín', ITEMS.filter(i => i.zone === 'jardin'))
+      + `<p class="tiny muted" style="margin:0">Lo que compras queda en el cuarto que estás viendo. Todo se puede poner en cualquier cuarto.</p>`;
   }
   return `<div class="seg">${[['comida', '🍖 Comida'], ['ropa', '👗 Ropa'], ['casa', '🏠 Casa']].map(([k, l]) => `<button class="${shopCat === k ? 'on' : ''}" onclick="petShopCat('${k}')">${l}</button>`).join('')}</div>
     <p class="tiny muted" style="margin:0">Las monedas son de los dos: ${coinsDay(p)} 🪙 por cada día que los dos hacen algo, hasta ${gameCap(p)} 🪙 al día jugando, ${missionCoins(p)} 🪙 por misión y lo que traiga de los paseos.</p>${body}`;
 }
+// Ampliar la casa (Tienda → Casa)
+const roomThumb = (p, k) => sceneSVG({ species: p.species, mood: 'feliz', stage: 3, wear: Object.fromEntries(CLOTH_SLOTS.map(([c]) => [c, p.wear?.[c] || null])), room: k, deco: [], time: 'dia', label: roomName(k) })
+  .replace('<svg ', '<svg class="pet-thumb" ');
+const houseShopHTML = p => `<span class="label">🏠 Ampliar la casa</span><p class="tiny muted" style="margin:0">Cada cuarto tiene su pared, su piso y sus cosas. Se cambia de cuarto debajo de la casita.</p>
+  <div class="pet-items">${HOUSE.slice(1).map(([k, e, n, pr]) => { const own = hasRoom(p, k);
+    return `<button class="pet-item ${own ? 'have' : ''}" onclick="${own ? `petRoom('${k}');petTab('casita')` : `petBuyRoom('${k}')`}">${roomThumb(p, k)}<b>${e} ${n}</b><small>${own ? 'Ya es suyo · ir' : `🪙 ${pr}`}</small></button>`; }).join('')}</div>`;
+async function petBuyRoom(k) {
+  const p = pet(), r = HOUSE.find(h => h[0] === k); if (!p || !r || hasRoom(p, k)) return;
+  const money = coins(p);
+  if (money < r[3]) return toast(`Les faltan ${r[3] - money} 🪙 para ${laRoom(k).toLowerCase()}. ¡Cuídenlo, jueguen y cumplan misiones!`);
+  if (!(await ask(`¿Ampliar la casa con ${laRoom(k).toLowerCase()} por ${r[3]} 🪙? Quedarían ${money - r[3]} 🪙.`, { ok: 'Ampliar' }))) return;
+  upd({ spent: increment(r[3]), [`house.${k}`]: Date.now(), lastBuy: { id: 'casa-' + k, by: uid(), at: Date.now() } });
+  roomSel = k; tab = 'casita'; slotSel = 'adornos';
+  celebrate(); toast(`¡${cap(petLabel(p))} tiene ${laRoom(k).toLowerCase()}! ${r[1]}`);
+  notify('pet', { title: `🏠 ${meForPartner()} amplió la casa de ${cap(petLabel(p))}`, body: `Ahora tiene ${laRoom(k).toLowerCase()} ${r[1]} ¡Vayan a verlo!`, url: './?open=petcasa', tag: 'pet-buy' });
+  window.scrollTo?.({ top: 0, behavior: 'smooth' });
+}
 function casitaHTML(p) {
-  const wear = p.wear || {}, all = [...CLOTH_SLOTS, ...ROOM_SLOTS], mine = ITEMS.filter(i => i.slot === slotSel && p.owned?.[i.id]);
-  const chip = ([k, l]) => `<button class="chip ${slotSel === k ? 'on' : ''}" onclick="petSlot('${k}')">${l}${wear[k] ? ' ✓' : ''}</button>`;
+  const wear = p.wear || {}, room = curRoom(p), rw = room === 'sala' ? wear : p.rooms?.[room] || {}, placed = decoFor(p, room);
+  const here = room === 'sala' ? ['pared', 'piso', 'ventana', 'cama', 'alfombra'] : room === 'jardin' ? [] : ['pared', 'piso'];
+  const roomChips = [['adornos', 'Muebles y adornos'], ...ROOM_SLOTS.filter(([k]) => here.includes(k))];
+  if (!CLOTH_SLOTS.some(s => s[0] === slotSel) && !roomChips.some(s => s[0] === slotSel)) slotSel = 'adornos';
+  const all = [...CLOTH_SLOTS, ...roomChips], mine = slotSel === 'adornos' ? ITEMS.filter(i => isDeco(i) && p.owned?.[i.id]) : ITEMS.filter(i => i.slot === slotSel && p.owned?.[i.id]);
+  const mark = k => k === 'adornos' ? (placed.length ? ` · ${placed.length}` : '') : (CLOTH_SLOTS.some(s => s[0] === k) || here.slice(2).includes(k) ? wear[k] : rw[k]) ? ' ✓' : '';
+  const chip = ([k, l]) => `<button class="chip ${slotSel === k ? 'on' : ''}" onclick="petSlot('${k}')">${l}${mark(k)}</button>`;
+  const [, e, n] = HOUSE.find(h => h[0] === room);
   return `<span class="label">👗 Ropa</span><div class="chips scroll">${CLOTH_SLOTS.map(chip).join('')}</div>
-    <span class="label">🏠 Casita</span><div class="chips scroll">${ROOM_SLOTS.map(chip).join('')}</div>
+    <div class="row"><span class="label">${e} ${n}</span><button class="btn small" onclick="petArrange()">✋ Acomodar</button></div>
+    <div class="chips scroll">${roomChips.map(chip).join('')}</div>
+    ${slotSel === 'adornos' ? `<p class="tiny muted" style="margin:0">Toca para poner o quitar en ${laRoom(room).toLowerCase()} (${placed.length} de ${ROOM_MAX}). Con «Acomodar» los mueves con el dedo.</p>` : ''}
     ${mine.length ? `<div class="pet-items">${mine.map(i => itemCard(p, i, 'wear')).join('')}</div>`
       : `<p class="empty">Todavía no tienen nada para «${esc(all.find(s => s[0] === slotSel)[1].toLowerCase())}». <button class="link" onclick="petShop('${CLOTH_SLOTS.some(s => s[0] === slotSel) ? 'ropa' : 'casa'}')">Ir a la tienda</button></p>`}
-    ${Object.values(wear).some(Boolean) ? `<button class="link" style="align-self:center" onclick="petUndress()">Quitarle toda la ropa</button>` : ''}
+    ${CLOTH_SLOTS.some(([k]) => wear[k]) ? `<button class="link" style="align-self:center" onclick="petUndress()">Quitarle toda la ropa</button>` : ''}
     <div class="row" style="border-top:1px solid var(--line);padding-top:10px"><span class="small">🌦️ Clima en la ventana: <b>${p.city ? esc(p.city.name) : 'sin ciudad'}</b></span><button class="link" onclick="petCityAsk()">${p.city ? 'Cambiar' : 'Elegir ciudad'}</button></div>`;
 }
 async function petBuy(id) {
@@ -436,10 +500,16 @@ async function petBuy(id) {
   const money = coins(p);
   if (money < it.price) return toast(`Les faltan ${it.price - money} 🪙. ¡Cuídenlo, jueguen y cumplan misiones!`);
   if (!(await ask(`¿Comprar ${it.name} por ${it.price} 🪙? Quedarían ${money - it.price} 🪙.`, { ok: 'Comprar' }))) return;
-  upd({ spent: increment(it.price), [`owned.${id}`]: true, [`wear.${it.slot}`]: id, lastBuy: { id, by: uid(), at: Date.now() } });
-  celebrate(); toast(`¡${it.name} para ${cap(petLabel(p))}! Ya está puesto`);
+  // Lo de la casa queda en el cuarto que se está viendo (si cabe); la ropa y lo de la Sala, puesto como siempre
+  const room = curRoom(p), patch = { spent: increment(it.price), [`owned.${id}`]: true, lastBuy: { id, by: uid(), at: Date.now() } };
+  let put = true;
+  if (isDeco(it)) { const list = decoFor(p, room); if (list.length < ROOM_MAX) { list.push(newSpot(it, list)); patch[`place.${room}`] = placeObj(list); } else put = false; }
+  else if ((it.slot === 'pared' || it.slot === 'piso') && room !== 'sala') patch[`rooms.${room}.${it.slot}`] = id;
+  else patch[`wear.${it.slot}`] = id;
+  upd(patch);
+  celebrate(); toast(put ? `¡${it.name} para ${cap(petLabel(p))}! Ya está puesto${isDeco(it) || it.slot === 'pared' || it.slot === 'piso' ? ` en ${laRoom(room).toLowerCase()}` : ''}` : `¡${it.name} es suyo! ${laRoom(room)} ya está llena: quita algo para ponerlo`);
   notify('pet', { title: `💝 ${meForPartner()} le compró ${it.name.toLowerCase()} a ${cap(petLabel(p))}`, body: 'Ya lo tiene puesto. ¡Vayan a verlo!', url: './?open=petcasa', tag: 'pet-buy' });
-  tab = 'casita'; slotSel = it.slot;
+  tab = 'casita'; slotSel = isDeco(it) ? 'adornos' : it.slot;
 }
 function petBuyFood(id) {
   const p = pet(), f = FOODS.find(x => x[0] === id); if (!p || !f) return;
@@ -449,9 +519,81 @@ function petBuyFood(id) {
 }
 function petWear(id) {
   const p = pet(), it = ITEMS.find(i => i.id === id); if (!p || !it || !p.owned?.[id]) return;
-  const on = p.wear?.[it.slot] === id;
-  upd({ [`wear.${it.slot}`]: on ? null : id });
+  const room = curRoom(p);
+  if (isDeco(it)) {
+    const list = decoFor(p, room), i = list.findIndex(d => d.id === id);
+    if (i >= 0) list.splice(i, 1);
+    else { if (list.length >= ROOM_MAX) return toast(`En ${laRoom(room).toLowerCase()} caben ${ROOM_MAX} cosas: quita alguna primero`); list.push(newSpot(it, list)); }
+    upd({ [`place.${room}`]: placeObj(list) });
+  } else if ((it.slot === 'pared' || it.slot === 'piso') && room !== 'sala') upd({ [`rooms.${room}.${it.slot}`]: p.rooms?.[room]?.[it.slot] === id ? null : id });
+  else upd({ [`wear.${it.slot}`]: p.wear?.[it.slot] === id ? null : id });
   navigator.vibrate?.(10);
+}
+
+/* ---------- ✋ Acomodar (1.33.0): mover con el dedo, voltear, quitar y agregar; se guarda al tocar «Listo» ---------- */
+let ed = null;
+function petArrange() {
+  const p = pet(); if (!p?.hatchedAt || ed) return;
+  const room = curRoom(p), orig = decoFor(p, room);
+  ed = { room, items: orig.map(d => ({ ...d })), orig, sel: null };
+  const el = document.createElement('div');
+  el.className = 'dialog pet-edit'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Acomodar');
+  el.innerHTML = `<div class="pe-top"><b>✋ Acomodar · ${esc(roomName(room))}</b><button class="g-x" data-v="0" aria-label="Cancelar">✕</button></div>
+    <div class="pe-stage"></div>
+    <p class="pe-hint">Arrastra cada cosa con el dedo. Toca una para voltearla o quitarla.</p>
+    <div class="pe-tools"><button class="btn ghost small" data-flip disabled>↔️ Voltear</button><button class="btn ghost small" data-del disabled>🗑️ Quitar</button><button class="btn ghost small" data-reset>↩️ Como estaba</button></div>
+    <div class="pe-add-h"><b>＋ Agregar</b><span class="pe-count"></span></div><div class="pe-add"></div>
+    <div class="g-btns"><button class="btn ghost" data-v="0">Cancelar</button><button class="btn" data-ok>Listo</button></div>`;
+  document.body.appendChild(el); syncBack();
+  const stage = el.querySelector('.pe-stage'), close = () => { ed = null; el.classList.add('out'); setTimeout(() => { el.remove(); syncBack(); }, 160); };
+  const item = id => ITEMS.find(i => i.id === id);
+  const draw = () => {
+    const L = look(p);
+    stage.innerHTML = sceneSVG({ species: p.species, mood: L.mood, stage: L.st || 1, wear: p.wear || {}, food: need('food', p), time: L.time, weather: weatherFor(p),
+      label: 'Acomodar', room, roomWear: room === 'sala' ? {} : p.rooms?.[room] || {}, deco: ed.items, edit: true, sel: ed.sel }).replace('<svg ', '<svg class="pet-scene big" ');
+    el.querySelector('[data-flip]').disabled = el.querySelector('[data-del]').disabled = !ed.sel;
+    el.querySelector('.pe-count').textContent = `${ed.items.length} de ${ROOM_MAX}`;
+    const free = ITEMS.filter(i => isDeco(i) && p.owned?.[i.id] && !ed.items.some(d => d.id === i.id));
+    el.querySelector('.pe-add').innerHTML = free.length ? free.map(i => `<button class="pe-thumb" data-add="${i.id}" aria-label="Agregar ${esc(i.name)}">${itemSVG(p.species, i)}<small>${esc(i.name)}</small></button>`).join('')
+      : `<p class="tiny muted" style="margin:0">Todo lo que tienen ya está aquí. Hay más en la tienda (Casa).</p>`;
+  };
+  // Arrastrar: se pasa del dedo a las coordenadas del dibujo (200 × 200)
+  let drag = null;
+  const pt = e => { const sv = stage.querySelector('svg'), m = sv.getScreenCTM().inverse(), q = sv.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; return q.matrixTransform(m); };
+  stage.addEventListener('pointerdown', e => {
+    const g = e.target.closest?.('[data-deco]'), d = g && ed.items.find(x => x.id === g.dataset.deco);
+    if (!d) { if (ed.sel) { ed.sel = null; draw(); } return; }
+    e.preventDefault(); const q = pt(e);
+    drag = { d, g, x0: q.x, y0: q.y, dx0: d.dx, dy0: d.dy, moved: false };
+    if (ed.sel !== d.id) { ed.sel = d.id; draw(); drag.g = stage.querySelector(`[data-deco="${d.id}"]`); }
+    stage.setPointerCapture?.(e.pointerId);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return; const q = pt(e), d = drag.d, it = item(d.id);
+    [d.dx, d.dy] = clampMove(it, drag.dx0 + q.x - drag.x0, drag.dy0 + q.y - drag.y0);
+    drag.moved = true;
+    const m = MOVE[it.slot] || MOVE.juguete;
+    drag.g?.setAttribute('transform', `translate(${d.dx} ${d.dy})${d.f ? ` translate(${2 * m.cx} 0) scale(-1 1)` : ''}`);
+  });
+  const up = () => { if (drag?.moved) { navigator.vibrate?.(8); draw(); } drag = null; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.style.touchAction = 'none';
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v === '0') return close();
+    if (b.hasAttribute('data-flip')) { const d = ed.items.find(x => x.id === ed.sel); if (d) { d.f = !d.f; draw(); } }
+    else if (b.hasAttribute('data-del')) { ed.items = ed.items.filter(x => x.id !== ed.sel); ed.sel = null; draw(); }
+    else if (b.hasAttribute('data-reset')) { ed.items = ed.orig.map(d => ({ ...d })); ed.sel = null; draw(); }
+    else if (b.dataset.add) {
+      if (ed.items.length >= ROOM_MAX) return toast(`Caben ${ROOM_MAX} cosas por cuarto: quita alguna primero`);
+      const d = newSpot(item(b.dataset.add), ed.items); ed.items.push(d); ed.sel = d.id; draw();
+    } else if (b.hasAttribute('data-ok')) {
+      upd({ [`place.${room}`]: placeObj(ed.items) });
+      toast(`¡${laRoom(room)} quedó ${room === 'sala' ? 'linda' : 'lindo'}! ✨`);
+      close();
+    }
+  });
+  draw();
 }
 function petUndress() { const p = pet(); if (!p) return; upd(Object.fromEntries(CLOTH_SLOTS.map(([k]) => [`wear.${k}`, null]))); }
 // Ciudad para el clima de la ventana (se busca con el geocodificador de Open-Meteo; solo se manda el nombre)
@@ -512,6 +654,7 @@ function render() {
   paint('s-pet', `${backBar(p.name || 'Su mascota', 's-home', `<span class="pill pet-coins" aria-label="Monedas">${picon('coin', 'pi sm')} ${coins(p)}</span>`)}
     <div class="glass stack">
       <button class="pet-stage big touch" onclick="petTap('screen')" aria-label="Tocar o acariciar a ${Label(p)}">${petScene(p, 'big')}<div class="pet-talk" id="petTalk2">${talkTxt()}</div></button>
+      ${roomNav(p)}
       ${away ? '' : '<p class="tiny muted center" style="margin:-4px 0 0">🤲 Pasa el dedo sobre él para acariciarlo</p>'}
       ${barsHTML(p)}<p class="small center" style="margin:0">${statusText(p)}</p>
       ${away ? '' : pantryHTML(p)}
@@ -630,4 +773,4 @@ onShow('s-pet', () => { render(); setTimeout(newsOnce, 400); });
 // Las necesidades bajan solas: se vuelven a dibujar cada 5 minutos con la app abierta
 setInterval(() => { if (!document.hidden && pet()?.hatchedAt) redraw(); }, 5 * 60e3);
 expose({ adoptPet, eggTalk, hatchPet, petTap, renamePet, savePetName, petHelp, openPet, petTab, petSlot, petShop, petShopCat, petBuy, petBuyFood, petWear, petUndress,
-  startGame, petFeed, petLetterAsk, petLetterSend, petWalkAsk, petWalk, petMission, petCityAsk, petCityFind, petCitySet });
+  petRoom, petBuyRoom, petArrange, startGame, petFeed, petLetterAsk, petLetterSend, petWalkAsk, petWalk, petMission, petCityAsk, petCityFind, petCitySet });

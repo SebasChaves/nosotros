@@ -848,6 +848,29 @@ svg [style*="transform-origin"] { transform-box: view-box; }
 .pet-game-ic { font-size: 30px; line-height: 1; }
 .pet-game .grow { flex: 1; min-width: 0; }
 
+/* Casa de la mascota (pet.js, 1.33.0): cuartos y «Acomodar» */
+.pet-rooms { margin-top: -2px; }
+.pet-rooms .chip.locked { opacity: .6; }
+.dialog.pet-edit { padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px); background: var(--bg); color: var(--text);
+  flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; overflow-y: auto; z-index: 96; }
+.pe-top { display: flex; align-items: center; gap: 10px; }
+.pe-top b { flex: 1; font-size: 16px; }
+.pet-edit .g-x { background: var(--glass-2); color: var(--text); }
+.pe-stage { align-self: center; width: 100%; max-width: 420px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pe-stage .pet-scene { max-height: none; }
+.pe-stage [data-deco] { cursor: grab; }
+.pe-stage .pa-sel { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px #FF4D8D); }
+.dialog .pe-hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
+.pe-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.pe-tools .btn:disabled { opacity: .4; }
+.pe-add-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; }
+.pe-add-h span { font-size: 12px; color: var(--muted); }
+.pe-add { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.pe-thumb { flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--glass); color: var(--text); font: inherit; }
+.pe-thumb .pet-thumb { max-width: 60px; }
+.pe-thumb small { font-size: 10.5px; line-height: 1.2; text-align: center; }
+.pet-edit .g-btns { align-self: center; margin-top: auto; }
+
 /* Juegos (pet-games.js) */
 .dialog.game { padding: 0; background: linear-gradient(180deg, #2A1F45, #140C1C); z-index: 96; flex-direction: column; align-items: stretch; justify-content: flex-start; color: #fff; }
 .g-top { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 14px 10px; }

@@ -1,7 +1,8 @@
 {
-  "version": "1.32.0",
-  "notes": ["🎮 Cuatro juegos nuevos con su mascota: 🎈 Globos, 🥤 ¿Dónde está?, 🎵 Repite conmigo y 🍰 Torre de pastel. Están en su mascota → Juegos, dan monedas y cada uno tiene su récord."],
+  "version": "1.33.0",
+  "notes": ["🏠 La casa de su mascota creció: amplíenla con un Baño, un Cuarto (ahí duerme de noche) y un Jardín con el clima de su ciudad. Con «✋ Acomodar» mueven las cosas con el dedo, las voltean o las quitan, y caben hasta 12 por cuarto. Además, más de 20 cosas nuevas en la tienda."],
   "history": [
+    { "version": "1.33.0", "notes": ["🏠 La casa de su mascota creció: amplíenla con un Baño, un Cuarto (ahí duerme de noche) y un Jardín con el clima de su ciudad. Con «✋ Acomodar» mueven las cosas con el dedo, las voltean o las quitan, y caben hasta 12 por cuarto. Además, más de 20 cosas nuevas en la tienda."] },
     { "version": "1.32.0", "notes": ["🎮 Cuatro juegos nuevos con su mascota: 🎈 Globos, 🥤 ¿Dónde está?, 🎵 Repite conmigo y 🍰 Torre de pastel. Están en su mascota → Juegos, dan monedas y cada uno tiene su récord."] },
     { "version": "1.31.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.30.0", "notes": ["🔧 Mejoras y arreglos."] },
