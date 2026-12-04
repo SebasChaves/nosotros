@@ -518,6 +518,18 @@ function roomBack(room, { pared, piso, time, weather, xmas }) {
   if (room === 'cuarto') s += windowSVG({ time, weather, wear: {}, xmas });
   return s;
 }
+// Huerto del Jardín (1.34.0): 3 parcelas junto a la cerca. garden = [{ stage: 0 vacía | 1 brote | 2 hojas | 3 lista, e: emoji, state }]
+export function plotSVG({ stage = 0, e = '', state = 'ok' } = {}, x = 0, y = 0, k = 1) {
+  // state: ok (regada hoy) · agua (le toca hoy) · sed (marchita: ayer no la regaron) · seca (se perdió)
+  const leaf = state === 'seca' ? '#B59A6A' : state === 'sed' ? '#B8B45A' : '#5DBB6A';
+  let s = `<ellipse cx="0" cy="0" rx="17" ry="5" fill="#8A5A2B"/><ellipse cx="0" cy="-1.5" rx="14" ry="3.5" fill="#A0703F"/>`;
+  if (stage >= 1) s += `<path d="M0 -2 V${-8 - stage * 4}" stroke="${leaf}" stroke-width="2"/><ellipse cx="-4" cy="${-6 - stage * 2}" rx="4" ry="2.2" fill="${leaf}" transform="rotate(-25 -4 ${-6 - stage * 2})"/><ellipse cx="4" cy="${-8 - stage * 2}" rx="4" ry="2.2" fill="${leaf}" transform="rotate(25 4 ${-8 - stage * 2})"/>`;
+  if (stage >= 2) s += `<ellipse cx="-6" cy="${-14 - stage}" rx="4.6" ry="2.4" fill="${leaf}" transform="rotate(-35 -6 ${-14 - stage})"/><ellipse cx="6" cy="${-16 - stage}" rx="4.6" ry="2.4" fill="${leaf}" transform="rotate(35 6 ${-16 - stage})"/>`;
+  if (stage >= 3 && state !== 'seca') s += `<text x="0" y="-22" text-anchor="middle" font-size="13">${e}</text>`;
+  if (stage && (state === 'sed' || state === 'agua')) s += `<text x="12" y="-14" font-size="8">💧</text>`;
+  return `<g transform="translate(${x} ${y}) scale(${k})">${s}</g>`;
+}
+const gardenSVG = g => [24, 58, 178].map((x, i) => plotSVG(g[i] || {}, x, 152, .9)).join('');
 // Cama grande del Cuarto: el respaldo va detrás de la mascota y la cobija delante (le tapa las patitas)
 const bigBedBack = () => `<rect x="30" y="118" width="140" height="46" rx="16" fill="#C99A6E" stroke="#4A3346" stroke-width="2"/><rect x="40" y="126" width="120" height="30" rx="10" fill="#B48A64"/>${HEART(100, 134, .8, '#FF8FA8')}<rect x="28" y="158" width="144" height="16" rx="8" fill="#fff" stroke="#4A3346" stroke-width="2"/><ellipse cx="62" cy="158" rx="20" ry="7" fill="#FFF0F4" stroke="#4A3346" stroke-width="1.6"/>`;
 const bigBedFront = () => `<path d="M28 172 h 144 v 10 q 0 8 -8 8 H36 q -8 0 -8 -8 z" fill="#7FB5EA" stroke="#4A3346" stroke-width="2"/><path d="M36 178 h 128" stroke="#fff" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/><path d="M34 190 v 6 M166 190 v 6" stroke="#8A5A2B" stroke-width="3.4" stroke-linecap="round"/>`;
@@ -534,11 +546,12 @@ function decoSVG(list, species, front, sel) {
 // room (1.33.0): sala | bano | cuarto | jardin · roomWear: { pared, piso } de ese cuarto (la Sala usa wear) · deco: lo acomodado
 // (si no viene, la Sala se dibuja como siempre con wear) · edit: modo Acomodar (sel = la cosa elegida; la mascota no se toca)
 export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = false, food = null, time = timeOfDay(), weather = null, xmas = false, label = 'Su mascota', away = false, holding = null, party = false,
-  room = 'sala', roomWear = {}, deco = null, edit = false, sel = null } = {}) {
+  room = 'sala', roomWear = {}, deco = null, edit = false, sel = null, dirty = 0, shine = false, garden = null } = {}) {
   const w = { ...wear }; if (w.room && LEGACY_ROOM[w.room] && !w[LEGACY_ROOM[w.room]]) w[LEGACY_ROOM[w.room]] = w.room;
   const sala = room === 'sala';
   let s = sala ? wallSVG(w.pared) + floorSVG(w.piso) + windowSVG({ time, weather, wear: w, xmas }) : roomBack(room, { ...roomWear, time, weather, xmas });
   if (time === 'noche') s += `<rect width="200" height="200" fill="#1B1338" opacity=".28"/>`;
+  if (room === 'jardin' && garden) s += gardenSVG(garden);
   if (deco) s += decoSVG(deco, species, false, sel);
   else s += (ROOM[w.cuadro]?.(species) || '') + (ROOM[w.techo]?.(species) || '') + (ROOM[w.izq]?.(species) || '') + (ROOM[w.der]?.(species) || '');
   if (sala) s += rugSVG(w.alfombra) + bedSVG(w.cama);
@@ -547,7 +560,15 @@ export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = fa
   const lift = room === 'cuarto' ? -14 : !sala ? 0 : w.cama === 'camita' || w.cama === 'nube' ? -8 : w.cama ? -4 : 0;
   const petAttr = edit ? ' opacity=".5" pointer-events="none"' : '';
   if (away) s += `<g transform="translate(100 172)"${petAttr}><rect x="-16" y="-10" width="32" height="20" rx="3" fill="#FFF8EC" stroke="#4A3346" stroke-width="2"/><path d="M-12 -3 h 24 M-12 3 h 16" stroke="#B9A6F5" stroke-width="2"/></g><text x="100" y="146" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="11" fill="#4A3346"${petAttr}>🎒 De paseo</text>`;
-  else s += `<g transform="translate(20 ${32 + lift})"${petAttr}><g class="pa-pet">${petSVG({ species, mood, stage, wear: w, egg, ready, holding, party })}</g></g>`;
+  else {
+    s += `<g transform="translate(20 ${32 + lift})"${petAttr}><g class="pa-pet">${petSVG({ species, mood, stage, wear: w, egg, ready, holding, party })}</g></g>`;
+    // 1.34.0: sucio (manchitas y moscas) o recién bañado (brillitos); crecen con su tamaño
+    const k = SCALE[stage] || 1, by = 178 + lift, around = inner => `<g transform="translate(100 ${by}) scale(${k}) translate(-100 ${-by})" pointer-events="none">${inner}</g>`;
+    if (!egg && dirty > 0) s += around(`<g opacity="${(.35 + .65 * Math.min(1, dirty)).toFixed(2)}">${[[84, 122, 6], [114, 134, 5], [96, 158, 7], [120, 112, 4], [78, 150, 5], [106, 100, 4]].slice(0, 2 + Math.ceil(Math.min(1, dirty) * 4))
+      .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .7}" fill="#8B6A4A" opacity=".6"/>`).join('')}</g>`
+      + (dirty > .5 ? [[66, 96, 0], [134, 88, 1.2]].map(([x, y, d]) => `<g class="pa-float" style="animation-delay:${d}s;animation-duration:1.4s"><ellipse cx="${x - 2}" cy="${y - 3}" rx="2.6" ry="1.6" fill="#fff" opacity=".8"/><ellipse cx="${x + 2}" cy="${y - 3}" rx="2.6" ry="1.6" fill="#fff" opacity=".8"/><circle cx="${x}" cy="${y}" r="2.2" fill="#2B1E2E"/></g>`).join('') : ''));
+    if (!egg && shine) s += around([[70, 100, 6], [130, 92, 5], [138, 140, 4], [64, 148, 4], [100, 76, 5]].map(([x, y, r], i) => `<g class="pa-twinkle" style="animation-delay:${i * .3}s">${STAR(x, y, r, '#FFF6B0')}</g>`).join(''));
+  }
   if (room === 'cuarto') s += `<g${petAttr}>${bigBedFront()}</g>`;
   if (deco) s += decoSVG(deco, species, true, sel);
   else if (ROOM[w.juguete]) s += ROOM[w.juguete]();

@@ -11,10 +11,9 @@
   Ver docs/PARADA.md.
 - **Flechas:** regalado. Figuras (80 niveles) y Mixto siguen en «BETA» por decisión del dueño; choques, toque y
   movimiento de las figuras arreglados en v52–v53 (confirmado en iPhone que se ve mejor). Detalle en docs/FLECHAS.md.
-- **Casa de la mascota, entrega 2 (aprobada, después de 1.33.0):** 🫧 bañarlo (cuarta barrita «Limpieza», se talla con
-  el dedo en el Baño, regadera y toalla), 🌱 huerto en el Jardín (sembrar, regar una vez al día, cosechar a la despensa).
-  Ideas por confirmar con el dueño: 💡 apagar la luz de noche en el Cuarto, 📸 foto de la casita a Recuerdos y misiones
-  nuevas (bañarlo, regar, acomodar). Probar en el teléfono que arrastrar en «Acomodar» se sienta bien.
+- **Casa de la mascota:** 1.33.0 (cuartos y Acomodar) y 1.34.0 (bañarlo y huerto) publicadas. Probar en el teléfono
+  arrastrar en «Acomodar» y tallar/enjuagar/secar en el baño. Ideas por confirmar con el dueño: 💡 apagar la luz de
+  noche en el Cuarto, 📸 foto de la casita a Recuerdos y misiones nuevas (bañarlo, regar, acomodar).
 
 ## Pendiente de confirmar
 

@@ -871,6 +871,22 @@ svg [style*="transform-origin"] { transform-box: view-box; }
 .pe-thumb small { font-size: 10.5px; line-height: 1.2; text-align: center; }
 .pet-edit .g-btns { align-self: center; margin-top: auto; }
 
+/* Bañarlo y huerto (pet.js, 1.34.0) */
+.pb-stage { position: relative; }
+.pb-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.dialog .pb-step { margin: 0; font-size: 15px; font-weight: 600; text-align: center; min-height: 2.6em; display: grid; place-items: center; }
+.pb-bar { height: 10px; border-radius: 6px; background: var(--glass-2); overflow: hidden; width: 100%; max-width: 420px; align-self: center; }
+.pb-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7FD3FF, #B99CFF); transition: width .15s; }
+.pet-garden { display: flex; flex-direction: column; gap: 8px; }
+.pg-plots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pg-plot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: 16px; border: 1.5px solid var(--line); background: rgba(255,255,255,.03); color: var(--text); font: inherit; cursor: pointer; }
+.pg-plot svg { width: 64px; height: 64px; }
+.pg-plot b { font-size: 13px; }
+.pg-plot small { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.25; }
+.pg-plot.ready { border-color: #8FE0A6; background: rgba(143,224,166,.12); }
+.pg-plot.sed, .pg-plot.agua { border-color: rgba(127,211,255,.6); }
+.pg-plot.seca { opacity: .7; }
+
 /* Juegos (pet-games.js) */
 .dialog.game { padding: 0; background: linear-gradient(180deg, #2A1F45, #140C1C); z-index: 96; flex-direction: column; align-items: stretch; justify-content: flex-start; color: #fff; }
 .g-top { display: flex; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 14px 10px; }
@@ -1684,6 +1700,8 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .pet-talk.pop { animation: petPop .35s cubic-bezier(.3,1.5,.5,1); }
 @keyframes petPop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .pet-needs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pet-needs.four { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pet-needs.four .pn { gap: 4px; }
 .pet-needs .pn { display: flex; align-items: center; gap: 6px; }
 .pet-needs .pn span { font-size: 16px; }
 .pn-bar { flex: 1; height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; }

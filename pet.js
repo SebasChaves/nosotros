@@ -23,8 +23,8 @@ import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, openSheet
          plural, uid, celebrate, go, ask, fmtMoney, gateOn, weekKey } from './core.js';
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
-import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, MOVE } from './pet-art.js';
-import { FOODS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
+import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, MOVE, plotSVG } from './pet-art.js';
+import { FOODS, SEEDS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
 import { GAMES, playGame } from './pet-games.js';
 import { arrowsVisible, arrowsWrapped } from './arrows.js';
 import { busVisible, busWrapped } from './bus.js';
@@ -83,7 +83,10 @@ const walkMult = (p = pet()) => petCfg(p).walkMult ?? 1;
 export const coins = (p = pet()) => !p ? 0 : fedDays(p) * coinsDay(p) + (p.bonus || 0) - (p.spent || 0);
 
 /* ---------- Necesidades ---------- */
-const RATE = { food: 4, love: 3.5, fun: 3 }; // puntos que baja cada una por hora (comida: de lleno a vacío en ~25 h)
+// puntos que baja cada una por hora (comida: de lleno a vacío en ~25 h). Limpieza (1.34.0) solo cuenta si tienen Baño
+const RATE = { food: 4, love: 3.5, fun: 3, clean: 2.5 };
+const hasBath = p => !!p?.house?.bano;
+const cleanLow = p => hasBath(p) && need('clean', p) < 25;
 export function need(k, p = pet()) {
   const n = p?.needs?.[k]; if (!n) return 70;
   return Math.max(0, Math.min(100, Math.round(n.v - RATE[k] * (petCfg(p).decay ?? 1) * Math.max(0, (Date.now() - n.at) / 36e5))));
@@ -96,7 +99,7 @@ export function petMood(p = pet()) {
   if (f < 25) return 'hambre';
   if (!petCfg(p).noSleep && (h >= 22 || h < 6)) return 'dormido';
   if (Math.min(l, fu) < 20) return 'triste';
-  if (l < 35 || fu < 35) return 'aburrido';
+  if (l < 35 || fu < 35 || (hasBath(p) && need('clean', p) < 20)) return 'aburrido';
   return 'feliz';
 }
 // Paseo y recados
@@ -197,15 +200,16 @@ function petScene(p, size = '', room = curRoom(p)) {
   return sceneSVG({ species: p?.species, mood: L.mood, stage: L.st || 1, wear: p?.wear || {}, egg: L.egg, ready: L.ready, food: L.egg ? null : need('food', p),
     time: L.time, weather: weatherFor(p), xmas: document.body.classList.contains('xmas'), label: petLabel(p) || 'Su mascota',
     away: !L.egg && isAway(p), holding: !L.egg && (letterForMe(p) || isBack(p)) ? 'carta' : null, party: !!cu,
-    room, roomWear: room === 'sala' ? {} : p?.rooms?.[room] || {}, deco: L.egg ? null : decoFor(p, room) })
+    room, roomWear: room === 'sala' ? {} : p?.rooms?.[room] || {}, deco: L.egg ? null : decoFor(p, room),
+    dirty: hasBath(p) ? Math.max(0, (40 - need('clean', p)) / 40) : 0, shine: !!p?.bath?.at && Date.now() - p.bath.at < 36e5, garden: room === 'jardin' ? gardenLook(p) : null })
     .replace('<svg ', `<svg class="pet-scene ${size}" `);
 }
 const roomNav = p => `<div class="chips scroll pet-rooms">${HOUSE.map(([k, e, n]) => hasRoom(p, k)
   ? `<button class="chip ${curRoom(p) === k ? 'on' : ''}" onclick="petRoom('${k}')">${e} ${n}</button>`
   : `<button class="chip locked" onclick="petShop('casa')" aria-label="${n}: ampliar la casa">🔒 ${n}</button>`).join('')}</div>`;
 function petRoom(k) { roomSel = k; render(); }
-const NEEDS = [['food', '🍖', 'Comida'], ['love', '💕', 'Cariño'], ['fun', '🎈', 'Diversión']];
-const barsHTML = p => `<div class="pet-needs">${NEEDS.map(([k, e, l]) => { const v = need(k, p); return `<div class="pn" title="${l}: ${v}%"><span aria-hidden="true">${e}</span><div class="pn-bar ${v < 25 ? 'low' : ''}" role="progressbar" aria-label="${l}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v}%"></i></div></div>`; }).join('')}</div>`;
+const NEEDS = [['food', '🍖', 'Comida'], ['love', '💕', 'Cariño'], ['fun', '🎈', 'Diversión'], ['clean', '🫧', 'Limpieza']];
+const barsHTML = p => `<div class="pet-needs ${hasBath(p) ? 'four' : ''}">${NEEDS.filter(([k]) => k !== 'clean' || hasBath(p)).map(([k, e, l]) => { const v = need(k, p); return `<div class="pn" title="${l}: ${v}%"><span aria-hidden="true">${e}</span><div class="pn-bar ${v < 25 ? 'low' : ''}" role="progressbar" aria-label="${l}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v}%"></i></div></div>`; }).join('')}</div>`;
 function statusText(p) {
   const L = look(p), pn = esc(nameOf(partnerUid())), lb = Label(p);
   if (L.egg) return L.ready ? `¡${lb} se está moviendo! Tóquenlo para que nazca 🐣` : `Nace cuando hayan hecho algo los dos en Futari ${plural(HATCH_AT, 'día', 'días')} (${L.n}/${HATCH_AT})`;
@@ -218,6 +222,7 @@ function statusText(p) {
   if (mood === 'hambre') return `${lb} tiene hambre 🍖 Dale algo de su despensa`;
   if (mood === 'dormido') return `${lb} está durmiendo 💤`;
   if (mood === 'triste') return `${lb} está triste 🥺 Necesita cariño y jugar un rato`;
+  if (cleanLow(p)) return `${lb} está sucio 🫧 Báñenlo en el Baño`;
   if (mood === 'aburrido') return need('love', p) < need('fun', p) ? `${lb} quiere cariño: acarícienlo 🤲` : `${lb} está aburrido: jueguen o sáquenlo de paseo 🎈`;
   if (joy) return `${joy.e} ${esc(joy.joy)}`;
   const mine = p.msgs?.[partnerUid()];
@@ -416,7 +421,7 @@ function petWalk(i) {
 function claimWalk() {
   const p = pet(), w = walkNow(p); if (!w || Date.now() < w.end) return;
   const r = w.reward || {}, it = r.item && ITEMS.find(x => x.id === r.item), stk = r.sticker != null && STICKERS[r.sticker], fd = r.food && FOODS.find(f => f[0] === r.food);
-  const patch = { walk: deleteField(), ...setNeed('fun', need('fun', p) + 35), ...setNeed('food', need('food', p) - 10) };
+  const patch = { walk: deleteField(), ...setNeed('fun', need('fun', p) + 35), ...setNeed('food', need('food', p) - 10), ...(hasBath(p) ? setNeed('clean', need('clean', p) - 15) : {}) };
   if (r.coins) patch.bonus = increment(r.coins);
   if (it) patch[`owned.${it.id}`] = true;
   if (stk) patch[`stickers.s${r.sticker}`] = increment(1);
@@ -471,7 +476,7 @@ async function petBuyRoom(k) {
   const money = coins(p);
   if (money < r[3]) return toast(`Les faltan ${r[3] - money} 🪙 para ${laRoom(k).toLowerCase()}. ¡Cuídenlo, jueguen y cumplan misiones!`);
   if (!(await ask(`¿Ampliar la casa con ${laRoom(k).toLowerCase()} por ${r[3]} 🪙? Quedarían ${money - r[3]} 🪙.`, { ok: 'Ampliar' }))) return;
-  upd({ spent: increment(r[3]), [`house.${k}`]: Date.now(), lastBuy: { id: 'casa-' + k, by: uid(), at: Date.now() } });
+  upd({ spent: increment(r[3]), [`house.${k}`]: Date.now(), lastBuy: { id: 'casa-' + k, by: uid(), at: Date.now() }, ...(k === 'bano' ? setNeed('clean', 100) : {}) });
   roomSel = k; tab = 'casita'; slotSel = 'adornos';
   celebrate(); toast(`¡${cap(petLabel(p))} tiene ${laRoom(k).toLowerCase()}! ${r[1]}`);
   notify('pet', { title: `🏠 ${meForPartner()} amplió la casa de ${cap(petLabel(p))}`, body: `Ahora tiene ${laRoom(k).toLowerCase()} ${r[1]} ¡Vayan a verlo!`, url: './?open=petcasa', tag: 'pet-buy' });
@@ -528,6 +533,131 @@ function petWear(id) {
   } else if ((it.slot === 'pared' || it.slot === 'piso') && room !== 'sala') upd({ [`rooms.${room}.${it.slot}`]: p.rooms?.[room]?.[it.slot] === id ? null : id });
   else upd({ [`wear.${it.slot}`]: p.wear?.[it.slot] === id ? null : id });
   navigator.vibrate?.(10);
+}
+
+/* ---------- 🌱 Huerto del Jardín (1.34.0) ----------
+   garden.g0..g2 = { s: semilla (SEEDS), at, w: días regada (el de sembrar cuenta), last: último día regada, by }.
+   Está lista con w ≥ los días de su semilla. Si un día no la riegan se marchita (sed); con 2 días sin agua se seca. */
+const PLOTS = 3;
+const dayGap = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 864e5);
+function gardenPlots(p = pet()) {
+  const tk = todayKey();
+  return [...Array(PLOTS)].map((_, i) => {
+    const g = p?.garden?.[`g${i}`], sd = g && SEEDS.find(s => s[0] === g.s);
+    if (!sd) return { i, empty: true, stage: 0, state: 'ok' };
+    const w = g.w || 0, ready = w >= sd[3], gap = Math.max(0, dayGap(g.last || tk, tk));
+    const state = ready || !gap ? 'ok' : gap === 1 ? 'agua' : gap === 2 ? 'sed' : 'seca';
+    return { i, g, sd, w, ready, gap, state, e: sd[1], stage: ready ? 3 : w >= Math.ceil(sd[3] / 2) ? 2 : 1 };
+  });
+}
+const gardenLook = p => gardenPlots(p).map(x => x.empty ? {} : { stage: x.stage, e: x.e, state: x.state });
+function gardenHTML(p) {
+  const txt = x => x.empty ? 'Toca para sembrar' : x.state === 'seca' ? '🥀 Se secó · limpiar' : x.ready ? '¡Lista! Cosechar' : x.state === 'ok' ? `💧 Regada · ${x.w}/${x.sd[3]}`
+    : x.state === 'sed' ? '🥵 Marchita: ¡regar!' : `Regar 💧 · ${x.w}/${x.sd[3]}`;
+  return `<div class="pet-garden"><div class="row"><span class="label">🌱 Huerto</span><span class="tiny muted">Riéguenlo una vez al día</span></div>
+    <div class="pg-plots">${gardenPlots(p).map(x => `<button class="pg-plot ${x.ready ? 'ready' : ''} ${x.state}" onclick="petPlot(${x.i})"><svg viewBox="-22 -36 44 44" aria-hidden="true">${plotSVG(x.empty ? {} : x)}</svg>
+      <b>${x.empty ? 'Vacía' : esc(x.sd[2])}</b><small>${txt(x)}</small></button>`).join('')}</div></div>`;
+}
+function petPlot(i) {
+  const p = pet(), x = gardenPlots(p)[i]; if (!p || !x) return;
+  if (x.empty) return seedSheet(i);
+  if (x.state === 'seca') { upd({ [`garden.g${i}`]: deleteField() }); return toast('Limpiaron la parcela. ¡A sembrar otra vez! 🌱'); }
+  if (x.ready) {
+    const f = FOODS.find(f => f[0] === x.sd[5]);
+    upd({ [`garden.g${i}`]: deleteField(), [`pantry.${x.sd[5]}`]: increment(x.sd[6]), harvests: increment(1) });
+    celebrate(); toast(`¡Cosecharon ${x.sd[6]} ${f?.[1] || x.sd[1]}! Ya están en la despensa`);
+    notify('pet', { title: `🌱 ${meForPartner()} cosechó ${x.sd[2].toLowerCase()} del huerto`, body: 'Ya están en la despensa de su mascota', url: './?open=petcasa', tag: 'pet-garden' });
+    return;
+  }
+  if (!x.gap) return toast(`Ya la regaron hoy 💧 Mañana otra vez (${x.w} de ${x.sd[3]} días)`);
+  const w = x.w + 1;
+  upd({ [`garden.g${i}.w`]: w, [`garden.g${i}.last`]: todayKey(), [`garden.g${i}.by`]: uid() });
+  navigator.vibrate?.(10); toast(w >= x.sd[3] ? `💧 ¡Regada! Ya pueden cosechar ${x.sd[1]}` : `💧 Regada (${w} de ${x.sd[3]} días)`);
+}
+function seedSheet(i) {
+  const money = coins(pet());
+  openSheet(`<div class="stack"><h2>🌱 ¿Qué siembran?</h2><p class="small muted" style="margin:-6px 0 0">Hay que regarla una vez al día (cualquiera de los dos). Si un día se les olvida se marchita, y con dos días sin agua se seca.</p>
+    <div class="alert-list">${SEEDS.map(([id, e, n, d, pr, , y]) => `<button class="result-row" onclick="petSow(${i},'${id}')"><span class="e">${e}</span><span class="grow">${esc(n)}<span class="tiny muted" style="display:block">${d} días regada · da ${y} ${e}</span></span><b class="small">🪙 ${pr}</b></button>`).join('')}</div>
+    <p class="tiny muted" style="margin:0">Tienen ${money} 🪙. Lo que cosechan va a la despensa.</p></div>`);
+}
+function petSow(i, id) {
+  const p = pet(), sd = SEEDS.find(s => s[0] === id); if (!p || !sd || p.garden?.[`g${i}`]) return closeSheet();
+  if (coins(p) < sd[4]) return toast(`Les faltan ${sd[4] - coins(p)} 🪙`);
+  upd({ spent: increment(sd[4]), [`garden.g${i}`]: { s: id, at: Date.now(), w: 1, last: todayKey(), by: uid() } });
+  closeSheet(); navigator.vibrate?.(10); toast(`🌱 Sembraron ${sd[2].toLowerCase()}: ya quedó regada por hoy`);
+}
+
+/* ---------- 🫧 Bañarlo (1.34.0, en el Baño): tallar con el dedo, enjuagar con la regadera y secar con la toalla ---------- */
+let bathing = false;
+function petBath() {
+  const p = pet(); if (!p?.hatchedAt || bathing || !hasBath(p)) return;
+  if (isAway(p)) return toast(`${cap(petLabel(p))} está de paseo 🎒`);
+  if (need('clean', p) >= 95) return say('¡Ya estoy limpiecito! ✨');
+  bathing = true;
+  const L = look(p), el = document.createElement('div');
+  // Sin ropa (se la quita para bañarse); la mugre se va al enjuagarlo
+  const bathScene = dirty => sceneSVG({ species: p.species, mood: 'feliz', stage: L.st || 1, wear: Object.fromEntries(CLOTH_SLOTS.map(([k]) => [k, null])), time: L.time, weather: weatherFor(p), room: 'bano',
+    roomWear: p.rooms?.bano || {}, deco: decoFor(p, 'bano'), dirty, label: 'Baño' }).replace('<svg ', '<svg class="pet-scene big" ');
+  el.className = 'dialog pet-edit pet-bath'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Bañarlo');
+  el.innerHTML = `<div class="pe-top"><b>🫧 Bañar a ${Label(p)}</b><button class="g-x" data-v="0" aria-label="Salir">✕</button></div>
+    <div class="pe-stage pb-stage">${bathScene(Math.max(0, (40 - need('clean', p)) / 40))}<canvas></canvas></div>
+    <p class="pb-step"></p><div class="pb-bar"><i></i></div>
+    <div class="g-btns"><button class="btn ghost" data-v="0">Salir</button></div>`;
+  document.body.appendChild(el); syncBack();
+  const stage = el.querySelector('.pb-stage'), cv = el.querySelector('canvas'), step = el.querySelector('.pb-step'), bar = el.querySelector('.pb-bar i');
+  let phase = 'tallar', prog = 0, bubbles = [], drops = [], spark = [], finger = null, last = null, dist = 0, total = 0, raf = 0, done = false;
+  const close = () => { bathing = false; cancelAnimationFrame(raf); el.classList.add('out'); setTimeout(() => { el.remove(); syncBack(); }, 160); };
+  el.querySelectorAll('[data-v="0"]').forEach(b => b.onclick = close);
+  const TXT = { tallar: '🧽 Tállalo con el dedo hasta llenarlo de espuma', enjuagar: '🚿 ¡Qué espuma! Ahora pasa la regadera para enjuagarlo', secar: '🧺 Sécalo con la toalla', listo: `✨ ¡${Label(p)} quedó brillando!` };
+  const setPhase = ph => { if (ph === 'secar') stage.querySelector('svg').outerHTML = bathScene(0); phase = ph; prog = 0; dist = 0; step.textContent = TXT[ph]; bar.style.width = '0%'; navigator.vibrate?.([10, 30, 10]); };
+  setPhase('tallar');
+  // Coordenadas del dibujo (200 × 200); la mascota ocupa más o menos x 55–145, y 70–185
+  let W = 0, H = 0, k = 1; const ctx = cv.getContext('2d');
+  const size = () => { const r = stage.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; k = W / 200; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); };
+  size();
+  const onPet = q => q.x > 52 && q.x < 148 && q.y > 66 && q.y < 188;
+  const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
+  const move = e => {
+    if (done || !finger) return; const q = at(e); finger = q;
+    const d = last ? Math.hypot(q.x - last.x, q.y - last.y) : 0; last = q;
+    if (phase === 'tallar' && onPet(q) && d > 0) { dist += d; if (dist > 7) { dist = 0; bubbles.push({ x: q.x + (Math.random() - .5) * 12, y: q.y + (Math.random() - .5) * 12, r: 4 + Math.random() * 6 }); total = bubbles.length; prog = Math.min(1, bubbles.length / 46); } }
+    if (phase === 'enjuagar') { for (let n = 0; n < 2; n++) drops.push({ x: q.x + (Math.random() - .5) * 16, y: q.y + 6, v: 120 + Math.random() * 60 }); bubbles = bubbles.filter(b => Math.hypot(b.x - q.x, b.y - (q.y + 14)) > 20); prog = 1 - bubbles.length / Math.max(1, total); }
+    if (phase === 'secar' && onPet(q)) { dist += d; prog = Math.min(1, dist / 700); if (Math.random() < .25) spark.push({ x: q.x + (Math.random() - .5) * 20, y: q.y + (Math.random() - .5) * 20, t: 0 }); }
+    bar.style.width = Math.round(prog * 100) + '%';
+    if (prog >= 1) {
+      if (phase === 'tallar') setPhase('enjuagar');
+      else if (phase === 'enjuagar') { bubbles = []; setPhase('secar'); }
+      else if (phase === 'secar') finish();
+    } else if (phase === 'enjuagar' && bubbles.length <= 2 && total) { bubbles = []; prog = 1; setPhase('secar'); }
+  };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); finger = at(e); last = finger; cv.setPointerCapture?.(e.pointerId); move(e); });
+  cv.addEventListener('pointermove', move);
+  const up = () => { finger = null; last = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.style.touchAction = 'none';
+  const emo = (e, x, y, s) => { ctx.font = `${s}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, x, y); };
+  let t0 = performance.now();
+  const frame = now => {
+    const dt = Math.min(.05, (now - t0) / 1000); t0 = now;
+    ctx.clearRect(0, 0, 200, 200);
+    for (const b of bubbles) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.82)'; ctx.fill(); ctx.strokeStyle = 'rgba(140,190,230,.9)'; ctx.lineWidth = .8; ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x - b.r * .35, b.y - b.r * .35, b.r * .25, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); }
+    for (const d of drops) { d.y += d.v * dt; ctx.fillStyle = 'rgba(95,168,255,.85)'; ctx.fillRect(d.x, d.y, 1.4, 4); }
+    drops = drops.filter(d => d.y < 200);
+    for (const s of spark) { s.t += dt; ctx.globalAlpha = Math.max(0, 1 - s.t * 1.5); emo('✨', s.x, s.y - s.t * 10, 9); ctx.globalAlpha = 1; }
+    spark = spark.filter(s => s.t < .7);
+    if (finger && !done) emo(phase === 'tallar' ? '🧽' : phase === 'enjuagar' ? '🚿' : '🧺', finger.x + 8, finger.y - 8, 18);
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  function finish() {
+    done = true; step.textContent = TXT.listo; bar.style.width = '100%';
+    for (let n = 0; n < 14; n++) spark.push({ x: 60 + Math.random() * 80, y: 80 + Math.random() * 90, t: -Math.random() * .4 });
+    const cur = pet() || p;
+    upd({ ...setNeed('clean', 100), ...setNeed('love', need('love', cur) + 10), bath: { at: Date.now(), by: uid() } });
+    transient = { mood: 'amor', until: Date.now() + 4000 };
+    celebrate(); setTimeout(close, 1600);
+  }
 }
 
 /* ---------- ✋ Acomodar (1.33.0): mover con el dedo, voltear, quitar y agregar; se guarda al tocar «Listo» ---------- */
@@ -655,6 +785,8 @@ function render() {
     <div class="glass stack">
       <button class="pet-stage big touch" onclick="petTap('screen')" aria-label="Tocar o acariciar a ${Label(p)}">${petScene(p, 'big')}<div class="pet-talk" id="petTalk2">${talkTxt()}</div></button>
       ${roomNav(p)}
+      ${curRoom(p) === 'bano' && !away ? `<button class="btn ${cleanLow(p) ? '' : 'ghost'}" onclick="petBath()">🫧 Bañar a ${Label(p)}</button>` : ''}
+      ${curRoom(p) === 'jardin' ? gardenHTML(p) : ''}
       ${away ? '' : '<p class="tiny muted center" style="margin:-4px 0 0">🤲 Pasa el dedo sobre él para acariciarlo</p>'}
       ${barsHTML(p)}<p class="small center" style="margin:0">${statusText(p)}</p>
       ${away ? '' : pantryHTML(p)}
@@ -674,7 +806,7 @@ function startGame(id) {
     const mine = cur.best?.[id]?.[uid()] || 0, record = score > mine;
     const gd = cur.gameDay?.[uid()], used = gd?.day === todayKey() ? gd.n : 0;
     const earn = Math.max(0, Math.min(15, g.coins(score), gameCap(cur) - used));
-    const patch = { ...setNeed('fun', need('fun', cur) + 20), [`gameDay.${uid()}`]: { day: todayKey(), n: used + earn } };
+    const patch = { ...setNeed('fun', need('fun', cur) + 20), ...(hasBath(cur) ? setNeed('clean', need('clean', cur) - 4) : {}), [`gameDay.${uid()}`]: { day: todayKey(), n: used + earn } };
     if (record) patch[`best.${id}.${uid()}`] = score;
     if (earn) patch.bonus = increment(earn);
     upd(patch);
@@ -713,6 +845,8 @@ export function petAlerts() {
   const m = letterForMe(p); if (m) out.push({ key: 'pet-letter', e: '💌', text: `${lb} tiene un recado de ${esc(nameOf(m.by))} para ti`, short: 'Recado de su mascota', run: () => openPet() });
   if (isBack(p)) out.push({ key: 'pet-walk', e: '🎒', text: `¡${lb} volvió ${esc(de(p.walk.place))}! Trae algo para ustedes`, short: 'Volvió del paseo', run: () => openPet() });
   else if (!isAway(p) && need('food', p) < (petCfg(p).alertAt ?? 25) && h >= 7 && h < 22) out.push({ key: 'pet-food', e: '🍖', text: `${lb} tiene hambre: dale algo de su despensa`, short: `${cap(petLabel(p))} tiene hambre`, run: () => openPet() });
+  if (!isAway(p) && hasBath(p) && need('clean', p) < 20 && h >= 8 && h < 22) out.push({ key: 'pet-clean', e: '🫧', text: `${lb} está sucio: báñenlo en el Baño`, short: `${cap(petLabel(p))} está sucio`, run: () => { roomSel = 'bano'; openPet(); } });
+  if (hasRoom(p, 'jardin') && h >= 17 && gardenPlots(p).some(g => g.state === 'sed')) out.push({ key: 'pet-garden', e: '🌱', text: 'El huerto tiene sed: riéguenlo en el Jardín 💧', short: 'Regar el huerto', run: () => { roomSel = 'jardin'; openPet(); } });
   if (missions(p).some(x => x.ok && !x.claimed)) out.push({ key: 'pet-mission', e: '⭐', text: 'Cumplieron una misión de su mascota: ¡cobren las monedas!', short: 'Misión cumplida', run: () => openPet() });
   return out;
 }
@@ -773,4 +907,4 @@ onShow('s-pet', () => { render(); setTimeout(newsOnce, 400); });
 // Las necesidades bajan solas: se vuelven a dibujar cada 5 minutos con la app abierta
 setInterval(() => { if (!document.hidden && pet()?.hatchedAt) redraw(); }, 5 * 60e3);
 expose({ adoptPet, eggTalk, hatchPet, petTap, renamePet, savePetName, petHelp, openPet, petTab, petSlot, petShop, petShopCat, petBuy, petBuyFood, petWear, petUndress,
-  petRoom, petBuyRoom, petArrange, startGame, petFeed, petLetterAsk, petLetterSend, petWalkAsk, petWalk, petMission, petCityAsk, petCityFind, petCitySet });
+  petRoom, petBuyRoom, petArrange, petBath, petPlot, petSow, startGame, petFeed, petLetterAsk, petLetterSend, petWalkAsk, petWalk, petMission, petCityAsk, petCityFind, petCitySet });

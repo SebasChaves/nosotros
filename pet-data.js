@@ -12,6 +12,9 @@ export const FOODS = [
   ['mango', '🥭', 'Mango', 10, 22, 'fruta'], ['aguacate', '🥑', 'Aguacate', 12, 25, 'fruta'], ['uvas', '🍇', 'Uvas', 10, 18, 'fruta'],
   ['pancito', '🥐', 'Pancito', 12, 22, 'dulce'], ['chocolate', '🍫', 'Chocolate', 14, 18, 'dulce'], ['dona', '🍩', 'Dona', 16, 22, 'dulce'],
 ];
+// Huerto del Jardín (1.34.0): [id, emoji, nombre, días regados para estar lista, precio de la semilla, comida que da, cuántas]
+export const SEEDS = [['fresa', '🍓', 'Fresas', 2, 10, 'fresa', 3], ['uvas', '🍇', 'Uvas', 3, 14, 'uvas', 3], ['sandia', '🍉', 'Sandía', 4, 20, 'sandia', 3],
+  ['mango', '🥭', 'Mango', 5, 22, 'mango', 4], ['aguacate', '🥑', 'Aguacate', 6, 25, 'aguacate', 4]];
 export const FAV_POOL_OLD = 12; // cuántas había antes de 1.24.1 (para no cambiar la favorita de esta semana a media semana)
 export const KIND_HINT = { salado: 'algo saladito', fruta: 'alguna fruta', dulce: 'algo dulce' };
 
