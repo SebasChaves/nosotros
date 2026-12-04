@@ -16,14 +16,16 @@
 //   walk { by, start, end, place, name, reward { coins, item?, sticker?, card?, food? } }, walkDay, postcards [{ text, place, at, by }],
 //   stickers { s<i>: n }, missions { day, done { id: uid } }, city { name, lat, lng },
 //   1.33.0: house { bano|cuarto|jardin: cuándo se compró }, rooms { <cuarto>: { pared, piso } } (la Sala usa wear),
-//   place { <cuarto>: { <cosa>: [dx, dy, volteada 0|1] } } (lo acomodado; la Sala, mientras nadie la acomode, usa wear) }
+//   place { <cuarto>: { <cosa>: [dx, dy, volteada 0|1] } } (lo acomodado; la Sala, mientras nadie la acomode, usa wear),
+//   1.38.0: fix { sala: { cama, plato }, cuarto: { camagrande }: [dx, dy] } (la cama y el plato movidos con «Acomodar») }
 // Monedas = 10 por cada día que comió (los dos hicieron algo) + bonus − spent (son de los dos).
 import { setDoc, updateDoc, increment, deleteField } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, esc, picon, paint, onShow, on, expose, toast, syncBack, warn, openSheet, closeSheet, write, ref, today, dayKey, todayKey, parseDate, nameOf, partnerUid,
          plural, uid, celebrate, go, ask, fmtMoney, gateOn, weekKey } from './core.js';
 import { bothDid, didSomething, streak } from './home.js';
 import { backBar } from './lists.js';
-import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, plotSVG, clampDeco, decoTransform, isWallSlot, WALL_K } from './pet-art.js';
+import { sceneSVG, petSVG, itemSVG, ITEMS, CLOTH_SLOTS, ROOM_SLOTS, LEGACY_ROOM, timeOfDay, HOUSE, DECO_SLOTS, plotSVG, clampDeco, decoTransform, isWallSlot, WALL_K,
+         FIXED, moveTransform, petZones, clampPet, petPlace } from './pet-art.js';
 import { FOODS, SEEDS, FAV_POOL_OLD, KIND_HINT, WALKS, PLACES, POSTCARDS, STICKERS, MISSIONS_US, MISSIONS_CARE, MISSION_COINS } from './pet-data.js';
 import { GAMES, playGame } from './pet-games.js';
 import { arrowsVisible, arrowsWrapped } from './arrows.js';
@@ -201,9 +203,85 @@ function petScene(p, size = '', room = curRoom(p)) {
     time: L.time, weather: weatherFor(p), xmas: document.body.classList.contains('xmas'), label: petLabel(p) || 'Su mascota',
     away: !L.egg && isAway(p), holding: !L.egg && (letterForMe(p) || isBack(p)) ? 'carta' : null, party: !!cu,
     room, roomWear: room === 'sala' ? {} : p?.rooms?.[room] || {}, deco: L.egg ? null : decoFor(p, room),
-    dirty: hasBath(p) ? Math.max(0, (40 - need('clean', p)) / 40) : 0, shine: !!p?.bath?.at && Date.now() - p.bath.at < 36e5, garden: room === 'jardin' ? gardenLook(p) : null })
+    dirty: hasBath(p) ? Math.max(0, (40 - need('clean', p)) / 40) : 0, shine: !!p?.bath?.at && Date.now() - p.bath.at < 36e5, garden: room === 'jardin' ? gardenLook(p) : null,
+    fix: p?.fix?.[room] || {}, pos: L.egg ? null : walkPos(p, room) })
     .replace('<svg ', `<svg class="pet-scene ${size}" `);
 }
+/* ---------- 🚶 1.38.0: la mascota camina por el cuarto ----------
+   Según cómo está: dormida → a su cama (si hay), con hambre o comiendo → junto al plato, si no → pasea por el piso
+   (un lugar al azar cada unos segundos). walk guarda dónde quedó; al volver a dibujar la escena sale ahí mismo. Caminar es
+   una transición de CSS sobre .pa-walk, y en la mitad del camino se reordenan los muebles para que pase por delante o
+   por detrás. No guarda nada. */
+let walk = { room: null, x: 0, y: 0, f: 0, bed: false, next: 0 };
+const reduceMotion = () => matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function walkGoal(p, room) {
+  const z = petZones(room, p?.wear || {}, p?.fix?.[room] || {}), m = petMood(p);
+  if (m === 'amor' || stroke) return { x: walk.x, y: walk.y, stay: true }; // la están acariciando: se queda quieta
+  if (m === 'dormido') return z.bed ? { x: z.bed.x, y: z.bed.y, bed: true } : { x: walk.x, y: walk.y, stay: true };
+  if ((m === 'comiendo' || m === 'hambre') && z.bowl) return { ...z.bowl, bed: false };
+  return null; // pasear
+}
+function walkPos(p, room) {
+  if (walk.room !== room) {
+    const g = walkGoal(p, room), z = petZones(room, p?.wear || {}, p?.fix?.[room] || {});
+    walk = { room, f: 0, next: Date.now() + 2500, t0: 0, dur: 0, ...(g || (z.bed && room === 'cuarto' ? { x: z.bed.x, y: z.bed.y, bed: true } : { x: 0, y: 0, bed: false })) };
+  }
+  // Si se vuelve a dibujar a media caminata, sale donde iba y sigue caminando lo que le falta
+  const c = curPos();
+  if (c !== walk) requestAnimationFrame(() => { const left = walk.t0 + walk.dur * 1000 - Date.now(); if (left > 30) moveEls(left / 1000, false); });
+  return c;
+}
+function curPos() {
+  const left = walk.t0 + walk.dur * 1000 - Date.now();
+  if (left <= 60) return walk;
+  const k = 1 - left / (walk.dur * 1000);
+  return { ...walk, x: walk.fx + (walk.x - walk.fx) * k, y: walk.fy + (walk.y - walk.fy) * k, bed: false };
+}
+function walkTo(t, minDur = .5) {
+  const cur = curPos(), dx = t.x - cur.x, dy = t.y - cur.y, d = Math.hypot(dx, dy);
+  if (d < 1 && walk.bed === !!t.bed) return;
+  const dur = Math.max(minDur, d / 32);
+  walk = { ...walk, fx: cur.x, fy: cur.y, x: t.x, y: t.y, bed: !!t.bed, f: Math.abs(dx) > 3 ? (dx < 0 ? 1 : 0) : walk.f, t0: Date.now(), dur };
+  moveEls(dur, true);
+}
+function moveEls(dur, restackLater) {
+  const z = petZones(walk.room, pet()?.wear || {}, pet()?.fix?.[walk.room] || {}), pl = petPlace(walk, z);
+  for (const g of document.querySelectorAll('.pet-stage .pet-scene .pa-walk')) {
+    void g.getBoundingClientRect(); // que tome primero la posición de ahora (si recién se dibujó) y así camine
+    g.style.transition = `transform ${dur.toFixed(2)}s linear`; g.style.transform = pl.tf;
+    const face = g.querySelector('.pa-face'); if (face) face.style.transform = `scaleX(${walk.f ? -1 : 1})`;
+    g.classList.add('pa-walking'); clearTimeout(g._wt); g._wt = setTimeout(() => g.classList.remove('pa-walking'), dur * 1000);
+    clearTimeout(g._rt); g._rt = setTimeout(() => restack(g, pl.b), restackLater ? dur * 500 : 0);
+  }
+}
+// Pone delante o detrás de la mascota lo que corresponde (se mueven los demás, no ella, para no cortar su transición)
+function restack(g, b) {
+  const par = g.parentNode; if (!par) return;
+  g.dataset.b = b;
+  const all = [...par.children].filter(x => x.dataset?.b != null).sort((a, c) => Number(a.dataset.b) - Number(c.dataset.b) || (a === g ? 1 : c === g ? -1 : 0));
+  let past = false;
+  for (const x of all) { if (x === g) { past = true; continue; } if (past) par.appendChild(x); else par.insertBefore(x, g); }
+}
+function walkTick(now = false) {
+  if (document.hidden || reduceMotion()) return;
+  const p = pet(); if (!p?.hatchedAt || isAway(p) || !document.querySelector('.pet-stage .pet-scene .pa-walk')) return;
+  const room = curRoom(p); walkPos(p, room);
+  const g = walkGoal(p, room);
+  if (g) { if (!g.stay) walkTo(g); return; }
+  if (!now && Date.now() < walk.next) return;
+  const z = petZones(room, p.wear || {}, p.fix?.[room] || {}), m = petMood(p), lazy = m === 'triste' || m === 'aburrido';
+  walk.next = Date.now() + (lazy ? 7000 : 3500) + Math.random() * 4000;
+  if (room === 'cuarto' || !z.box) { if (z.bed) walkTo({ x: z.bed.x + (Math.random() - .5) * 50, y: z.bed.y, bed: true }, .8); return; }
+  // Un lugar al azar del piso, no muy cerca de donde está; a veces se acerca al plato o a la cama
+  let t, n = 0;
+  do {
+    const r = Math.random();
+    t = r < .12 && z.bowl ? { ...z.bowl } : r < .2 && z.bed && room === 'sala' ? { x: z.bed.x, y: z.bed.y, bed: true }
+      : clampPet(room, z.box[0] + Math.random() * (z.box[1] - z.box[0]), z.box[2] + Math.random() * (z.box[3] - z.box[2]));
+  } while (++n < 6 && Math.hypot(t.x - walk.x, t.y - walk.y) < 25);
+  walkTo(t);
+}
+setInterval(walkTick, 1000);
 const roomNav = p => `<div class="chips scroll pet-rooms">${HOUSE.map(([k, e, n]) => hasRoom(p, k)
   ? `<button class="chip ${curRoom(p) === k ? 'on' : ''}" onclick="petRoom('${k}')">${e} ${n}</button>`
   : `<button class="chip locked" onclick="petBuyRoom('${k}')" aria-label="${n}: ampliar la casa">🔒 ${n}</button>`).join('')}</div>`;
@@ -359,7 +437,7 @@ function petFeed(id) {
   let first = false;
   if (fav) { Object.assign(patch, setNeed('love', need('love', p) + 10)); if (!p.favFound?.[wk]) { first = true; patch[`favFound.${wk}`] = uid(); patch.bonus = increment(15); } }
   upd(patch);
-  flyFood(f[1]); transient = { mood: 'comiendo', until: Date.now() + 1800 }; setTimeout(redraw, 650); setTimeout(redraw, 1900);
+  flyFood(f[1]); transient = { mood: 'comiendo', until: Date.now() + 1800 }; walkTick(true); setTimeout(redraw, 650); setTimeout(redraw, 1900);
   navigator.vibrate?.([10, 40, 10]);
   if (fav) { celebrate('hearts'); setTimeout(() => say(first ? `¡${f[2]}! ¡Es mi favorita! 😍 +15 🪙` : '¡Mi favorita! 😍'), 700); }
   else setTimeout(() => say(pick(['¡Ñam! 😋', '¡Qué rico!', 'Gracias 💕', '¡Más, porfa!'])), 700);
@@ -668,13 +746,14 @@ function petBath() {
 let ed = null;
 function petArrange() {
   const p = pet(); if (!p?.hatchedAt || ed) return warn(ed ? 'Acomodar ya estaba abierto' : 'Acomodar sin mascota', 'pet: petArrange');
-  const room = curRoom(p), orig = decoFor(p, room);
-  ed = { room, items: orig.map(d => ({ ...d })), orig, sel: null };
+  const room = curRoom(p), orig = decoFor(p, room), fix0 = { ...(p.fix?.[room] || {}) };
+  // fix: la cama y el plato (1.38.0), que se mueven pero no se voltean ni se quitan desde aquí
+  ed = { room, items: orig.map(d => ({ ...d })), orig, sel: null, fix: { ...fix0 } };
   const el = document.createElement('div');
   el.className = 'dialog pet-edit'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Acomodar');
   el.innerHTML = `<div class="pe-top"><b>✋ Acomodar · ${esc(roomName(room))}</b><button class="g-x" data-v="0" aria-label="Cancelar">✕</button></div>
     <div class="pe-stage"></div>
-    <p class="pe-hint">Arrastra cada cosa con el dedo. Toca una para voltearla o quitarla.</p>
+    <p class="pe-hint">Arrastra cada cosa con el dedo${FIXED[room] ? (room === 'sala' ? ', también la cama y el plato' : ', también la cama') : ''}. Toca una para voltearla o quitarla.</p>
     <div class="pe-tools"><button class="btn ghost small" data-flip disabled>↔️ Voltear</button><button class="btn ghost small" data-del disabled>🗑️ Quitar</button><button class="btn ghost small" data-reset>↩️ Como estaba</button></div>
     <div class="pe-add-h"><b>＋ Agregar</b><span class="pe-count"></span></div><div class="pe-add"></div>
     <div class="g-btns"><button class="btn ghost" data-v="0">Cancelar</button><button class="btn" data-ok>Listo</button></div>`;
@@ -684,8 +763,8 @@ function petArrange() {
   const draw = () => {
     const L = look(p);
     stage.innerHTML = sceneSVG({ species: p.species, mood: L.mood, stage: L.st || 1, wear: p.wear || {}, food: need('food', p), time: L.time, weather: weatherFor(p),
-      label: 'Acomodar', room, roomWear: room === 'sala' ? {} : p.rooms?.[room] || {}, deco: ed.items, edit: true, sel: ed.sel }).replace('<svg ', '<svg class="pet-scene big" ');
-    el.querySelector('[data-flip]').disabled = el.querySelector('[data-del]').disabled = !ed.sel;
+      label: 'Acomodar', room, roomWear: room === 'sala' ? {} : p.rooms?.[room] || {}, deco: ed.items, edit: true, sel: ed.sel, fix: ed.fix }).replace('<svg ', '<svg class="pet-scene big" ');
+    el.querySelector('[data-flip]').disabled = el.querySelector('[data-del]').disabled = !ed.sel || ed.sel.startsWith('fix:');
     el.querySelector('.pe-count').textContent = `${ed.items.length} de ${ROOM_MAX}`;
     const free = ITEMS.filter(i => isDeco(i) && p.owned?.[i.id] && !ed.items.some(d => d.id === i.id));
     el.querySelector('.pe-add').innerHTML = free.length ? free.map(i => `<button class="pe-thumb" data-add="${i.id}" aria-label="Agregar ${esc(i.name)}">${itemSVG(p.species, i)}<small>${esc(i.name)}</small></button>`).join('')
@@ -695,6 +774,14 @@ function petArrange() {
   let drag = null;
   const pt = e => { const sv = stage.querySelector('svg'), m = sv.getScreenCTM().inverse(), q = sv.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; return q.matrixTransform(m); };
   stage.addEventListener('pointerdown', e => {
+    // La cama o el plato
+    const fg = e.target.closest?.('[data-fix]');
+    if (fg) {
+      e.preventDefault(); const k = fg.dataset.fix, q = pt(e), [dx0, dy0] = (ed.fix[k] || [0, 0]).map(Number);
+      drag = { fix: k, x0: q.x, y0: q.y, dx0, dy0, moved: false };
+      if (ed.sel !== 'fix:' + k) { ed.sel = 'fix:' + k; draw(); }
+      stage.setPointerCapture?.(e.pointerId); return;
+    }
     const g = e.target.closest?.('[data-deco]'), d = g && ed.items.find(x => x.id === g.dataset.deco);
     if (!d) { if (ed.sel) { ed.sel = null; draw(); } return; }
     e.preventDefault(); const q = pt(e);
@@ -703,7 +790,14 @@ function petArrange() {
     stage.setPointerCapture?.(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
-    if (!drag) return; const q = pt(e), d = drag.d, it = item(d.id);
+    if (!drag) return;
+    if (drag.fix) {
+      const q = pt(e), k = drag.fix, [dx, dy] = clampDeco(k, drag.dx0 + q.x - drag.x0, drag.dy0 + q.y - drag.y0);
+      ed.fix[k] = [Math.round(dx), Math.round(dy)]; drag.moved = true;
+      stage.querySelectorAll(`[data-fix="${k}"]`).forEach(g => g.setAttribute('transform', moveTransform(k, dx, dy)));
+      return;
+    }
+    const q = pt(e), d = drag.d, it = item(d.id);
     // Lo de la pared está dentro de la pared del fondo, que se ve más chica (WALL_K): el dedo lo mueve igual que se ve
     const k = isWallSlot(it.slot) ? WALL_K : 1;
     [d.dx, d.dy] = clampMove(it, drag.dx0 + (q.x - drag.x0) / k, drag.dy0 + (q.y - drag.y0) / k);
@@ -718,12 +812,12 @@ function petArrange() {
     if (b.dataset.v === '0') return close();
     if (b.hasAttribute('data-flip')) { const d = ed.items.find(x => x.id === ed.sel); if (d) { d.f = !d.f; draw(); } }
     else if (b.hasAttribute('data-del')) { ed.items = ed.items.filter(x => x.id !== ed.sel); ed.sel = null; draw(); }
-    else if (b.hasAttribute('data-reset')) { ed.items = ed.orig.map(d => ({ ...d })); ed.sel = null; draw(); }
+    else if (b.hasAttribute('data-reset')) { ed.items = ed.orig.map(d => ({ ...d })); ed.fix = { ...fix0 }; ed.sel = null; draw(); }
     else if (b.dataset.add) {
       if (ed.items.length >= ROOM_MAX) return toast(`Caben ${ROOM_MAX} cosas por cuarto: quita alguna primero`);
       const d = newSpot(item(b.dataset.add), ed.items); ed.items.push(d); ed.sel = d.id; draw();
     } else if (b.hasAttribute('data-ok')) {
-      upd({ [`place.${room}`]: placeObj(ed.items) });
+      upd({ [`place.${room}`]: placeObj(ed.items), ...(Object.keys(ed.fix).length ? { [`fix.${room}`]: ed.fix } : {}) });
       toast(`¡${laRoom(room)} quedó ${room === 'sala' ? 'linda' : 'lindo'}! ✨`);
       close();
     }

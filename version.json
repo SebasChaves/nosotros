@@ -1,7 +1,8 @@
 {
-  "version": "1.37.0",
-  "notes": ["🏠 La casita de su mascota ahora se ve en 3D: paredes a los lados, techo, piso en perspectiva, sombras y la luz de la ventana, en todos los cuartos.", "✋ Es más profunda: con «Acomodar» pueden llevar las cosas del piso hasta el fondo, y caben hasta 16 por cuarto. Lo que ya tenían acomodado sigue en su lugar."],
+  "version": "1.38.0",
+  "notes": ["🚶 Su mascota ahora pasea por la casa: camina por el cuarto, se va junto a su plato cuando tiene hambre y de noche se acuesta en su cama.", "✋ Con «Acomodar» ahora también pueden mover la cama y el plato."],
   "history": [
+    { "version": "1.38.0", "notes": ["🚶 Su mascota ahora pasea por la casa: camina por el cuarto, se va junto a su plato cuando tiene hambre y de noche se acuesta en su cama.", "✋ Con «Acomodar» ahora también pueden mover la cama y el plato."] },
     { "version": "1.37.0", "notes": ["🏠 La casita de su mascota ahora se ve en 3D: paredes a los lados, techo, piso en perspectiva, sombras y la luz de la ventana, en todos los cuartos.", "✋ Es más profunda: con «Acomodar» pueden llevar las cosas del piso hasta el fondo, y caben hasta 16 por cuarto. Lo que ya tenían acomodado sigue en su lugar."] },
     { "version": "1.36.0", "notes": ["🏝️ Pura fruta: La laguna, 50 niveles nuevos (del 101 al 150) con 📦 cajas sorpresa que sueltan especiales o monedas, y 🌊 agua que atrapa la fruta y sube con la marea.", "👆 Ahora pueden tocar una fruta especial para explotarla (gasta un movimiento).", "🎄 En Navidad nieva en Pura fruta, y el 24 y 25 de diciembre el reto del día da el doble de monedas.", "🕸️ Arreglado: el bejuco ya no tapa la fruta que amarra."] },
     { "version": "1.35.2", "notes": ["🍍 Pura fruta: se arreglaron los huecos que quedaban en el tablero, las frutas que se veían encimadas y el juego que a veces se trababa después de bajar una piña.", "🐞 Nuevo: «Reportar un problema», en Ajustes y con el botón 🐞 dentro de Pura fruta. Cuenten qué pasó y, si quieren, adjunten una captura de pantalla."] },

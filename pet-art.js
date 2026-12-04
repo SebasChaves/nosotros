@@ -145,8 +145,12 @@ export const HOUSE = [['sala', '🛋️', 'Sala', 0], ['bano', '🛁', 'Baño', 
 export const DECO_SLOTS = ['cuadro', 'techo', 'izq', 'der', 'juguete'];
 // 1.37.0: el piso es más profundo, así que lo del piso se puede llevar más al fondo (y ahí se ve más chico)
 export const MOVE = { cuadro: { cx: 41, x: [-36, 136], y: [-26, 64] }, techo: { cx: 100, x: [-70, 70], y: [0, 26] }, izq: { cx: 28, x: [-22, 150], y: [-56, 8] },
-  der: { cx: 172, x: [-150, 22], y: [-56, 8] }, juguete: { cx: 44, x: [-38, 146], y: [-72, 4] } };
-const BOTTOM = { izq: 186, der: 186, juguete: 193 };
+  der: { cx: 172, x: [-150, 22], y: [-56, 8] }, juguete: { cx: 44, x: [-38, 146], y: [-72, 4] },
+  // 1.38.0: la cama de la Sala, la cama grande del Cuarto y el plato también se mueven (se guardan en pet.fix, no en place)
+  cama: { cx: 100, x: [-52, 52], y: [-46, 6] }, camagrande: { cx: 100, x: [-30, 30], y: [-12, 0] }, plato: { cx: 170, x: [-150, 12], y: [-62, 6] } };
+const BOTTOM = { izq: 186, der: 186, juguete: 193, cama: 186, camagrande: 196, plato: 188 };
+// Qué se puede mover de cada cuarto además de los adornos
+export const FIXED = { sala: ['cama', 'plato'], cuarto: ['camagrande'] };
 const WALL_SLOTS = ['cuadro', 'techo'];
 export const isWallSlot = slot => WALL_SLOTS.includes(slot);
 // Dentro de los límites de su lugar y, en el piso, sin salirse hacia las paredes de los lados (al fondo el piso es más angosto)
@@ -159,12 +163,37 @@ export function clampDeco(slot, dx, dy) {
 }
 // Tamaño según qué tan al fondo está (lo de la pared ya se achica con la pared)
 const depthK = (y, b) => Math.max(.5, Math.min(1.06, 1 + ((y - VY) / (b - VY) - 1) * .85));
-export function decoTransform(d) {
-  const it = ITEM_BY[d.id], m = MOVE[it?.slot] || MOVE.juguete, b = BOTTOM[it?.slot];
-  let t = `translate(${d.dx || 0} ${d.dy || 0})`;
-  if (b != null) { const k = depthK(b + (d.dy || 0), b); if (Math.abs(k - 1) > .004) t += ` translate(${m.cx} ${b}) scale(${k.toFixed(3)}) translate(${-m.cx} ${-b})`; }
-  if (d.f) t += ` translate(${2 * m.cx} 0) scale(-1 1)`;
+export function moveTransform(slot, dx = 0, dy = 0, f = false) {
+  const m = MOVE[slot] || MOVE.juguete, b = BOTTOM[slot];
+  let t = `translate(${dx} ${dy})`;
+  if (b != null) { const k = depthK(b + dy, b); if (Math.abs(k - 1) > .004) t += ` translate(${m.cx} ${b}) scale(${k.toFixed(3)}) translate(${-m.cx} ${-b})`; }
+  if (f) t += ` translate(${2 * m.cx} 0) scale(-1 1)`;
   return t;
+}
+export const decoTransform = d => moveTransform(ITEM_BY[d.id]?.slot, d.dx || 0, d.dy || 0, !!d.f);
+/* ---------- 1.38.0: la mascota camina por el cuarto ----------
+   Su posición es un corrimiento (x, y) desde el centro de siempre (pies en y = FEET). bed = está encima de la cama.
+   petZones dice dónde está la cama (con lo que se sube), el plato y por dónde puede caminar (box = [x0, x1, y0, y1]). */
+const FEET = 180, PET_BOX = { sala: [-66, 66, -44, 8], bano: [-66, 14, -42, 6], jardin: [-68, 68, -38, 8] };
+const bedLift = (room, w) => room === 'cuarto' ? -14 : room !== 'sala' || !w.cama ? null : w.cama === 'camita' || w.cama === 'nube' ? -8 : -4;
+export function petZones(room, wear = {}, fix = {}) {
+  const f = k => [Number(fix[k]?.[0]) || 0, Number(fix[k]?.[1]) || 0], lift = bedLift(room, wear), bk = room === 'cuarto' ? 'camagrande' : 'cama';
+  const bed = lift == null ? null : { x: f(bk)[0], y: f(bk)[1] + lift, b: BOTTOM[bk] + f(bk)[1], over: room !== 'cuarto' };
+  const bowl = room === 'sala' ? clampPet(room, 170 + f('plato')[0] - 40 - 100, BOTTOM.plato + f('plato')[1] - FEET - 2) : null;
+  const box = PET_BOX[room] || null;
+  return { bed, bowl, box };
+}
+// Dentro de su zona y del piso (al fondo es más angosto)
+export function clampPet(room, x, y) {
+  const bx = PET_BOX[room] || [-40, 40, -10, 4];
+  y = Math.max(bx[2], Math.min(bx[3], y));
+  const hw = Math.min(bx[1], SIDE * (FEET + y - VY) / (FB - VY) - 36);
+  return { x: Math.max(Math.max(bx[0], -hw), Math.min(hw, x)), y };
+}
+// Transformación (CSS, para que pueda caminar con una transición) y profundidad para ordenarla con los muebles
+export function petPlace(pos, z) {
+  const k = pos.bed ? 1 : depthK(FEET + pos.y, FEET);
+  return { tf: `translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px) scale(${k.toFixed(3)})`, b: pos.bed && z?.bed ? z.bed.b + (z.bed.over ? .5 : -.5) : FEET + pos.y };
 }
 // Antes (hasta 1.23) los muebles iban todos en «room»: a qué lugar de la casita pasa cada uno
 export const LEGACY_ROOM = { cojin: 'cama', planta: 'izq', globos: 'der', luces: 'techo' };
@@ -626,19 +655,21 @@ const ITEM_BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const decoBottom = d => (BOTTOM[ITEM_BY[d.id]?.slot] ?? 0) + (d.dy || 0);
 // layer: wall (cuadros y techo, dentro de la pared del fondo) · back (piso, detrás de la mascota) · front (piso, delante)
 const SHADOW_R = { izq: 15, der: 20, juguete: 17 }, NO_SHADOW = new Set(['alfbano']);
+// 1.38.0: lo del piso sale como lista [{ b, s }] para ordenarlo junto con la mascota, la cama y el plato (b = dónde toca el piso)
 function decoSVG(list, species, layer, sel) {
-  return list.filter(d => { const it = ITEM_BY[d.id]; if (!it || !ROOM[d.id]) return false; const wall = isWallSlot(it.slot); return layer === 'wall' ? wall : !wall && (decoBottom(d) > 189) === (layer === 'front'); })
-    .sort((a, b) => decoBottom(a) - decoBottom(b)).map(d => {
-      const it = ITEM_BY[d.id], m = MOVE[it.slot] || MOVE.juguete, b = BOTTOM[it.slot], r = SHADOW_R[it.slot];
-      const sh = b != null && r && !NO_SHADOW.has(d.id) ? `<ellipse cx="${m.cx}" cy="${b + 1}" rx="${r}" ry="${(r * .26).toFixed(1)}" fill="#2B1E2E" opacity=".14"/>` : '';
-      return `<g data-deco="${d.id}"${sel === d.id ? ' class="pa-sel"' : ''} transform="${decoTransform(d)}">${sh}${ROOM[d.id](species)}</g>`;
-    }).join('');
+  const out = list.filter(d => { const it = ITEM_BY[d.id]; if (!it || !ROOM[d.id]) return false; return isWallSlot(it.slot) === (layer === 'wall'); }).map(d => {
+    const it = ITEM_BY[d.id], m = MOVE[it.slot] || MOVE.juguete, b = BOTTOM[it.slot], r = SHADOW_R[it.slot], bb = decoBottom(d);
+    const sh = b != null && r && !NO_SHADOW.has(d.id) ? `<ellipse cx="${m.cx}" cy="${b + 1}" rx="${r}" ry="${(r * .26).toFixed(1)}" fill="#2B1E2E" opacity=".14"/>` : '';
+    return { b: bb, s: `<g data-deco="${d.id}"${layer === 'wall' ? '' : ` data-b="${bb}"`}${sel === d.id ? ' class="pa-sel"' : ''} transform="${decoTransform(d)}">${sh}${ROOM[d.id](species)}</g>` };
+  });
+  return layer === 'wall' ? out.map(x => x.s).join('') : out;
 }
 // time: dia | tarde | noche · weather: { code, temp } · food: 0..100 (cómo está el platito) · away: salió de paseo
 // room (1.33.0): sala | bano | cuarto | jardin · roomWear: { pared, piso } de ese cuarto (la Sala usa wear) · deco: lo acomodado
 // (si no viene, la Sala se dibuja como siempre con wear) · edit: modo Acomodar (sel = la cosa elegida; la mascota no se toca)
+// 1.38.0: fix = { cama|camagrande|plato: [dx, dy] } de ese cuarto · pos = { x, y, f, bed } dónde está la mascota (pet.js la hace caminar)
 export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = false, food = null, time = timeOfDay(), weather = null, xmas = false, label = 'Su mascota', away = false, holding = null, party = false,
-  room = 'sala', roomWear = {}, deco = null, edit = false, sel = null, dirty = 0, shine = false, garden = null } = {}) {
+  room = 'sala', roomWear = {}, deco = null, edit = false, sel = null, dirty = 0, shine = false, garden = null, fix = {}, pos = null } = {}) {
   const w = { ...wear }; if (w.room && LEGACY_ROOM[w.room] && !w[LEGACY_ROOM[w.room]]) w[LEGACY_ROOM[w.room]] = w.room;
   const sala = room === 'sala', out = room === 'jardin';
   // Sin lista de lo acomodado (huevo): lo puesto en wear, cada cosa en su lugar de siempre
@@ -651,25 +682,30 @@ export function sceneSVG({ species, mood, stage, wear = {}, egg, ready, fed = fa
   if (room === 'bano') s += bathTub();
   if (time === 'noche') s += `<rect width="200" height="200" fill="#1B1338" opacity=".28"/>`;
   if (room === 'jardin' && garden) s += gardenSVG(garden);
-  s += decoSVG(list, species, 'back', sel);
-  if (sala) s += rugSVG(w.alfombra) + bedSVG(w.cama);
-  if (room === 'cuarto') s += bigBedBack();
-  if (party) s += `<g><rect x="52" y="168" width="26" height="16" rx="3" fill="#FFF0F4" stroke="#4A3346" stroke-width="2"/><rect x="52" y="168" width="26" height="5" fill="#FF8FA8"/><rect x="64" y="158" width="3" height="10" fill="#7FB5EA"/><path class="pa-twinkle" d="M65.5 152 q 3 3 0 6 q -3 -3 0 -6 z" fill="#FFB547"/></g>`;
-  const lift = room === 'cuarto' ? -14 : !sala ? 0 : w.cama === 'camita' || w.cama === 'nube' ? -8 : w.cama ? -4 : 0;
+  // 1.38.0: todo lo del piso (adornos, cama, plato, pastel y la mascota) se ordena por dónde toca el piso (data-b): así la
+  // mascota puede caminar por delante o por detrás de las cosas. La cama y el plato se mueven con «Acomodar» (fix).
+  const z = petZones(room, w, fix), fixG = (k, inner, b) => `<g data-fix="${k}" data-b="${b}"${sel === 'fix:' + k ? ' class="pa-sel"' : ''} transform="${moveTransform(k, ...(fix[k] || [0, 0]).map(Number))}">${inner}</g>`;
+  const items = decoSVG(list, species, 'floor', sel), fy = k => BOTTOM[k] + (Number(fix[k]?.[1]) || 0);
+  if (sala) s += rugSVG(w.alfombra);
+  if (sala && w.cama) items.push({ b: fy('cama'), s: fixG('cama', bedSVG(w.cama), fy('cama')) });
+  if (room === 'cuarto') { s += fixG('camagrande', bigBedBack(), 0).replace(' data-b="0"', ''); items.push({ b: fy('camagrande'), s: fixG('camagrande', bigBedFront(), fy('camagrande')) }); }
+  if (!egg && sala) items.push({ b: fy('plato'), s: fixG('plato', bowlSVG(food != null ? food : fed ? 100 : 0), fy('plato')) });
+  if (party) items.push({ b: 184, s: `<g data-b="184"><rect x="52" y="168" width="26" height="16" rx="3" fill="#FFF0F4" stroke="#4A3346" stroke-width="2"/><rect x="52" y="168" width="26" height="5" fill="#FF8FA8"/><rect x="64" y="158" width="3" height="10" fill="#7FB5EA"/><path class="pa-twinkle" d="M65.5 152 q 3 3 0 6 q -3 -3 0 -6 z" fill="#FFB547"/></g>` });
   const petAttr = edit ? ' opacity=".5" pointer-events="none"' : '';
   if (away) s += `<g transform="translate(100 172)"${petAttr}><rect x="-16" y="-10" width="32" height="20" rx="3" fill="#FFF8EC" stroke="#4A3346" stroke-width="2"/><path d="M-12 -3 h 24 M-12 3 h 16" stroke="#B9A6F5" stroke-width="2"/></g><text x="100" y="146" text-anchor="middle" font-family="Sora, sans-serif" font-weight="700" font-size="11" fill="#4A3346"${petAttr}>🎒 De paseo</text>`;
   else {
-    s += `<g transform="translate(20 ${32 + lift})"${petAttr}><g class="pa-pet">${petSVG({ species, mood, stage, wear: w, egg, ready, holding, party })}</g></g>`;
+    // Dónde está: la que manda pet.js (camina), o si no, encima de la cama si hay (como siempre) o al centro
+    const ps = egg ? { x: 0, y: 0 } : pos || (z.bed ? { x: z.bed.x, y: z.bed.y, bed: true } : { x: 0, y: 0 }), pl = petPlace(ps, z);
+    let inner = `<g transform="translate(20 32)"><g class="pa-pet">${petSVG({ species, mood, stage, wear: w, egg, ready, holding, party })}</g></g>`;
     // 1.34.0: sucio (manchitas y moscas) o recién bañado (brillitos); crecen con su tamaño
-    const k = SCALE[stage] || 1, by = 178 + lift, around = inner => `<g transform="translate(100 ${by}) scale(${k}) translate(-100 ${-by})" pointer-events="none">${inner}</g>`;
-    if (!egg && dirty > 0) s += around(`<g opacity="${(.35 + .65 * Math.min(1, dirty)).toFixed(2)}">${[[84, 122, 6], [114, 134, 5], [96, 158, 7], [120, 112, 4], [78, 150, 5], [106, 100, 4]].slice(0, 2 + Math.ceil(Math.min(1, dirty) * 4))
+    const k = SCALE[stage] || 1, by = 178, around = x => `<g transform="translate(100 ${by}) scale(${k}) translate(-100 ${-by})" pointer-events="none">${x}</g>`;
+    if (!egg && dirty > 0) inner += around(`<g opacity="${(.35 + .65 * Math.min(1, dirty)).toFixed(2)}">${[[84, 122, 6], [114, 134, 5], [96, 158, 7], [120, 112, 4], [78, 150, 5], [106, 100, 4]].slice(0, 2 + Math.ceil(Math.min(1, dirty) * 4))
       .map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .7}" fill="#8B6A4A" opacity=".6"/>`).join('')}</g>`
       + (dirty > .5 ? [[66, 96, 0], [134, 88, 1.2]].map(([x, y, d]) => `<g class="pa-float" style="animation-delay:${d}s;animation-duration:1.4s"><ellipse cx="${x - 2}" cy="${y - 3}" rx="2.6" ry="1.6" fill="#fff" opacity=".8"/><ellipse cx="${x + 2}" cy="${y - 3}" rx="2.6" ry="1.6" fill="#fff" opacity=".8"/><circle cx="${x}" cy="${y}" r="2.2" fill="#2B1E2E"/></g>`).join('') : ''));
-    if (!egg && shine) s += around([[70, 100, 6], [130, 92, 5], [138, 140, 4], [64, 148, 4], [100, 76, 5]].map(([x, y, r], i) => `<g class="pa-twinkle" style="animation-delay:${i * .3}s">${STAR(x, y, r, '#FFF6B0')}</g>`).join(''));
+    if (!egg && shine) inner += around([[70, 100, 6], [130, 92, 5], [138, 140, 4], [64, 148, 4], [100, 76, 5]].map(([x, y, r], i) => `<g class="pa-twinkle" style="animation-delay:${i * .3}s">${STAR(x, y, r, '#FFF6B0')}</g>`).join(''));
+    items.push({ b: pl.b, pet: true, s: `<g class="pa-walk" data-b="${pl.b}" style="transform-origin:100px ${FEET}px;transform:${pl.tf}"${petAttr}><g class="pa-face" style="transform-origin:100px 0;transform:scaleX(${ps.f ? -1 : 1})"><g class="pa-bob">${inner}</g></g></g>` });
   }
-  if (room === 'cuarto') s += `<g${petAttr}>${bigBedFront()}</g>`;
-  s += decoSVG(list, species, 'front', sel);
-  if (!egg && sala) s += `<g${edit ? ' pointer-events="none"' : ''}>${bowlSVG(food != null ? food : fed ? 100 : 0)}</g>`;
+  s += items.sort((a, b) => a.b - b.b || (a.pet ? 1 : 0) - (b.pet ? 1 : 0)).map(x => x.s).join('');
   // El piso, el techo y el cielo en perspectiva se dibujan más grandes que el cuadro: se recortan aquí
   const clip = 'sc' + (++uidN);
   return `<svg viewBox="0 0 200 200" role="img" aria-label="${label}"><defs><clipPath id="${clip}"><rect width="200" height="200"/></clipPath></defs><g clip-path="url(#${clip})">${s}</g></svg>`;
