@@ -187,10 +187,14 @@ function delPack(id) { const t = trip(); write(updateDoc(ref('trips', t.id), { p
 function renderBudget(t) {
   const spent = tripSpent(t), pct = t.budget ? Math.min(100, Math.round(spent / t.budget * 100)) : 0;
   const ex = S.data.expenses.filter(e => e.tripId === t.id && e.type !== 'settle').sort((a, b) => b.date.localeCompare(a.date));
+  // Lo reservado en 🏨 Estadía y ✈️ Vuelos (cada estadía con su total; su gasto ya cuenta en «Gastado»)
+  const res = k => (t[k] || []).filter(o => o.booked).reduce((s, o) => s + (o.total || 0), 0), hs = res('stays'), fl = res('flights');
+  const nStays = (t.stays || []).filter(o => o.booked).length;
   paint('tripBody', `
     <div class="glass stack"><div class="row"><span class="label">Gastado</span><span class="label">Presupuesto</span></div>
       <div class="row"><span class="money grad-text" style="font-size:28px">${fmtMoney(spent)}</span><b class="num">${t.budget ? fmtMoney(t.budget) : '—'}</b></div>
       ${t.budget ? `<div class="progress"><i style="width:${pct}%"></i></div><p class="small muted" style="margin:0">${spent > t.budget ? `Se pasaron por ${fmtMoney(spent - t.budget)}` : `Les quedan ${fmtMoney(t.budget - spent)}`}</p>` : ''}
+      ${hs || fl ? `<p class="small muted" style="margin:0">Reservado: ${[hs ? `<button class="link" style="padding:0" onclick="tripTab('stays')">🏨 ${nStays > 1 ? `${nStays} estadías` : 'hospedaje'} ${fmtMoney(hs)}</button>` : '', fl ? `<button class="link" style="padding:0" onclick="tripTab('flights')">✈️ vuelos ${fmtMoney(fl)}</button>` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="add-row"><input id="tBudgetEdit" inputmode="decimal" placeholder="${t.budget ? 'Cambiar presupuesto' : 'Poner presupuesto'}" aria-label="Presupuesto">
         <button class="btn" aria-label="Guardar presupuesto" onclick="setBudget()">${icon('check')}</button></div></div>
     ${goalBox(t)}

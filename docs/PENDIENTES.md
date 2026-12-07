@@ -93,7 +93,7 @@
 | noembed.com | (antes) datos de un enlace de canción | ya casi no se usa |
 | Google Fonts | Sora (texto) y Pacifico (logo "Futari") | |
 | Cloudflare Workers | entregar las notificaciones (`notificaciones/worker.js`) | cuenta gratis del dueño; ver docs/NOTIFICACIONES.md |
-| Airbnb, Booking, Google Flights, etc. | solo enlaces con la búsqueda armada (`booking.js`) | no hay API |
+| Airbnb, Booking, Google Flights, etc. | enlaces con la búsqueda armada (`booking.js`); el hospedaje se llena pegando el correo o el enlace (`stay-parse.js`, solo patrones de texto en español e inglés) | no hay API, y sus páginas no se pueden leer desde el teléfono (CORS y bloqueo de robots) |
 
 ## Trampas conocidas (aprendidas a la mala)
 

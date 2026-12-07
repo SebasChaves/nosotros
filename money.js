@@ -294,7 +294,7 @@ function curOpts(ex, preset) {
   const list = [...new Set([home(), trip?.currency, 'USD', 'EUR', ...CURRENCIES.map(c => c[0])].filter(Boolean))];
   return list.map(c => `<option value="${c}" ${c === sel ? 'selected' : ''}>${c}</option>`).join('');
 }
-async function rateFor(cur) {
+export async function rateFor(cur) {
   const k = `futari-rate-${home()}-${cur}`;
   try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.day === todayKey()) return c.r; } catch {}
   const j = await (await fetch(`https://open.er-api.com/v6/latest/${home()}`)).json();

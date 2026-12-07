@@ -3,6 +3,7 @@
 // Uso en un formulario: placeField('id') en el HTML, después initPlace('id', lugarInicial) y al guardar getPlace('id').
 import { $, S, esc, expose, toast, openSheet, closeSheet, syncBack, auth } from './core.js';
 import { PUSH } from './push-config.js';
+import { looksLikeStay } from './stay-parse.js';
 
 const state = {}; // id -> { place, open, results }
 
@@ -295,7 +296,7 @@ export function pickPoint(start, title = 'Mueve el pin al lugar exacto') {
   });
 }
 
-/* ---------- Compartir a Futari (Android: Google Maps → Compartir → Futari) ---------- */
+/* ---------- Compartir a Futari (Android: Google Maps o Airbnb → Compartir → Futari) ---------- */
 // manifest.json → share_target abre ./?title=…&text=…&url=… (Google Maps manda el nombre y el enlace en «text»)
 export function shareShortcut() {
   const qs = new URLSearchParams(location.search);
@@ -306,7 +307,9 @@ export function shareShortcut() {
   let tries = 0;
   const run = async () => {
     if ($('lockScreen') || !S.me || !document.body.classList.contains('in')) { if (++tries < 120) setTimeout(run, 400); return; }
-    if (!URL_RE.test(text) || !looksLikeMapLink(text)) return toast('Futari no reconoció lo que compartiste. Comparte un lugar de Google Maps o Waze');
+    // Un alojamiento de Airbnb, Booking… va a 🏨 Estadía del próximo viaje (booking.js)
+    if (looksLikeStay(text)) return window.stayFromShare?.(text);
+    if (!URL_RE.test(text) || !looksLikeMapLink(text)) return toast('Futari no reconoció lo que compartiste. Comparte un lugar de Google Maps, Waze o un alojamiento de Airbnb');
     toast('Leyendo el lugar…');
     let p = null; try { p = await placeFromLink(text); } catch (e) { return toast(e.message === 'old-worker' ? 'Falta actualizar el servicio de avisos para leer enlaces de Google' : 'No se pudo leer el enlace'); }
     if (!p) return toast('No encontré la ubicación en lo que compartiste');

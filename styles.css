@@ -76,6 +76,7 @@ h2 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: -.2px; }
 .row.start { justify-content: flex-start; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 > * { min-width: 0; } /* que una fecha u hora no empuje su columna fuera de la pantalla */
 .grow { flex: 1; min-width: 0; }
 .glass {
   background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
