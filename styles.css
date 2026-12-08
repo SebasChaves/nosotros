@@ -946,6 +946,15 @@ svg [style*="transform-origin"] { transform-box: view-box; }
 /* ---------- Tu menú (menu.js) ---------- */
 /* Una sección puesta en la barra no muestra su «Volver» (es una pestaña) */
 .screen.in-bar .topbar [aria-label="Volver"] { display: none; }
+/* Ajustes por apartados (1.41.0) */
+.set-list { padding-top: 4px; padding-bottom: 4px; }
+.set-list .result-row b { font-size: 15px; }
+.set-go { color: var(--muted); font-size: 22px; line-height: 1; flex: none; }
+/* ⚡ Lo que más usas: accesos rápidos de Inicio */
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.quick button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); color: var(--text); cursor: pointer; min-width: 0; }
+.quick button > span:last-child { font-size: 12px; line-height: 1.2; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.quick .badge-ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; }
 .menu-preview { display: flex; justify-content: space-around; padding: 8px; border-radius: 18px; background: var(--soft); border: 1px solid var(--line); }
 .menu-preview span { width: 34px; height: 34px; display: grid; place-items: center; color: var(--muted); }
 .menu-preview span:first-child { color: var(--text); }

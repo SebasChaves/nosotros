@@ -368,7 +368,7 @@ const FIELD = {
   'prefs.menu.bar': 'la barra de abajo', 'prefs.menu.order': 'el orden de Más', 'prefs.menu.hidden': 'lo escondido en Más', 'prefs.home': 'las tarjetas de Inicio',
   'prefs.notif': 'las notificaciones', 'prefs.counter': 'el contador', 'prefs.watch': 'el buscador de pelis', avatar: 'la foto de perfil', likes: 'sus gustos',
   superAt: '«Voy al súper»', 'prefs.tour': 'la guía', 'prefs.tourV': 'la guía (versión vista)', 'prefs.tourGates': 'la guía', 'prefs.unwrapped': 'los regalos abiertos',
-  'prefs.vacHigh': 'el aviso de vacaciones', 'prefs.moneyTour': 'la guía de Gastos',
+  'prefs.vacHigh': 'el aviso de vacaciones', 'prefs.auto': 'lo que se acomoda solo', 'prefs.moneyTour': 'la guía de Gastos',
   'adv.range': 'el rango de los regalitos', lastBackup: 'el último respaldo', features: 'lo compartido desde Administración', 'vac.cfg': 'la configuración de vacaciones',
   'vac.holOff': 'los feriados quitados', 'vac.holAdd': 'los feriados agregados', currency: 'la moneda', start: 'la fecha de inicio',
 };

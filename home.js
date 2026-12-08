@@ -3,7 +3,9 @@ import { setDoc, increment } from 'https://www.gstatic.com/firebasejs/11.0.2/fir
 import {
   $, S, esc, icon, picon, paint, on, expose, toast, openSheet, closeSheet, write, ref, newRef, coupleRef, loadPhotos, profile,
   parseDate, today, daysBetween, fmtDate, fmtShort, dayKey, todayKey, whenText, addMonths, weekKey, epochDay, DAY,
-  nameOf, partnerUid, partnerName, myName, plural, uid, avatar, ask, celebrate } from './core.js';
+  nameOf, partnerUid, partnerName, myName, plural, uid, avatar, ask, celebrate, pbadge, inBar, screenHooks } from './core.js';
+import { menuOrder, hiddenInMore, sectionName, sectionIcon } from './menu.js';
+import { autoPrefs, usoReady, byUse, franja, FRANJAS } from './uso.js';
 import { QUESTIONS, MOODS, CHALLENGES } from './data.js';
 import { itemsFor, nextEventDate, nextOccurrence, myVacationRow } from './calendar.js';
 import { couponsExpiring } from './love.js';
@@ -252,7 +254,7 @@ function renderHome() {
   } else hero = counterCard();
   const up = upcoming().slice(0, 5);
   const cards = {
-    urgent: urgentCard, cravings: cravingsCard, lejos: lejosCard, sorpresa: sorpresaCard, liga: ligaCard, mejenga: mejengaCard, advent: adventCard, money: moneyCard, counter: () => hero, pet: petCard, snaps: snapsCard, guess: guessCard, week: weekCard, today: todayCard, memory: memoryCard, mood: moodCard, question: questionCard, challenge: challengeCard,
+    quick: quickCard, urgent: urgentCard, cravings: cravingsCard, lejos: lejosCard, sorpresa: sorpresaCard, liga: ligaCard, mejenga: mejengaCard, advent: adventCard, money: moneyCard, counter: () => hero, pet: petCard, snaps: snapsCard, guess: guessCard, week: weekCard, today: todayCard, memory: memoryCard, mood: moodCard, question: questionCard, challenge: challengeCard,
     upcoming: () => `<div class="glass"><div class="row"><span class="label">${icon('cal')} Próximos momentos</span>
       <div class="row" style="gap:0"><button class="link" onclick="go('s-cal')">Calendario</button><button class="link" onclick="openFechas()">Fechas</button></div></div>
       <div style="margin-top:6px">${up.length ? up.map(m => `<div class="event"><div>${esc(m.label)}<div class="tiny muted">${fmtDate(m.date)}</div></div>
@@ -298,8 +300,27 @@ document.addEventListener('click', e => {
 }, true);
 export function homeUnhide() { const u = cardUse(), now = Date.now(); for (const id of AUTO_HIDE) u[id] = now; saveUse(u); renderHome(); toast('Listo, volvieron todas las tarjetas'); }
 
+/* ---------- ⚡ Lo que más usas (1.41.0): accesos rápidos que se acomodan solos (uso.js) ----------
+   4 secciones de Más (no las de la barra ni las ocultas) ordenadas por lo que más abre esta persona en este teléfono;
+   con «Según la hora», por lo que abre a esta hora del día. Mientras aprende, las primeras de su orden a mano. */
+export function quickIds() {
+  const pool = menuOrder().filter(id => !inBar(id) && !hiddenInMore(id));
+  return (usoReady() ? byUse(pool, !!autoPrefs().hora) : pool).slice(0, 4);
+}
+function quickCard() {
+  const ids = quickIds(); if (!ids.length) return '';
+  const when = autoPrefs().hora && usoReady() ? ` <span class="tiny muted">· esta ${FRANJAS[franja()]}</span>` : '';
+  return `<div class="glass"><span class="label">⚡ Lo que más usas${when}</span>
+    <div class="quick">${ids.map(id => `<button onclick="go('${id}')">${pbadge(sectionIcon(id))}<span>${esc(sectionName(id))}</span></button>`).join('')}</div></div>`;
+}
+
+// Al volver a Inicio se refresca solo esta tarjeta (lo aprendido cambia sin que cambien los datos)
+screenHooks.push(id => { const c = id === 's-home' && document.querySelector('#s-home [data-card="quick"]'); if (c) c.innerHTML = quickCard(); });
+
 /* ---------- Personalización de Inicio ---------- */
-export const HOME_CARDS = [['urgent', '🔴 Recordatorios urgentes'], ['cravings', '🚨 Antojos urgentes de tu pareja'], ['lejos', '🛫 Modo lejos (cuando uno se va unos días)'], ['sorpresa', '⚡ Momento sorpresa (sale a su hora)'], ['mejenga', '⚽ Mejenga (el día del partido, en vivo y el resultado)'], ['counter', '💞 Contador'], ['advent', '🎄 Calendario de adviento (noviembre y diciembre)'],['week', '📊 Resumen de la semana (domingo y lunes)'], ['pet', '🥚 Su mascota'], ['snaps', '📸 Historias'], ['money', '💸 Gastos: anotar rápido y presupuesto de la semana'], ['today', '📌 Hoy'], ['memory', '📸 Un día como hoy'],
+// Tarjetas que vienen apagadas (las demás, al ser nuevas, salen visibles)
+export const HOME_OFF = new Set(['quick']);
+export const HOME_CARDS = [['quick', '⚡ Lo que más usas (accesos rápidos)'],['urgent', '🔴 Recordatorios urgentes'], ['cravings', '🚨 Antojos urgentes de tu pareja'], ['lejos', '🛫 Modo lejos (cuando uno se va unos días)'], ['sorpresa', '⚡ Momento sorpresa (sale a su hora)'], ['mejenga', '⚽ Mejenga (el día del partido, en vivo y el resultado)'], ['counter', '💞 Contador'], ['advent', '🎄 Calendario de adviento (noviembre y diciembre)'],['week', '📊 Resumen de la semana (domingo y lunes)'], ['pet', '🥚 Su mascota'], ['snaps', '📸 Historias'], ['money', '💸 Gastos: anotar rápido y presupuesto de la semana'], ['today', '📌 Hoy'], ['memory', '📸 Un día como hoy'],
   ['mood', '🙂 ¿Cómo te sientes?'], ['question', '💬 Pregunta del día'], ['guess', '🔮 ¿Qué respondería tu pareja?'], ['challenge', '🏆 Reto de la semana'], ['liga', '🏆 Liga del mes'], ['upcoming', '🗓️ Próximos momentos']];
 // [{ id, on }] en el orden elegido; las tarjetas nuevas que no estén guardadas se agregan visibles, detrás de la
 // tarjeta que tienen antes en HOME_CARDS (por ejemplo, Historias queda debajo del contador).
@@ -308,7 +329,7 @@ export function homeLayout() {
   HOME_CARDS.forEach(([id], k) => {
     if (out.some(c => c.id === id)) return;
     const prev = k > 0 ? out.findIndex(c => c.id === HOME_CARDS[k - 1][0]) : -1;
-    out.splice(prev >= 0 ? prev + 1 : (k === 0 ? 0 : out.length), 0, { id, on: true });
+    out.splice(prev >= 0 ? prev + 1 : (k === 0 ? 0 : out.length), 0, { id, on: !HOME_OFF.has(id) });
   });
   return out;
 }

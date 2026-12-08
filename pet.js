@@ -1068,7 +1068,7 @@ function petHelp() {
     <p class="small muted" style="margin:0">Crece con los días en que <b>los dos</b> hacen algo en Futari (ánimo, pregunta, toque, foto del día, diario…): nace a los ${HATCH_AT} días y crece a los ${STAGES.slice(2).map(s => s[0]).join(', ')} días. Nunca pierde lo que creció.
       Monedas: ${coinsDay(p)} 🪙 por cada uno de esos días, jugando, con las misiones y en los paseos.</p>
     ${p?.hatchedAt ? `<button class="btn ghost" onclick="renamePet()">✏️ Cambiar su nombre</button>` : ''}
-    <button class="btn ghost" onclick="closeSheet();go('s-settings')">🔔 Notificaciones</button></div>`);
+    <button class="btn ghost" onclick="closeSheet();openSettings('notif')">🔔 Notificaciones</button></div>`);
 }
 
 on('pet moods answers thinks daily activity profiles cravings money bucket coupons moments shows cooked notes songs diary pins', render);

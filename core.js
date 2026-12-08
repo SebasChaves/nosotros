@@ -457,6 +457,7 @@ export const expose = fns => Object.assign(window, fns);
 /* ================= Navegación ================= */
 const showHooks = {};
 export const onShow = (id, fn) => { showHooks[id] = fn; };
+export const screenHooks = []; // se llaman con el id de cada pantalla que se abre
 /* ---------- Barra de abajo (cada uno la arma en Ajustes → Tu menú; menu.js) ----------
    Inicio y Más siempre están; en medio van de 1 a 4 secciones (prefs.menu en el perfil, copia en localStorage
    para pintarla antes de que cargue la base). Una pantalla "pertenece" a la pestaña de la barra a la que vuelve su
@@ -553,6 +554,7 @@ export function go(id) {
   }
   window.scrollTo(0, 0);
   logHooks.screen?.(id);
+  screenHooks.forEach(f => { try { f(id); } catch {} }); // uso.js: qué secciones abre cada uno (solo en el teléfono)
   showHooks[id]?.();
   markTab(); // después de pintar: la pestaña se deduce del botón Volver de la pantalla
   syncBack();

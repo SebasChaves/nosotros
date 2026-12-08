@@ -51,7 +51,8 @@ manifest.json   PWA (nombre, íconos, colores)
 | `week.js` | Resumen de la semana (lunes a domingo): tarjeta en Inicio domingo y lunes, hoja con números, comparación y mosaico de fotos |
 | `tour.js` | Guía de bienvenida. `TOUR_VERSION`: si alguien ya vio una versión anterior le sale una vez «Lo nuevo» (`NEW_STEPS`). Al agregar algo grande, súmalo a los pasos y sube la versión |
 | `push.js` (+ `push-config.js`) | Notificaciones: activar en el teléfono, `notify()` a la pareja, preferencias y `?open=` al tocar un aviso (docs/NOTIFICACIONES.md) |
-| `settings.js` | Pantalla **Más** (mosaico de secciones) y **Ajustes** (nombre, fecha, moneda, acento, tema, avatar, fondo, PIN, respaldo) |
+| `uso.js` | **Se acomoda solo** (1.41.0): cada teléfono anota qué secciones abre su dueño y en qué franja del día (`futari-uso-<uid>` en localStorage, no se sube; lo viejo pesa la mitad cada 14 días). `byUse()` ordena Más (`prefs.auto.more`) y los accesos rápidos «⚡ Lo que más usas» de Inicio (tarjeta `quick` de `home.js`, apagada por defecto; `prefs.auto.hora` = según la hora). Se entera de cada pantalla por `screenHooks` de `core.js` |
+| `settings.js` | Pantalla **Más** (mosaico de secciones) y **Ajustes** por apartados (1.41.0): la lista `SECS()` (Ustedes, Tu estilo, Tu Inicio, Tu menú, Notificaciones, PIN, Respaldo, Ideas de la ruleta, Privacidad, Ayuda) y cada uno abre su pantalla (`setSec`); `openSettings('menu')` abre directo un apartado. Un apartado nuevo se agrega a `SECS()` con su resumen de una línea |
 | `lists.js` | Bucket list, súper y la función `backBar()` (barra superior con botón Volver) |
 | `money.js` | Gastos: anotar rápido, salida en curso, presupuesto semanal, alcancías, aviso del banco y balance (ver docs/GASTOS.md) |
 | `places.js` | Restaurantes (ubicación, cerca de mí, Google Maps/Waze, calificaciones, visitas) |

@@ -11,13 +11,14 @@ import { balance } from './money.js';
 import { badgeCount } from './badges.js';
 import { pinEnabled } from './lock.js';
 import { quizWaiting } from './quiz.js';
-import { homeLayout, HOME_CARDS, COUNTER_UNITS } from './home.js';
+import { homeLayout, HOME_CARDS, HOME_OFF, COUNTER_UNITS } from './home.js';
 import { diarySub } from './diary.js';
 import { ligaSub } from './liga.js';
 import { mejengaSub } from './mejengas.js';
 import { xmasSeason } from './season.js';
 import { isTester } from './testing.js';
-import { menuOrder, hiddenInMore, sectionName, sectionIcon, menuPrefsCard } from './menu.js';
+import { menuOrder, hiddenInMore, sectionName, sectionIcon, menuPrefsCard, barChoice } from './menu.js';
+import { autoPrefs, usoReady, usoCount, byUse, usoForgetAll, READY } from './uso.js';
 import { alertItems, sectionAlerts, sectionAlertText } from './alerts.js';
 import { partnerCravings } from './cravings.js';
 import { giftTile, isOwner } from './gifts.js';
@@ -54,8 +55,9 @@ function renderMore() {
     's-bucket': () => `${bucketDone} de ${S.data.bucket.length} cumplidas`, 's-admin': () => 'Solo tú la ves', 's-fruta': () => { const L = S.data.fruta?.find(d => d.id === 'p-' + uid())?.lv || 1; return L > 100 ? '🏆 Los 100 niveles' : L > 1 ? `Vas en el nivel ${L} de 100` : 'Junta frutas tropicales'; }, 's-bus': () => { const L = S.data.bus.find(d => d.id === 'p-' + uid())?.lv || 1; return L > 100 ? '🏆 Los 100 niveles' : L > 1 ? `Vas en el nivel ${L} de 100` : 'Lleva a todos a la parada'; }, 's-arrows': () => { const L = S.data.arrows.find(d => d.id === 'p-' + uid())?.lv || 1; return L > 90 ? '🏆 Los 90 niveles' : L > 1 ? `Vas en el nivel ${L} de 90` : 'Saca las flechas del tablero'; }, 's-summary': () => `Su ${today().getFullYear()} en números`,
   };
   // Los que tienen avisos suben al principio (los ocultos con aviso también salen, mientras tengan algo pendiente)
-  const withAlert = id => !inBar(id) && alerts[id] > 0;
-  const shown = [...menuOrder().filter(withAlert), ...menuOrder().filter(id => !withAlert(id) && !inBar(id) && !hiddenInMore(id))], hidden = menuOrder().filter(id => !inBar(id) && hiddenInMore(id)).length;
+  // «Por lo que más uso» (Ajustes → Tu menú, uso.js): lo que más abre esta persona sube; si no, su orden a mano
+  const withAlert = id => !inBar(id) && alerts[id] > 0, base = autoPrefs().more && usoReady() ? byUse(menuOrder()) : menuOrder();
+  const shown = [...base.filter(withAlert), ...base.filter(id => !withAlert(id) && !inBar(id) && !hiddenInMore(id))], hidden = menuOrder().filter(id => !inBar(id) && hiddenInMore(id)).length;
   paint('s-more', `<div class="topbar"><h1>Más</h1><div class="row" style="gap:8px"><button class="icon-btn" aria-label="Buscar" onclick="openSearch()">${icon('search')}</button><button class="icon-btn" aria-label="Ajustes" onclick="go('s-settings')">${icon('gear')}</button></div></div>
     <div class="tiles">
       ${giftTile()}
@@ -63,13 +65,48 @@ function renderMore() {
     </div>
     <button class="link" style="align-self:center" onclick="openMenuPrefs()">${icon('edit')} Organizar el menú${hidden ? ` · ${plural(hidden, 'oculta', 'ocultas')}` : ''}</button>`);
 }
-function openMenuPrefs() { go('s-settings'); setTimeout(() => document.getElementById('menuCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); }
+function openMenuPrefs() { openSettings('menu'); }
 
 /* ---------- Ajustes ---------- */
+/* Ajustes por apartados (1.41.0): al entrar sale la lista y cada apartado abre su propia pantalla (sec). Antes todo
+   estaba en una sola pantalla larga. openSettings('menu') abre directo un apartado (desde Más, la mascota…). */
+let sec = '', nextSec = '';
+function openSettings(k = '') { nextSec = k; go('s-settings'); }
+function setSec(k) { sec = k; renderSettings(); window.scrollTo(0, 0); }
+const THEMES = { dark: 'Oscuro', light: 'Claro', auto: 'Automático' };
+// [clave, emoji, nombre, resumen, contenido]
+const SECS = () => {
+  const prefs = profile(uid()).prefs || {}, p = partnerUid(), a = autoPrefs();
+  return [
+    [['ustedes', '💞', 'Ustedes', () => [myName() || 'Tu nombre', S.settings.currency].filter(Boolean).join(' · '), () => ustedesHTML(p)],
+     ['estilo', '🎨', 'Tu estilo', () => `${SKINS.find(s => s[0] === curSkin())[1]} · ${THEMES[prefs.theme || 'dark']} · letra ${TEXT_SIZES.find(t => t[0] === (prefs.textSize || 'n'))[1].toLowerCase()}`, () => estiloHTML(prefs)],
+     ['inicio', '🏠', 'Tu Inicio', () => `${plural(homeLayout().filter(c => c.on).length, 'tarjeta', 'tarjetas')} · apodos y contador`, () => homePrefsCard(prefs, p)],
+     ['menu', '🧭', 'Tu menú', () => `${plural(barChoice().length, 'sección', 'secciones')} en la barra · Más ${a.more ? 'por uso' : 'a mano'}`, () => autoCard() + menuPrefsCard()]],
+    [['notif', '🔔', 'Notificaciones', () => !pushConfigured() ? 'Sin conectar' : pushHere ? 'Activadas en este teléfono' : 'Apagadas en este teléfono', () => notifCard(prefs, p)],
+     ['pin', '🔒', 'Bloqueo con PIN', () => pinEnabled() ? 'Activado' : 'Apagado', pinHTML],
+     ...(isOwner() ? [['respaldo', '💾', 'Respaldo', () => 'Solo tú lo ves · descargar y restaurar', backupCard]] : [])],
+    [['ruleta', '🎲', 'Ideas de la ruleta', () => S.data.ideas.length ? plural(S.data.ideas.length, 'idea propia', 'ideas propias') : 'Sin ideas propias', ideasHTML],
+     ['privacidad', '🛡️', 'Privacidad', () => 'Qué guarda Futari y quién lo ve', privacyHTML],
+     ['ayuda', '🐞', 'Ayuda', () => 'Ver la guía y reportar un problema', helpHTML]],
+  ];
+};
 function renderSettings() {
-  const p = partnerUid(), prefs = profile(uid()).prefs || {};
-  const accent = prefs.accent || document.body.dataset.accent || 'aurora';
-  paint('s-settings', `${backBar('Ajustes')}
+  const groups = SECS(), cur = groups.flat().find(s => s[0] === sec);
+  if (!cur) sec = '';
+  if (cur) paint('s-settings', `<div class="topbar"><div class="row start"><button class="icon-btn" aria-label="Volver" onclick="setSec('')">${icon('back')}</button><h1>${cur[1]} ${cur[2]}</h1></div></div>
+    ${cur[4]()}`);
+  else paint('s-settings', `${backBar('Ajustes')}
+    ${groups.map(g => `<div class="glass set-list">${g.map(([k, e, n, sub]) => `<button class="result-row" onclick="setSec('${k}')"><span class="e">${e}</span>
+      <span class="grow"><b>${n}</b><span class="tiny muted" style="display:block">${esc(sub())}</span></span><span class="set-go" aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}
+    <div class="glass stack"><p class="small muted" style="margin:0">Entraste como ${esc(S.me.email)}</p>
+      <button class="btn danger" onclick="logout()">Cerrar sesión</button></div>
+    ${isTester() ? `<button class="btn ghost" onclick="go('s-admin')">${icon('gear')} Abrir administración</button>` : ''}
+    <p class="tiny muted center" style="margin:0">Futari · versión ${esc(window.FUTARI_VERSION || '')}</p>`);
+  loadPhotos($('s-settings'));
+  if (isOwner() && (!sec || sec === 'respaldo')) bkStatusCheck();
+}
+function ustedesHTML(p) {
+  return `
     <div class="glass stack"><span class="label">${icon('heart')} Ustedes</span>
       <div class="row start" style="gap:14px">${avatar(uid(), 72)}<div class="stack" style="gap:6px">
         <label class="btn ghost small">${icon('photo')} ${profile(uid()).avatar ? 'Cambiar foto' : 'Poner foto de perfil'}<input type="file" accept="image/*" hidden onchange="pickAvatar(this)"></label>
@@ -79,8 +116,11 @@ function renderSettings() {
       <div><label class="f" for="setCurrency">Moneda para Gastos</label><select id="setCurrency">${CURRENCIES.map(([c, l]) =>
         `<option value="${c}" ${S.settings.currency === c ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <p class="small muted" style="margin:0">${p ? `Conectado con ${esc(nameOf(p))}` : 'Tu pareja aparecerá aquí cuando entre por primera vez y ponga su nombre.'}</p>
-      <button class="btn" onclick="saveSettings()">Guardar</button></div>
-
+      <button class="btn" onclick="saveSettings()">Guardar</button></div>`;
+}
+function estiloHTML(prefs) {
+  const accent = prefs.accent || document.body.dataset.accent || 'aurora';
+  return `
     <div class="glass stack"><span class="label">${icon('spark')} Tu estilo</span>
       <p class="small muted" style="margin:0">Solo cambia cómo se ve la app en tu teléfono.</p>
       ${curSkin() === 'album-scrap' ? '<p class="small" style="margin:0">🎨 Con Scrapbook los colores son rosa y menta, uno para cada uno. Para elegir tu color, usa el diseño de siempre.</p>' : `<div class="swatches">${ACCENTS.map(([k, l, a, b]) => `<button class="${accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${l}" title="${l}" onclick="setAccent('${k}')"></button>`).join('')}
@@ -99,33 +139,52 @@ function renderSettings() {
       <span class="label" style="margin-top:6px">Foto de fondo del contador</span>
       ${prefs.bg ? `<img data-photo="bg-${uid()}" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:16px">` : ''}
       <div class="grid2"><label class="btn ghost small" style="width:100%">${icon('photo')} ${prefs.bg ? 'Cambiar' : 'Elegir foto'}<input type="file" accept="image/*" hidden onchange="pickBg(this)"></label>
-        ${prefs.bg ? `<button class="btn ghost small" style="width:100%" onclick="removeBg()">Quitar</button>` : ''}</div></div>
-
-    ${homePrefsCard(prefs, p)}
-    ${menuPrefsCard()}
-
-    ${notifCard(prefs, p)}
-
+        ${prefs.bg ? `<button class="btn ghost small" style="width:100%" onclick="removeBg()">Quitar</button>` : ''}</div></div>`;
+}
+function pinHTML() {
+  return `
     <div class="glass stack"><span class="label">${icon('lock')} Bloqueo con PIN</span>
       <p class="small muted" style="margin:0">Opcional. Pide un código de 4 números al abrir la app en este teléfono (y si estuvo cerrada más de un minuto).</p>
-      ${pinEnabled() ? `<div class="grid2"><button class="btn ghost small" style="width:100%" onclick="setupPin()">Cambiar PIN</button><button class="btn ghost small" style="width:100%" onclick="disablePin()">Desactivar</button></div>` : `<button class="btn ghost" onclick="setupPin()">Activar bloqueo con PIN</button>`}</div>
-
-    ${isOwner() ? backupCard() : ''}
-
-
+      ${pinEnabled() ? `<div class="grid2"><button class="btn ghost small" style="width:100%" onclick="setupPin()">Cambiar PIN</button><button class="btn ghost small" style="width:100%" onclick="disablePin()">Desactivar</button></div>` : `<button class="btn ghost" onclick="setupPin()">Activar bloqueo con PIN</button>`}</div>`;
+}
+function ideasHTML() {
+  return `
     <div class="glass"><span class="label">Ideas propias de la ruleta</span>
+      <p class="small muted" style="margin:6px 0 0">Las ideas de citas que agregan ustedes en ¿Qué hacemos? (salen en la ruleta). Aquí pueden borrarlas.</p>
       <ul class="list" style="margin-top:6px">${S.data.ideas.length ? S.data.ideas.map(i => `<li><span class="txt">${esc(i.t)}</span>
-        <button class="del" aria-label="Borrar" onclick="delIdea('${i.id}')">${icon('trash')}</button></li>`).join('') : '<li class="empty">Aún no agregan ideas propias</li>'}</ul></div>
-
-    <div class="glass stack"><span class="label">Sesión</span><p class="small muted" style="margin:0">Entraste como ${esc(S.me.email)}</p>
-      <p class="tiny muted" style="margin:0">Futari guarda la hora, el modelo de teléfono, el navegador y la versión de la app cada vez que alguno de los dos la abre, cuánto tiempo pasa cada uno en cada sección, y cuántos avisos se mandan y se abren, para estadísticas de uso y para encontrar errores. También anota qué hace cada uno: en qué sección agregó, cambió o borró algo, a qué hora y desde qué teléfono, qué cambió (cómo estaba antes y cómo quedó, en corto; de las fotos solo que se cambiaron), cuánto rato estuvo cada vez que la abrió y por qué pantallas pasó, qué botones tocó (sin nada de lo que escribe), qué mensajes le salieron y qué contestó en las preguntas de confirmación, cuándo cierra sesión y qué avisos abre; cada aviso que se manda (de qué tipo, para quién y si llegó), los errores con las últimas pantallas que se abrieron y lo último que tocó, los errores que la app escribe en la consola, los botones que se tocaron y no hicieron nada, cuánto tarda la app en abrir y en cargar las fotos (con el tipo de conexión) y cómo terminó el respaldo de cada noche. Si mandan un reporte de problema (🐞), se guarda lo que escriban, la captura que adjunten, sus últimos pasos y, en un juego, una foto del tablero; Pura fruta manda uno solo si nota que la pantalla no coincide con el juego. Estos registros solo los puede ver la cuenta de administración. Si activan las notificaciones, también guarda una dirección de cada teléfono (y si es iPhone o Android) para poder mandarle los avisos. También anota qué días hizo algo cada uno, para la racha y la mascota; el servicio de avisos lo lee para avisarles en la noche si la racha está en peligro. En Gastos guarda lo que anoten, su presupuesto de la semana, las salidas y sus alcancías; el domingo el servicio de avisos lee los gastos de las últimas dos semanas para mandarles el resumen. Si usan el atajo del aviso del banco, ese mensaje solo se usa en el teléfono para sacar el monto: no se guarda. Al tocar «Voy al súper» se guarda la hora (por 3 horas se le muestra a la pareja). Con cada toque («Pensando en ti», latido, abrazo, beso, te extraño) se guarda de qué tipo fue y a qué hora, y con el modo lejos, a dónde fue, cuándo vuelve, la zona horaria de su teléfono mientras está fuera y a qué hora dio los buenos días y las buenas noches. De la mascota se guarda cuándo le dan de comer, la acarician o juegan con ella (y quién), los recados que le dejan (con el texto), sus paseos y la ciudad que elijan para el clima de su ventana (para eso se manda el nombre de la ciudad a Open-Meteo). Lo que le escriban al chef de Recetas se manda a una inteligencia artificial (la de Cloudflare, o Claude si se configura) solo para armar la receta; no se guarda salvo que guarden la receta. Solo en cada teléfono (no se sube) se recuerda qué tarjetas de Inicio tocan, para esconder las que no usan, y una copia de los días viejos para abrir más rápido. En Pelis y series, si ven una serie cada uno a su ritmo, se guarda en qué capítulo va cada uno. Los mensajes del chat de una historia se borran con ella a las 24 horas, salvo que la guarden en Momentos (ahí la conversación queda en la nota). Para el clima de un viaje se manda el nombre del destino a Open-Meteo, y para gastos en otra moneda se pide el tipo de cambio del día (no se manda ningún dato de ustedes). En los juegos se cuentan los intentos de cada nivel y cuántas veces seguidas se pierde, para ajustar la dificultad.</p>
+        <button class="del" aria-label="Borrar" onclick="delIdea('${i.id}')">${icon('trash')}</button></li>`).join('') : '<li class="empty">Aún no agregan ideas propias</li>'}</ul></div>`;
+}
+function privacyHTML() {
+  return `
+    <div class="glass stack"><span class="label">🛡️ Qué guarda Futari</span>
+      <p class="small" style="margin:0">Futari guarda la hora, el modelo de teléfono, el navegador y la versión de la app cada vez que alguno de los dos la abre, cuánto tiempo pasa cada uno en cada sección, y cuántos avisos se mandan y se abren, para estadísticas de uso y para encontrar errores. También anota qué hace cada uno: en qué sección agregó, cambió o borró algo, a qué hora y desde qué teléfono, qué cambió (cómo estaba antes y cómo quedó, en corto; de las fotos solo que se cambiaron), cuánto rato estuvo cada vez que la abrió y por qué pantallas pasó, qué botones tocó (sin nada de lo que escribe), qué mensajes le salieron y qué contestó en las preguntas de confirmación, cuándo cierra sesión y qué avisos abre; cada aviso que se manda (de qué tipo, para quién y si llegó), los errores con las últimas pantallas que se abrieron y lo último que tocó, los errores que la app escribe en la consola, los botones que se tocaron y no hicieron nada, cuánto tarda la app en abrir y en cargar las fotos (con el tipo de conexión) y cómo terminó el respaldo de cada noche. Si mandan un reporte de problema (🐞), se guarda lo que escriban, la captura que adjunten, sus últimos pasos y, en un juego, una foto del tablero; Pura fruta manda uno solo si nota que la pantalla no coincide con el juego. Estos registros solo los puede ver la cuenta de administración. Si activan las notificaciones, también guarda una dirección de cada teléfono (y si es iPhone o Android) para poder mandarle los avisos. También anota qué días hizo algo cada uno, para la racha y la mascota; el servicio de avisos lo lee para avisarles en la noche si la racha está en peligro. En Gastos guarda lo que anoten, su presupuesto de la semana, las salidas y sus alcancías; el domingo el servicio de avisos lee los gastos de las últimas dos semanas para mandarles el resumen. Si usan el atajo del aviso del banco, ese mensaje solo se usa en el teléfono para sacar el monto: no se guarda. Al tocar «Voy al súper» se guarda la hora (por 3 horas se le muestra a la pareja). Con cada toque («Pensando en ti», latido, abrazo, beso, te extraño) se guarda de qué tipo fue y a qué hora, y con el modo lejos, a dónde fue, cuándo vuelve, la zona horaria de su teléfono mientras está fuera y a qué hora dio los buenos días y las buenas noches. De la mascota se guarda cuándo le dan de comer, la acarician o juegan con ella (y quién), los recados que le dejan (con el texto), sus paseos y la ciudad que elijan para el clima de su ventana (para eso se manda el nombre de la ciudad a Open-Meteo). Lo que le escriban al chef de Recetas se manda a una inteligencia artificial (la de Cloudflare, o Claude si se configura) solo para armar la receta; no se guarda salvo que guarden la receta. Solo en cada teléfono (no se sube) se recuerda qué tarjetas de Inicio tocan, para esconder las que no usan, qué secciones abren y a qué hora del día, para acomodar Más y los accesos rápidos si lo activan (Tu menú → Se acomoda solo), y una copia de los días viejos para abrir más rápido. En Pelis y series, si ven una serie cada uno a su ritmo, se guarda en qué capítulo va cada uno. Los mensajes del chat de una historia se borran con ella a las 24 horas, salvo que la guarden en Momentos (ahí la conversación queda en la nota). Para el clima de un viaje se manda el nombre del destino a Open-Meteo, y para gastos en otra moneda se pide el tipo de cambio del día (no se manda ningún dato de ustedes). En los juegos se cuentan los intentos de cada nivel y cuántas veces seguidas se pierde, para ajustar la dificultad.</p></div>`;
+}
+function helpHTML() {
+  return `
+    <div class="glass stack"><span class="label">🐞 Ayuda</span>
+      <p class="small muted" style="margin:0">La guía te muestra lo principal de Futari. Si algo no funciona o se ve raro, mándalo con «Reportar un problema» (puedes adjuntar una captura).</p>
       <button class="btn ghost" onclick="startTour()">Ver la guía otra vez</button>
-      <button class="btn ghost" onclick="openReport()">🐞 Reportar un problema</button>
-      <button class="btn danger" onclick="logout()">Cerrar sesión</button></div>
-    ${isTester() ? `<button class="btn ghost" onclick="go('s-admin')">${icon('gear')} Abrir administración</button>` : ''}
-    <p class="tiny muted center" style="margin:0">Futari · versión ${esc(window.FUTARI_VERSION || '')}</p>`);
-  loadPhotos($('s-settings'));
-  if (isOwner()) bkStatusCheck();
+      <button class="btn ghost" onclick="openReport()">🐞 Reportar un problema</button></div>`;
+}
+/* ---------- Se acomoda solo (uso.js): orden de Más y accesos rápidos de Inicio por lo que más usa cada uno ---------- */
+function autoCard() {
+  const a = autoPrefs(), quick = !!homeLayout().find(c => c.id === 'quick')?.on, n = usoCount();
+  const top = byUse(menuOrder().filter(id => !inBar(id) && !hiddenInMore(id))).slice(0, 3);
+  return `<div class="glass stack"><span class="label">✨ Se acomoda solo</span>
+    <p class="small muted" style="margin:0">Este teléfono aprende qué secciones abres más y a qué hora. Se queda solo aquí: no se sube ni lo ve nadie más.</p>
+    <span class="label" style="margin-top:6px">Orden de Más</span>
+    <div class="seg"><button class="${a.more ? '' : 'on'}" onclick="setAuto('more', false)">A mano</button><button class="${a.more ? 'on' : ''}" onclick="setAuto('more', true)">Por lo que más uso</button></div>
+    ${a.more ? '<p class="tiny muted" style="margin:0">Lo que más abres sube solo en Más (lo que tiene avisos sigue saliendo primero). La barra de abajo se queda como la armes aquí abajo.</p>' : ''}
+    <label class="row" style="cursor:pointer;margin-top:6px"><span class="small">⚡ Accesos rápidos en Inicio<span class="tiny muted" style="display:block">Una tarjeta con 4 botones a lo que más usas de Más</span></span><input type="checkbox" ${quick ? 'checked' : ''} onchange="setQuick(this.checked)" aria-label="Accesos rápidos en Inicio"></label>
+    <label class="row" style="cursor:pointer${quick ? '' : ';opacity:.5'}"><span class="small">🕐 Según la hora<span class="tiny muted" style="display:block">De mañana, de tarde y de noche, lo que sueles abrir a esa hora</span></span><input type="checkbox" ${a.hora ? 'checked' : ''} ${quick ? '' : 'disabled'} onchange="setAuto('hora', this.checked)" aria-label="Accesos rápidos según la hora"></label>
+    <p class="tiny muted" style="margin:0">${usoReady() ? `Lo que más usas: ${top.map(id => esc(sectionName(id))).join(', ')}.` : `Todavía está aprendiendo (${n} de ${READY} veces que abres algo): mientras tanto se usa tu orden a mano.`}
+      ${n ? ' <button class="link" onclick="usoForget()">Empezar de cero</button>' : ''}</p></div>`;
+}
+function setAuto(k, v) { savePrefs({ auto: { ...autoPrefs(), [k]: v } }); }
+function setQuick(v) { toggleHomeCard('quick', v); if (v) toast('Listo: la verás en Inicio ⚡'); }
+async function usoForget() {
+  if (!(await ask('¿Olvidar lo que este teléfono aprendió de lo que usas? Vuelve a aprender desde hoy.', { ok: 'Olvidar' }))) return;
+  usoForgetAll(); renderSettings(); toast('Listo, empieza de cero');
 }
 /* ---------- Notificaciones (push.js) ---------- */
 function notifCard(prefs, p) {
@@ -194,7 +253,7 @@ function moveHomeCard(i, d) {
   const l = homeLayout(), j = i + d; if (j < 0 || j >= l.length) return;
   [l[i], l[j]] = [l[j], l[i]]; savePrefs({ home: l });
 }
-function resetHome() { savePrefs({ home: HOME_CARDS.map(([id]) => ({ id, on: true })) }); toast('Inicio como al principio'); }
+function resetHome() { savePrefs({ home: HOME_CARDS.map(([id]) => ({ id, on: !HOME_OFF.has(id) })) }); toast('Inicio como al principio'); }
 
 function saveSettings() {
   const name = $('setName').value.trim(), start = $('setStart').value;
@@ -513,7 +572,7 @@ function importData(input) {
 
 on('groceries expenses trips places bucket quiz shows events pins songs menu notes moments thinks answers daily cravings lists coupons snaps profiles reminders arrows bus fruta advent guess vacations diary sorpresa liga mejengas', renderMore);
 on('ideas profiles push', () => { if ($('s-settings').classList.contains('active')) renderSettings(); });
-onShow('s-settings', renderSettings);
+onShow('s-settings', () => { sec = nextSec; nextSec = ''; renderSettings(); });
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
 onShow('s-more', renderMore);
-expose({ setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+expose({ openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
