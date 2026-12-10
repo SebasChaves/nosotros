@@ -238,6 +238,50 @@ body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5F
 .q-past:last-child { border-bottom: 0; }
 .q-star { border: 0; background: none; font-size: 20px; color: var(--muted); cursor: pointer; padding: 0 4px; line-height: 1; }
 .q-star.on { color: #F5B700; }
+/* Inicio compacto (1.46.0): franja de historias, contador con mascota, «Para hoy» y carrusel */
+.snap-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-top: -4px; }
+.snap-row::-webkit-scrollbar { display: none; }
+.snap-add, .snap-dot { flex: none; width: 46px; height: 46px; border-radius: 50%; padding: 0; overflow: hidden; cursor: pointer; background: var(--soft); border: 1.5px dashed var(--line); display: grid; place-items: center; font-size: 20px; color: var(--text); }
+.snap-dot { border: 2.5px solid var(--line); }
+.snap-dot.new { border-color: var(--g2); box-shadow: 0 0 0 2px color-mix(in srgb, var(--g2) 35%, transparent); }
+.snap-dot img { width: 100%; height: 100%; object-fit: cover; }
+.snap-note { flex: none; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 4px; white-space: nowrap; }
+.h2 { display: flex; align-items: center; gap: 14px; padding: 14px 16px; position: relative; overflow: hidden; }
+.h2.with-bg .bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; }
+.h2.with-bg .bgshade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--shade), transparent); }
+.h2 > :not(.bgimg):not(.bgshade) { position: relative; }
+.h2-count { flex: none; }
+.h2-count .big { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+.pet-mini { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--text); cursor: pointer; }
+.pet-mini .pm-scene { flex: none; width: 72px; height: 72px; border-radius: 14px; overflow: hidden; display: block; }
+.pet-mini .pm-scene svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+.pet-mini .pm-egg { font-size: 34px; flex: none; }
+.pet-mini .pm-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pet-mini .pet-needs { margin: 0; gap: 6px; }
+.pet-mini .pet-needs .pn { gap: 3px; }
+.pet-mini .pet-needs .pn span { font-size: 13px; }
+.pet-mini .pm-st { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hub-rows { display: flex; flex-direction: column; }
+.hub-item + .hub-item { border-top: 1px solid var(--line); }
+.hub-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; font-size: 15px; }
+.hub-row .e { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--soft); font-size: 17px; flex: none; }
+.hub-st { font-size: 12px; padding: 3px 9px; border-radius: 99px; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+.hub-st.ok { background: color-mix(in srgb, var(--ok, #3FBF8A) 18%, transparent); color: var(--ok, #2F9E6F); }
+.hub-st.wait { background: var(--soft); color: var(--muted); }
+.hub-st.them { background: color-mix(in srgb, var(--g2) 18%, transparent); color: var(--g2); font-weight: 600; }
+.hub-st.todo { background: color-mix(in srgb, #FFB547 20%, transparent); color: #C77D0A; }
+body[data-theme="dark"] .hub-st.todo { color: #FFC56B; }
+.hub-chev { color: var(--muted); font-size: 20px; line-height: 1; transition: transform .2s; }
+.hub-item.open .hub-chev { transform: rotate(90deg); }
+.hub-body { padding: 0 0 12px; }
+.hub-body > .glass, body[data-skin] .hub-body > .glass { background: none; border: 0; padding: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; margin: 0; }
+.hub-body > .glass > .row:first-child > .label { display: none; }
+.hub-body > .glass > .row:first-child { justify-content: flex-end; }
+.car-head { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 2px -6px; }
+.car { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 10px; align-items: stretch; }
+.car::-webkit-scrollbar { display: none; }
+.car-slide { flex: 0 0 86%; scroll-snap-align: start; min-width: 0; display: flex; }
+.car-slide > .glass { flex: 1; margin: 0; }
 /* Lo que Futari aprende (1.45.0): recomendaciones y barras de tipos de pregunta */
 .tip { display: flex; align-items: center; gap: 10px; }
 .tip .e { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); font-size: 18px; flex: none; }

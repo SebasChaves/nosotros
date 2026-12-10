@@ -139,7 +139,11 @@ export function questionCard() {
     <button class="link" onclick="openAnswers()">Anteriores</button></div>${tag}<div class="q">${esc(c.q)}</div>${body}
     ${p ? `<button class="link q-ask" onclick="openMyQs()">✍️ Hazle una pregunta a ${pn}</button>` : ''}</div>`;
 }
-function refreshCard() { const el = document.querySelector('#s-home [data-card="question"]'); if (el) el.innerHTML = questionCard(); }
+// En Inicio vive dentro de la fila de «Para hoy» (1.46.0): se repinta solo su contenido
+function refreshCard() {
+  const body = document.querySelector('#s-home .hub-item[data-card="question"] .hub-body');
+  if (body) body.innerHTML = questionCard(); else window.rerenderHome?.();
+}
 
 function answerQuestion() {
   const text = $('answerText')?.value.trim();
@@ -178,7 +182,7 @@ function sendQChat() {
   notify('question', { title: `💬 ${meForPartner()} comentó la pregunta del día`, body: t.slice(0, 120), url: './?open=question', tag: 'question-chat' });
 }
 export function focusQuestion() {
-  setTimeout(() => document.querySelector('#s-home [data-card="question"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+  setTimeout(() => window.hubOpen?.('question'), 300);
 }
 
 /* ---------- Anteriores: buscar y favoritas (prefs.qfav = [días], de cada uno) ---------- */

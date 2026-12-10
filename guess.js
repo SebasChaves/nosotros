@@ -137,7 +137,8 @@ export function guessStreak() {
 
 /* ---------- Tarjeta de Inicio ---------- */
 let draft = {};
-const refresh = () => { const el = document.querySelector('#s-home [data-card="guess"]'); if (el) el.innerHTML = guessCard(); else window.rerenderHome?.(); };
+// En Inicio vive dentro de la fila de «Para hoy» (1.46.0): se repinta solo su contenido
+const refresh = () => { const el = document.querySelector('#s-home .hub-item[data-card="guess"] .hub-body'); if (el) el.innerHTML = guessCard(); else window.rerenderHome?.(); };
 function chatHTML(g) {
   const msgs = g.chat || [];
   return `<div class="q-chat">${msgs.map(m => `<div class="q-msg ${m.by === uid() ? 'me' : ''}"><b>${m.by === uid() ? 'Tú' : esc(partnerName())}</b> ${esc(m.t)}</div>`).join('')}
@@ -231,7 +232,7 @@ function guessChat() {
   $('gChat').value = '';
   notify('guess', { title: `🔮 ${meForPartner()} comentó «¿Qué respondería?»`, body: t.slice(0, 120), url: './?open=guess', tag: 'guess-chat' });
 }
-export function focusGuess() { setTimeout(() => document.querySelector('#s-home .guess-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
+export function focusGuess() { setTimeout(() => window.hubOpen?.('guess'), 300); }
 
 /* ---------- Historial: aciertos, buscar y favoritas (prefs.gfav = [días]) ---------- */
 const gfavs = () => profile(uid()).prefs?.gfav || [];

@@ -19,7 +19,7 @@ manifest.json   PWA (nombre, íconos, colores)
 
 | Archivo | Sección / función |
 |---|---|
-| `home.js` | Inicio: contador de días, tarjeta urgente, tarjeta **Hoy** (resumen de pendientes), ánimo, reto semanal, próximas fechas, rachas, "Pensando en ti" |
+| `home.js` | Inicio: contador de días, tarjeta urgente, tarjeta **Hoy** (resumen de pendientes), ánimo, reto semanal, próximas fechas, rachas, "Pensando en ti". Desde 1.46.0, por zonas: franja de historias (`snapsStrip` de snaps.js) · avisos del momento (`ZONE_ALERT`) · contador con la mascota (`heroCard` + `petMini` de pet.js) · accesos rápidos · **Para hoy** (`hubCard`: lo de Hoy + una fila por cosa diaria, `ZONE_DAILY`; al tocar una fila se abre la tarjeta de siempre dentro, `openRow`; `window.hubOpen(id)` la abre desde avisos) · carrusel «Más para ustedes» (`ZONE_CAROUSEL`). Ajustes → Tu Inicio sigue prendiendo y ordenando dentro de cada zona. Ojo: `.hc` es `display: contents` |
 | `pregunta.js` (+ `preguntas-data.js`) | **Pregunta del día** (1.42.0): cuál sale (`pickQuestion`: la de hace un año, una de las que se escriben ustedes en `myqs`, o una del banco sin responder), responder y editar 10 min, «Otra pregunta», reacciones, comentarios, «Anteriores» con buscar y favoritas, racha. Banco: `QUESTIONS` (data.js) + `MORE_QUESTIONS`, menos las quitadas y más las agregadas en `myqs/_cfg` (`allQuestions()`) |
 | `admin-pregunta.js` | Administración → 💬 Pregunta (1.43.0, solo el dueño): la de hoy y de dónde salió, cambiarla, elegirla a mano o reiniciar el día; números; banco (buscar, quitar, agregar) |
 | `decide.js` (+ `data.js`) | ¿Qué hacemos?: listas con modos al azar / por turnos / match, y ruleta de ideas de citas |

@@ -15,15 +15,15 @@ import { alertItems, alertRow, bellButton } from './alerts.js';
 import { myDailyDone, partnerDailyDone } from './daily.js';
 import { dueReminders, urgentReminders, whenTxt } from './reminders.js';
 import { songDedication } from './music.js';
-import { snapsCard } from './snaps.js';
-import { petCard } from './pet.js';
-import { guessCard } from './guess.js';
+import { snapsCard, snapsStrip } from './snaps.js';
+import { petCard, petMini } from './pet.js';
+import { guessCard, guessDoc } from './guess.js';
 import { weekCard } from './week.js';
 import { cravingsCard, partnerCravings } from './cravings.js';
 import { giftCard } from './gifts.js';
 import { moneyCard, moneyTodayRows } from './money.js';
 import { notify, meForPartner } from './push.js';
-import { adventCard } from './advent.js';
+import { adventCard, adventToday } from './advent.js';
 import { xmasGreeting } from './season.js';
 import { sorpresaCard, spAny } from './sorpresa.js';
 import { ligaCard } from './liga.js';
@@ -68,12 +68,15 @@ function urgentCard() {
     <ul class="list">${list.slice(0, 5).map(r => `<li><button class="check-btn" aria-label="Marcar hecho" onclick="toggleReminder('${r.id}')"></button>
       <div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="go('s-reminders');openReminder('${r.id}')"><b>${esc(r.text)}</b><span class="sub">${esc(whenTxt(r))}${r.note ? ' · ' + esc(r.note) : ''}</span></div></li>`).join('')}</ul>${list.length > 5 ? `<p class="tiny muted" style="margin:0">y ${list.length - 5} más</p>` : ''}</div>`;
 }
-function todayCard() {
+// forHub (1.46.0): para «Para hoy» devuelve { head, rows } sin las filas de ánimo, pregunta y foto (allá son filas propias)
+function todayCard(forHub = false) {
   const p = partnerUid(), pn = esc(partnerName()), tk = todayKey();
   const tomorrow = dayKey(new Date(today().getFullYear(), today().getMonth(), today().getDate() + 1));
   // Primero los avisos (lo que hizo tu pareja o te toca hacer), de la misma lista que la campana; los urgentes ya
   // tienen su propia tarjeta arriba. Después, lo informativo del día.
-  const rows = alertItems().filter(a => !a.key.startsWith('urg-')).map(a => alertRow(a));
+  // En «Para hoy» no se repiten los avisos que ya son filas propias (pregunta, ¿Qué respondería?, foto, adviento, historias)
+  const HUB_KEYS = ['question', 'guess', 'daily', 'advent', 'snaps'];
+  const rows = alertItems().filter(a => !a.key.startsWith('urg-') && !(forHub && HUB_KEYS.some(k => a.key === k || a.key.startsWith(k + '-')))).map(a => alertRow(a));
   const row = (e, text, action) => rows.push(`<button class="result-row" onclick="${action}"><span class="e">${e}</span><span class="grow">${text}</span>${icon('send')}</button>`);
   const vac = myVacationRow(); if (vac) row(...vac);
   for (const it of itemsFor(tk)) row(it.kind === 'plan' ? '📌' : it.kind === 'trip' ? '✈️' : '🎉', `<b>Hoy:</b> ${esc(it.label)}${it.time ? ' · ' + esc(it.time) : ''}`, `go('s-cal');calPick('${tk}')`);
@@ -81,14 +84,14 @@ function todayCard() {
   for (const r of dueReminders().slice(0, 4)) row('🔔', `<b>${r.date < tk ? 'Pendiente' : 'Recordar'}:</b> ${esc(r.text)}${r.time ? ' · ' + esc(r.time) : ''}`, "go('s-reminders')");
   const crav = partnerCravings().filter(c => !c.urgent && c.seen?.[uid()]); if (crav.length) row(crav[0].emoji || '🍓', crav.length === 1 ? `${pn} tiene un antojo: ${esc(crav[0].text)}` : `${pn} tiene ${crav.length} antojos pendientes`, "openCravings('now')");
   const ded = songDedication(); if (ded) row('💌', `<b>${esc(nameOf(ded.dedication.by))}</b> te dedicó una canción: ${esc(ded.title)}`, 'openDedication()');
-  if (!S.data.moods.find(m => m.id === tk)?.[uid()]) row('🙂', '¿Cómo te sientes hoy? Marca tu ánimo', `document.querySelector('.moods')?.scrollIntoView({behavior:'smooth',block:'center'})`);
+  if (!forHub && !S.data.moods.find(m => m.id === tk)?.[uid()]) row('🙂', '¿Cómo te sientes hoy? Marca tu ánimo', `document.querySelector('.moods')?.scrollIntoView({behavior:'smooth',block:'center'})`);
   const sup = p && profile(p).superAt; if (sup && Date.now() - sup < 3 * 3600e3) row('🛒', `<b>${pn} está en el súper</b>: ¿falta algo?`, "go('s-grocery')");
   for (const [e, t, a] of moneyTodayRows()) row(e, t, a);
   const nextTrip = S.data.trips.filter(t => t.start && t.start > tk).sort((a, b) => a.start.localeCompare(b.start))[0];
   if (nextTrip) { const n = daysBetween(today(), parseDate(nextTrip.start)); if (n <= 14) { const pk = nextTrip.packing || [], pend = pk.filter(x => !x.done).length; row('✈️', `${n === 1 ? '¡Mañana' : `Faltan ${n} días para`} ${esc(nextTrip.name)}${n === 1 ? '!' : ''}${pk.length ? ` · maleta: ${pk.length - pend} de ${pk.length}` : ''}`, `openTrip('${nextTrip.id}')`); } }
   const ans = todayAnswers();
-  if (!ans?.answers?.[uid()] && !(p && ans?.answers?.[p])) row('💬', 'Responde la pregunta del día', `document.getElementById('answerText')?.scrollIntoView({block:'center'});document.getElementById('answerText')?.focus()`);
-  if (!myDailyDone() && !partnerDailyDone()) row('📷', 'Sube tu foto del día', `go('s-moments');momTab('daily')`);
+  if (!forHub && !ans?.answers?.[uid()] && !(p && ans?.answers?.[p])) row('💬', 'Responde la pregunta del día', `document.getElementById('answerText')?.scrollIntoView({block:'center'});document.getElementById('answerText')?.focus()`);
+  if (!forHub && !myDailyDone() && !partnerDailyDone()) row('📷', 'Sube tu foto del día', `go('s-moments');momTab('daily')`);
   const lb = S.settings.lastBackup, dataCount = S.data.notes.length + S.data.moments.length + S.data.bucket.length;
   if (dataCount > 10 && (!lb || Date.now() - lb > 30 * 864e5)) row('💾', lb ? `Hace ${Math.round((Date.now() - lb) / 864e5)} días que no descargan un respaldo` : 'Descarguen su primer respaldo', 'exportData()');
   for (const c of couponsExpiring().slice(0, 2)) row('⏳', `Tu cupón «${esc(c.text)}» vence ${c.expires === tk ? 'hoy' : 'pronto'}: ¡úsalo!`, `go('s-love');loveTab('coupons')`);
@@ -97,6 +100,14 @@ function todayCard() {
   const s = streak(), best = bestStreak(), meDone = didSomething(tk, uid()), themDone = p && didSomething(tk, p);
   const nx = s >= 1 ? STREAK_HITOS.find(n => n > s) : null; // próximo hito (número de días)
   const mine = thinksToday(uid()), theirs = p ? thinksToday(p) : 0;
+  if (forHub) return {
+    pill: `<button class="pill ${s ? 'hot' : ''}" onclick="openRacha()" title="Días seguidos en que los dos usaron la app" style="cursor:pointer">${picon('flame', 'pi sm')} ${plural(s, 'día', 'días')}${nx ? ` · 🎁 en ${plural(nx - s, 'día', 'días')}` : best > s ? ` · récord ${best}` : ''}</button>`,
+    head: `${!meDone && p ? `<p class="small muted" style="margin:0">${s ? 'Para no perder la racha' : 'Para empezar una racha'}: marca tu ánimo, responde la pregunta o manda un corazón.${themDone ? `  ${pn} ya hizo lo suyo.` : ''}</p>` : ''}
+    <div class="row"><button class="btn" style="flex:1" onclick="sendThink()">${icon('heart-f')} Pensando en ti</button>
+      ${p ? `<span class="small muted" style="text-align:right;line-height:1.35">${theirs ? `<b style="color:var(--text)">${pn}</b> pensó en ti ${plural(theirs, 'vez', 'veces')}` : 'Aún no llegan corazones'}<br>tú: ${mine}</span>` : ''}</div>
+    ${p ? toqueRow() : ''}`,
+    rows,
+  };
   return `<div class="glass stack">
     <div class="row"><span class="label">${icon('cal')} Hoy</span>
       <button class="pill ${s ? 'hot' : ''}" onclick="openRacha()" title="Días seguidos en que los dos usaron la app" style="cursor:pointer">${picon('flame', 'pi sm')} ${plural(s, 'día', 'días')}${nx ? ` · 🎁 en ${plural(nx - s, 'día', 'días')}` : best > s ? ` · récord ${best}` : ''}</button></div>
@@ -232,6 +243,10 @@ function renderHome() {
   const all = homeLayout().filter(c => c.on || (c.id === 'counter' && !ready));
   const hidden = staleCards(all.map(c => c.id));
   const layout = byTaps(all.filter(c => !hidden.includes(c.id)));
+  // Inicio compacto (1.46.0): cada tarjeta va a su zona; dentro de cada zona, el orden que eligió cada uno
+  curCards = cards;
+  const has = id => layout.some(c => c.id === id), zone = ids => layout.filter(c => ids.includes(c.id)).map(c => c.id);
+  const block = (id, h) => h ? `<div class="hc" data-card="${id}">${h}</div>` : '';
   const special = xmasGreeting(greetName() ? esc(greetName()) : ''); // Navidad y Año Nuevo (season.js)
   paint('s-home', `
     <div class="xmas-lights" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
@@ -240,12 +255,80 @@ function renderHome() {
       ${bellButton()}
       <button class="icon-btn" onclick="openSearch()" aria-label="Buscar">${icon('search')}</button>
       <button class="icon-btn" onclick="go('s-settings')" aria-label="Ajustes">${icon('gear')}</button></div></div>
+    ${has('snaps') ? `<div class="hc" data-card="snaps">${snapsStrip()}</div>` : ''}
     ${giftCard()}
-    ${layout.map(c => { const h = cards[c.id]?.() || ''; return h && `<div class="hc" data-card="${c.id}">${h}</div>`; }).join('\n')}
+    ${zone(ZONE_ALERT).map(id => block(id, cards[id]?.())).join('\n')}
+    ${!ready ? block('counter', hero) : has('counter') || has('pet') ? `<div class="hc" data-card="${has('counter') ? 'counter' : 'pet'}">${heroCard(has('counter'), has('pet'))}</div>` : ''}
+    ${has('quick') ? block('quick', quickCard()) : ''}
+    ${hubCard(zone(ZONE_DAILY), has('today'))}
+    ${carousel(zone(ZONE_CAROUSEL).map(id => [id, cards[id]?.()]))}
     ${hidden.length ? `<p class="tiny muted center" style="margin:0">🙈 Escondimos ${hidden.map(id => `«${esc(cardName(id))}»`).join(', ')} porque no la${hidden.length > 1 ? 's' : ''} usaban · <button class="link" onclick="homeUnhide()">Mostrar</button></p>`
       : layout.length < 3 ? '<p class="tiny muted center" style="margin:0">Puedes mostrar más tarjetas en Ajustes → Tu Inicio</p>' : ''}
   `);
   loadPhotos($('s-home'));
+}
+
+/* ---------- Inicio compacto (1.46.0) ----------
+   Antes eran hasta 20 tarjetas grandes una debajo de otra. Ahora, por zonas:
+   franja de historias · avisos del momento (ZONE_ALERT) · contador con la mascota · accesos rápidos · «Para hoy» (lo de
+   la tarjeta Hoy + una fila por cada cosa diaria, que se abre ahí mismo y muestra la tarjeta de siempre) · carrusel
+   «Más para ustedes» (ZONE_CAROUSEL). Ajustes → Tu Inicio sigue prendiendo, apagando y ordenando dentro de cada zona. */
+const ZONE_ALERT = ['urgent', 'cravings', 'lejos', 'sorpresa', 'mejenga'];
+const ZONE_DAILY = ['mood', 'question', 'guess', 'challenge', 'advent'];
+const ZONE_CAROUSEL = ['tips', 'upcoming', 'money', 'memory', 'liga', 'week'];
+let curCards = {}, openRow = null;
+function heroCard(showCount, showPet) {
+  const bg = showCount && profile(uid()).prefs?.bg;
+  return `<div class="glass h2 ${bg ? 'with-bg' : ''}">${bg ? `<img class="bgimg" data-photo="bg-${uid()}" alt=""><div class="bgshade"></div>` : ''}
+    ${showCount ? counterCard(true) : ''}${showPet ? petMini() : ''}</div>`;
+}
+// Estado de cada fila: [clase, texto]
+const ST = { ok: 'ok', wait: 'wait', them: 'them', todo: 'todo' };
+function dailyRows(ids) {
+  const p = partnerUid(), pn = esc(partnerName()), tk = todayKey(), out = [];
+  const pair = (mine, theirs, wait, them) => mine && (!p || theirs) ? [ST.ok, '✅ listo'] : mine ? [ST.wait, wait] : theirs ? [ST.them, them] : [ST.todo, 'te falta'];
+  for (const id of ids) {
+    if (id === 'mood') { const d = S.data.moods.find(m => m.id === tk) || {}, me = d[uid()]?.e, th = p && d[p]?.e;
+      out.push({ id, e: '🙂', t: '¿Cómo te sientes?', st: me ? [ST.ok, `${me}${th ? ` · ${pn} ${th}` : ''}`] : [ST.todo, th ? `${pn} ${th} · te falta` : 'te falta'] }); }
+    if (id === 'question') { const a = todayAnswers()?.answers || {};
+      out.push({ id, e: '💬', t: 'Pregunta del día', st: pair(a[uid()], p && a[p], `esperando a ${pn}`, `🔒 ${pn} ya respondió`) }); }
+    if (id === 'guess' && p) { const g = guessDoc();
+      out.push({ id, e: '🔮', t: `¿Qué respondería ${pn}?`, st: pair(g?.[uid()], g?.[p], `esperando a ${pn}`, `${pn} ya respondió`) }); }
+    if (id === 'challenge') { const { doc } = thisWeekChallenge();
+      out.push({ id, e: '🏆', t: 'Reto de la semana', st: doc.doneAt ? [ST.ok, '✅ cumplido'] : [ST.todo, 'esta semana'] }); }
+    if (id === 'advent' && curCards.advent?.()) { const n = adventToday();
+      out.push({ id, e: '🎄', t: 'Calendario de adviento', st: n ? [ST.todo, 'casilla lista'] : [ST.ok, '✅ abierta'] }); }
+    if (id === 'question') { // la foto del día va justo después de la pregunta (no es una tarjeta de Ajustes)
+      const me = myDailyDone(), th = partnerDailyDone();
+      out.push({ id: 'daily', e: '📷', t: 'Foto del día', st: pair(me, th, `esperando a ${pn}`, `${pn} ya subió la suya`),
+        body: () => `<div class="row"><span class="small muted">${me ? 'Ya subiste la tuya' : 'Sube la tuya para ver la de los dos'}</span><button class="btn small" onclick="go('s-moments');momTab('daily')">${me ? 'Ver' : 'Subir'}</button></div>` });
+    }
+  }
+  return out;
+}
+function hubCard(ids, withToday) {
+  const t = withToday ? todayCard(true) : null, rows = dailyRows(ids);
+  if (!t && !rows.length) return '';
+  const done = rows.filter(r => r.st[0] === ST.ok).length;
+  return `<div class="glass stack hub">
+    <div class="row"><span class="label">${icon('cal')} Para hoy${rows.length ? ` · ${done} de ${rows.length}` : ''}</span>${t ? t.pill : ''}</div>
+    ${t ? t.head : ''}
+    ${rows.length ? `<div class="hub-rows">${rows.map(r => `<div class="hub-item ${openRow === r.id ? 'open' : ''}" data-card="${r.id === 'daily' ? 'today' : r.id}">
+      <button class="hub-row" onclick="hubToggle('${r.id}')" aria-expanded="${openRow === r.id}"><span class="e">${r.e}</span><span class="grow">${r.t}</span><span class="hub-st ${r.st[0]}">${r.st[1]}</span><span class="hub-chev" aria-hidden="true">›</span></button>
+      ${openRow === r.id ? `<div class="hub-body">${r.body ? r.body() : curCards[r.id]?.() || ''}</div>` : ''}</div>`).join('')}</div>` : ''}
+    ${t?.rows.length ? `<div>${t.rows.join('')}</div>` : t && !rows.length ? '<p class="small muted center" style="margin:0">Todo al día ✨</p>' : ''}
+  </div>`;
+}
+// Abre una fila de «Para hoy» desde fuera (avisos, campana, notificaciones)
+window.hubOpen = id => { openRow = id; renderHome(); setTimeout(() => { const el = document.querySelector('#s-home .hub-item.open'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('textarea')?.focus({ preventScroll: true }); }, 80); };
+function hubToggle(id) {
+  openRow = openRow === id ? null : id; renderHome();
+  if (openRow) setTimeout(() => document.querySelector('#s-home .hub-item.open')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+}
+function carousel(slides) {
+  slides = slides.filter(([, h]) => h); if (!slides.length) return '';
+  return `<div class="car-head"><span class="label">✨ Más para ustedes</span>${slides.length > 1 ? '<span class="tiny muted">desliza →</span>' : ''}</div>
+    <div class="car noswipe">${slides.map(([id, h]) => `<div class="car-slide" data-card="${id}">${h}</div>`).join('')}</div>`;
 }
 
 /* ---------- Tarjetas que no usan: se esconden solas ----------
@@ -339,7 +422,7 @@ function counterFrom() {
   return c.from === 'custom' && c.date ? { date: c.date, label: c.label || 'desde nuestra fecha', unit: c.unit || 'days' }
     : { date: S.settings.start, label: 'juntos', unit: c.unit || 'days' };
 }
-function counterCard() {
+function counterCard(compact = false) {
   const { date, label, unit } = counterFrom();
   const start = parseDate(date), now = today(), days = Math.max(0, daysBetween(start, now));
   let months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
@@ -352,6 +435,7 @@ function counterCard() {
     : unit === 'months' ? [months, months === 1 ? 'mes' : 'meses', ymd]
     : unit === 'hours' ? [Math.floor(mins / 60), 'horas', `<span><b>${days.toLocaleString('es')}</b>días</span><span><b>${Math.floor(mins / 60) % 24}</b>horas</span><span id="heroMin"><b>${mins % 60}</b>minutos</span>`]
     : [days, days === 1 ? 'día' : 'días', ymd];
+  if (compact) return `<div class="h2-count"><div class="big grad-text" id="heroBig">${big.toLocaleString('es')}</div><div class="small muted">${word} ${esc(label)}</div></div>`;
   const bg = profile(uid()).prefs?.bg;
   return `<div class="glass hero">${bg ? `<img class="bgimg" data-photo="bg-${uid()}" alt=""><div class="bgshade"></div>` : ''}
     <div class="in"><div class="big grad-text" id="heroBig">${big.toLocaleString('es')}</div>
@@ -368,4 +452,4 @@ setInterval(() => {
 
 on('vacations dates moments moods answers myqs places shows recipefav cooked challenges trips profiles events thinks notes coupons lists quiz daily reminders songs snaps activity pet guess cravings expenses money advent arrows bus fruta sorpresa diary liga mejengas', renderHome);
 window.rerenderHome = () => { if ($('s-home').classList.contains('active')) renderHome(); };
-expose({ homeUnhide, sendThink, openFechas, setMood, skipChallenge, doneChallenge });
+expose({ hubToggle, homeUnhide, sendThink, openFechas, setMood, skipChallenge, doneChallenge });

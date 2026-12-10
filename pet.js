@@ -378,6 +378,16 @@ function petMission(id) {
   celebrate(); toast(`⭐ ¡Misión cumplida! +${missionCoins(p)} 🪙`);
 }
 
+/* ---------- Inicio compacto (1.46.0): la mascota chiquita al lado del contador ---------- */
+export function petMini() {
+  const p = pet();
+  if (!p) return `<button class="pet-mini" onclick="go('s-pet')" aria-label="Su mascota"><span class="pm-egg">🥚</span><span class="pm-info"><b class="small">Su mascota</b><span class="tiny muted">Adopten un huevo</span></span></button>`;
+  setTimeout(migrate, 0);
+  const L = look(p), fn = L.egg ? (L.ready ? 'hatchPet()' : "go('s-pet')") : "petTap('card')";
+  return `<button class="pet-mini" onclick="${fn}" aria-label="Abrir a ${Label(p)}"><span class="pm-scene">${petScene(p)}</span>
+    <span class="pm-info"><b class="small">${L.egg ? '🥚 Su huevo' : `${p.species} ${esc(p.name || 'Su mascota')}`}</b>${L.egg ? '' : barsHTML(p)}<span class="tiny muted pm-st">${statusText(p)}</span></span></button>`;
+}
+
 /* ---------- Tarjeta de Inicio ---------- */
 export function petCard() {
   const p = pet();

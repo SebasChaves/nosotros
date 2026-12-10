@@ -39,10 +39,10 @@ export function alertItems() {
   // Inicio
   for (const r of urgentReminders()) add('urg-' + r.id, 's-home', '🔴', `<b>Urgente:</b> ${esc(r.text)}`, 'Recordatorio urgente', () => { go('s-reminders'); later(() => window.openReminder?.(r.id)); });
   const ans = S.data.answers.find(a => a.id === todayKey());
-  if (p && ans?.answers?.[p] && !ans.answers[uid()]) add('question', 's-home', '💬', `${pn} ya respondió la pregunta del día: responde para ver qué dijo`, 'Pregunta del día', focusHome('#answerText'));
+  if (p && ans?.answers?.[p] && !ans.answers[uid()]) add('question', 's-home', '💬', `${pn} ya respondió la pregunta del día: responde para ver qué dijo`, 'Pregunta del día', () => { go('s-home'); later(() => window.hubOpen?.('question')); });
   for (const a of sorpresaAlerts()) add(a.key, 's-home', a.e, a.text, a.short, focusHome('.sp-card'));
   for (const a of petAlerts()) add(a.key, 's-pet', a.e, a.text, a.short, a.run);
-  if (guessWaiting()) add('guess', 's-home', '🔮', `${pn} ya respondió «¿Qué respondería ${pn}?»: adivina qué dijo`, '¿Qué respondería?', focusHome('.guess-card'));
+  if (guessWaiting()) add('guess', 's-home', '🔮', `${pn} ya respondió «¿Qué respondería ${pn}?»: adivina qué dijo`, '¿Qué respondería?', () => { go('s-home'); later(() => window.hubOpen?.('guess')); });
 
   // Decidir
   const vl = S.data.lists.filter(listNeedsMyVote);

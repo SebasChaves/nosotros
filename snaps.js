@@ -216,6 +216,16 @@ export function snapsCard() {
     ${reacts.length ? `<button class="link" style="align-self:flex-start" onclick="openSnaps('${reacts[reacts.length - 1].id}')">${esc(nameOf(p))} reaccionó ${reacts[reacts.length - 1].reacts[p]?.e || ''} a tu foto</button>` : ''}
     <button class="btn" onclick="newSnap()">📸 Mandar historia</button></div>`;
 }
+// Inicio compacto (1.46.0): las historias como circulitos en una franja, al lado de «mandar historia»
+export function snapsStrip() {
+  const live = [...liveSnaps()].reverse(), unseen = unseenSnaps(), p = partnerUid();
+  const chat = newChats().pop(), react = newReacts().pop();
+  const note = chat ? `💬 ${esc(nameOf(p))} te escribió` : react ? `${react.reacts[p]?.e || '❤️'} ${esc(nameOf(p))} reaccionó` : unseen.length ? `${unseen.length > 1 ? `${unseen.length} nuevas` : 'Nueva'} de ${esc(nameOf(unseen[unseen.length - 1].by))}` : live.length ? '' : 'Historias de 24 h';
+  return `<div class="snap-row" role="group" aria-label="Historias">
+    <button class="snap-add" onclick="newSnap()" aria-label="Mandar historia"><span>📸</span></button>
+    ${live.map(s => `<button class="snap-dot ${(s.by !== uid() && !s.seen?.[uid()]) || unreadChat(s) ? 'new' : ''}" aria-label="Historia de ${esc(s.by === uid() ? 'ti' : nameOf(s.by))}" onclick="openSnaps('${s.id}')"><img data-thumb="${snapPhotoId(s.id)}" alt=""></button>`).join('')}
+    ${note ? `<button class="snap-note tiny" onclick="${chat ? `openSnaps('${chat.id}')` : react ? `openSnaps('${react.id}')` : live.length ? 'openSnaps()' : 'newSnap()'}">${note}</button>` : ''}</div>`;
+}
 export function snapsHTML() {
   const live = [...liveSnaps()].reverse();
   return `<div class="glass stack"><button class="btn" onclick="newSnap()">📸 Mandar historia</button>
