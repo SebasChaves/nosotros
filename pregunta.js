@@ -18,16 +18,24 @@ import { QUESTIONS } from './data.js';
 import { MORE_QUESTIONS } from './preguntas-data.js';
 import { notify, meForPartner } from './push.js';
 
-export const ALL_QUESTIONS = [...new Set([...QUESTIONS, ...MORE_QUESTIONS])];
+export const BANK = [...new Set([...QUESTIONS, ...MORE_QUESTIONS])];
+// Ajustes del banco desde Administración → 💬 Pregunta: «myqs/_cfg» = { off: [preguntas quitadas], add: [preguntas
+// agregadas al banco] } (va en myqs para que entre al respaldo de cada noche; no tiene «t», así que no cuenta como pregunta
+// de ustedes)
+export const qCfg = () => S.data.myqs?.find(x => x.id === '_cfg') || {};
+export function allQuestions() {
+  const c = qCfg(), off = new Set(c.off || []);
+  return [...new Set([...BANK, ...(c.add || [])])].filter(q => !off.has(q));
+}
 const REACTS = ['❤️', '😂', '😮', '🥹', '🔥'];
 const EDIT_MIN = 10;
 const hash = n => { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0; };
 
 export const todayAnswers = () => S.data.answers.find(a => a.id === todayKey());
 const yearAgoKey = () => { const d = today(); d.setFullYear(d.getFullYear() - 1); return dayKey(d); };
-const usedMq = () => new Set(S.data.answers.map(a => a.mq).filter(Boolean));
+export const usedMq = () => new Set(S.data.answers.map(a => a.mq).filter(Boolean));
 // Preguntas de ustedes que todavía no salen (la más vieja primero)
-const pendingMyqs = () => { const used = usedMq(); return (S.data.myqs || []).filter(x => x.t && !used.has(x.id)).sort((a, b) => (a.at || 0) - (b.at || 0)); };
+export const pendingMyqs = () => { const used = usedMq(); return (S.data.myqs || []).filter(x => x.t && !used.has(x.id)).sort((a, b) => (a.at || 0) - (b.at || 0)); };
 
 export function pickQuestion(skip = 0) {
   if (!skip) {
@@ -37,8 +45,9 @@ export function pickQuestion(skip = 0) {
   const mine = pendingMyqs();
   if (mine.length && (epochDay() + skip) % 2 === 0) return { q: mine[0].t, mq: mine[0].id, qby: mine[0].by };
   const tk = todayKey(), used = new Set(S.data.answers.filter(a => a.id !== tk && a.q).map(a => a.q));
-  let pool = ALL_QUESTIONS.filter(q => !used.has(q));
-  if (!pool.length) pool = ALL_QUESTIONS; // se acabaron todas: vuelven a salir
+  const all = allQuestions().length ? allQuestions() : BANK;
+  let pool = all.filter(q => !used.has(q));
+  if (!pool.length) pool = all; // se acabaron todas: vuelven a salir
   return { q: pool[(hash(epochDay()) + skip) % pool.length] };
 }
 // La de hoy: la guardada (si ya respondió alguien o la cambiaron) o la que toca
@@ -47,7 +56,7 @@ export function todayQuestion() {
   if (a?.q) return { q: a.q, mq: a.mq, qby: a.qby, again: a.again, skip: a.skip || 0 };
   return { ...pickQuestion(a?.skip || 0), skip: a?.skip || 0 };
 }
-const qFields = c => ({ q: c.q, ...(c.mq ? { mq: c.mq, qby: c.qby } : {}), ...(c.again ? { again: c.again } : {}) });
+export const qFields = c => ({ q: c.q, ...(c.mq ? { mq: c.mq, qby: c.qby } : {}), ...(c.again ? { again: c.again } : {}) });
 
 // Racha: días seguidos (hasta hoy o ayer) en que respondieron los dos
 export function qStreak() {
@@ -121,7 +130,7 @@ function cancelEditAnswer() { editing = false; refreshCard(); }
 function otherQuestion() {
   const a = todayAnswers();
   if (Object.keys(a?.answers || {}).length || (a?.skip || 0) >= 1) return toast('Hoy ya no se puede cambiar');
-  write(setDoc(ref('answers', todayKey()), { ...qFields(pickQuestion(1)), skip: 1 }, { merge: true }));
+  write(setDoc(ref('answers', todayKey()), { ...qFields(pickQuestion(1)), skip: 1 })); // sin respuestas: se reescribe entero
   toast('Les tocó otra 🔄');
 }
 function reactAnswer(e) {

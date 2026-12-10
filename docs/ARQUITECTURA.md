@@ -20,7 +20,8 @@ manifest.json   PWA (nombre, íconos, colores)
 | Archivo | Sección / función |
 |---|---|
 | `home.js` | Inicio: contador de días, tarjeta urgente, tarjeta **Hoy** (resumen de pendientes), ánimo, reto semanal, próximas fechas, rachas, "Pensando en ti" |
-| `pregunta.js` (+ `preguntas-data.js`) | **Pregunta del día** (1.42.0): cuál sale (`pickQuestion`: la de hace un año, una de las que se escriben ustedes en `myqs`, o una del banco sin responder), responder y editar 10 min, «Otra pregunta», reacciones, comentarios, «Anteriores» con buscar y favoritas, racha. Banco: `QUESTIONS` (data.js) + `MORE_QUESTIONS` |
+| `pregunta.js` (+ `preguntas-data.js`) | **Pregunta del día** (1.42.0): cuál sale (`pickQuestion`: la de hace un año, una de las que se escriben ustedes en `myqs`, o una del banco sin responder), responder y editar 10 min, «Otra pregunta», reacciones, comentarios, «Anteriores» con buscar y favoritas, racha. Banco: `QUESTIONS` (data.js) + `MORE_QUESTIONS`, menos las quitadas y más las agregadas en `myqs/_cfg` (`allQuestions()`) |
+| `admin-pregunta.js` | Administración → 💬 Pregunta (1.43.0, solo el dueño): la de hoy y de dónde salió, cambiarla, elegirla a mano o reiniciar el día; números; banco (buscar, quitar, agregar) |
 | `decide.js` (+ `data.js`) | ¿Qué hacemos?: listas con modos al azar / por turnos / match, y ruleta de ideas de citas |
 | `moments.js`, `daily.js` | Momentos (línea de tiempo con fotos, galería) y Foto del día (la de la pareja se revela al subir la tuya) |
 | `toque.js` | 💓 Toque (1.23.0): «Pensando en ti» con tipos (`TOQUES`: corazón, latido, abrazo, beso, te extraño), vibración y animación propias, «🔥 al mismo tiempo» si los dos mandan uno en menos de un minuto; lo que llega con la app abierta. La vibración del aviso en Android sale de la etiqueta `toque-<tipo>` en `sw.js` |
