@@ -830,6 +830,9 @@ body.xmas .xmas-hat { display: block; position: absolute; left: -11px; top: -2px
 /* Regalitos del adviento (advent-gifts.js) */
 .rg-day { flex: 0 0 40px; height: 40px; border-radius: 12px; background: var(--glass-2); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
 .rg-day b { font-size: 15px; } .rg-day small { font-size: 10px; color: var(--muted); text-transform: capitalize; }
+.rg-check { flex: 0 0 30px; height: 30px; border-radius: 9px; border: 2px solid var(--muted); background: transparent; color: #fff; font-weight: 800; font-size: 16px; padding: 0; cursor: pointer; }
+.rg-check.on { background: var(--g1); border-color: var(--g1); }
+.result-row .grow .rg-day { display: inline-flex; vertical-align: middle; margin-right: 6px; height: 34px; flex-basis: 34px; width: 34px; }
 .rg-st { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; white-space: nowrap; background: var(--glass-2); color: var(--muted); }
 .rg-st.comprado { background: rgba(56,189,248,.16); color: #0EA5E9; }
 .rg-st.envuelto { background: rgba(244,114,182,.18); color: #EC4899; }
