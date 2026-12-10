@@ -15,7 +15,8 @@ import { setDoc, arrayUnion, arrayRemove, deleteField } from 'https://www.gstati
 import { $, S, esc, icon, toast, openSheet, closeSheet, write, ref, newRef, uid, profile, partnerUid, partnerName, avatar, plural,
          today, todayKey, dayKey, epochDay, parseDate, fmtDate, softDelete, on, expose } from './core.js';
 import { QUESTIONS } from './data.js';
-import { MORE_QUESTIONS } from './preguntas-data.js';
+import { MORE_QUESTIONS, Q_TYPES, qType } from './preguntas-data.js';
+export { Q_TYPES, qType };
 import { notify, meForPartner } from './push.js';
 
 export const BANK = [...new Set([...QUESTIONS, ...MORE_QUESTIONS])];
@@ -48,7 +49,37 @@ export function pickQuestion(skip = 0) {
   const all = allQuestions().length ? allQuestions() : BANK;
   let pool = all.filter(q => !used.has(q));
   if (!pool.length) pool = all; // se acabaron todas: vuelven a salir
+  if (qLearnOn()) {
+    // Con «aprender qué les gusta»: cada pregunta pesa según su tipo (las de los tipos que más disfrutan salen más)
+    const w = typeWeights(), ws = pool.map(q => w[qType(q)] || 1), tot = ws.reduce((a, b) => a + b, 0);
+    let r = ((hash(epochDay()) + skip * 7919) % 100000) / 100000 * tot;
+    for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r < 0) return { q: pool[i] }; }
+  }
   return { q: pool[(hash(epochDay()) + skip) % pool.length] };
+}
+
+/* ---------- Qué tipos de pregunta les gustan (1.45.0) ----------
+   Sale de lo que ya respondieron (los mismos datos en los dos teléfonos, así los dos ven la misma pregunta): por cada día
+   con pregunta de un tipo, qué tan largo respondieron, si respondieron los dos, si reaccionaron y si comentaron; cada
+   «Otra pregunta» le resta a su tipo (answers.skipped). Se prende para los dos en Ajustes → 🧠 Lo que Futari sabe
+   (myqs/_cfg.learn). Las 60 preguntas de siempre (data.js) no tienen tipo y pesan 1. */
+export const qLearnOn = () => !!qCfg().learn;
+export function typeScores() {
+  const p = partnerUid(), sc = {}, n = {};
+  for (const a of S.data.answers) {
+    for (const s of a.skipped || []) { const t = qType(s); if (t) { sc[t] = (sc[t] || 0) - 1.5; n[t] = (n[t] || 0) + 1; } }
+    const t = qType(a.q), ans = Object.values(a.answers || {});
+    if (!t || !ans.length) continue;
+    const len = ans.reduce((s, x) => s + Math.min(300, (x.text || '').length), 0) / ans.length;
+    sc[t] = (sc[t] || 0) + len / 100 + (p && a.answers?.[uid()] && a.answers?.[p] ? 0.5 : 0) + Object.keys(a.react || {}).length * 0.6 + Math.min(3, (a.chat || []).length) * 0.4;
+    n[t] = (n[t] || 0) + 1;
+  }
+  // Promedio por tipo con un «previo» de 1 (dos días imaginarios) para no exagerar con pocos datos
+  return Object.fromEntries(Object.keys(Q_TYPES).map(t => [t, { n: n[t] || 0, avg: ((sc[t] || 0) + 2) / ((n[t] || 0) + 2) }]));
+}
+export function typeWeights() {
+  const s = typeScores(), avgs = Object.values(s).map(x => x.avg), mean = avgs.reduce((a, b) => a + b, 0) / avgs.length || 1;
+  return Object.fromEntries(Object.entries(s).map(([t, x]) => [t, Math.max(0.4, Math.min(2.5, x.avg / mean))]));
 }
 // La de hoy: la guardada (si ya respondió alguien o la cambiaron) o la que toca
 export function todayQuestion() {
@@ -130,7 +161,8 @@ function cancelEditAnswer() { editing = false; refreshCard(); }
 function otherQuestion() {
   const a = todayAnswers();
   if (Object.keys(a?.answers || {}).length || (a?.skip || 0) >= 1) return toast('Hoy ya no se puede cambiar');
-  write(setDoc(ref('answers', todayKey()), { ...qFields(pickQuestion(1)), skip: 1 })); // sin respuestas: se reescribe entero
+  // Sin respuestas: se reescribe entero. «skipped» guarda la que no les gustó (para aprender qué tipos no disfrutan)
+  write(setDoc(ref('answers', todayKey()), { ...qFields(pickQuestion(1)), skip: 1, skipped: [todayQuestion().q] }));
   toast('Les tocó otra 🔄');
 }
 function reactAnswer(e) {

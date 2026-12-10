@@ -8,6 +8,7 @@ import { menuOrder, hiddenInMore, sectionName, sectionIcon } from './menu.js';
 import { autoPrefs, usoReady, byUse, franja, FRANJAS } from './uso.js';
 import { MOODS, CHALLENGES } from './data.js';
 import { questionCard, todayAnswers } from './pregunta.js';
+import { tipsCard } from './aprende.js';
 import { itemsFor, nextEventDate, nextOccurrence, myVacationRow } from './calendar.js';
 import { couponsExpiring } from './love.js';
 import { alertItems, alertRow, bellButton } from './alerts.js';
@@ -221,7 +222,7 @@ function renderHome() {
   } else hero = counterCard();
   const up = upcoming().slice(0, 5);
   const cards = {
-    quick: quickCard, urgent: urgentCard, cravings: cravingsCard, lejos: lejosCard, sorpresa: sorpresaCard, liga: ligaCard, mejenga: mejengaCard, advent: adventCard, money: moneyCard, counter: () => hero, pet: petCard, snaps: snapsCard, guess: guessCard, week: weekCard, today: todayCard, memory: memoryCard, mood: moodCard, question: questionCard, challenge: challengeCard,
+    quick: quickCard, tips: tipsCard, urgent: urgentCard, cravings: cravingsCard, lejos: lejosCard, sorpresa: sorpresaCard, liga: ligaCard, mejenga: mejengaCard, advent: adventCard, money: moneyCard, counter: () => hero, pet: petCard, snaps: snapsCard, guess: guessCard, week: weekCard, today: todayCard, memory: memoryCard, mood: moodCard, question: questionCard, challenge: challengeCard,
     upcoming: () => `<div class="glass"><div class="row"><span class="label">${icon('cal')} Próximos momentos</span>
       <div class="row" style="gap:0"><button class="link" onclick="go('s-cal')">Calendario</button><button class="link" onclick="openFechas()">Fechas</button></div></div>
       <div style="margin-top:6px">${up.length ? up.map(m => `<div class="event"><div>${esc(m.label)}<div class="tiny muted">${fmtDate(m.date)}</div></div>
@@ -230,7 +231,7 @@ function renderHome() {
   // Orden y tarjetas visibles que eligió cada uno en Ajustes (si aún no configuran, sale la tarjeta de bienvenida igual).
   const all = homeLayout().filter(c => c.on || (c.id === 'counter' && !ready));
   const hidden = staleCards(all.map(c => c.id));
-  const layout = all.filter(c => !hidden.includes(c.id));
+  const layout = byTaps(all.filter(c => !hidden.includes(c.id)));
   const special = xmasGreeting(greetName() ? esc(greetName()) : ''); // Navidad y Año Nuevo (season.js)
   paint('s-home', `
     <div class="xmas-lights" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
@@ -251,7 +252,7 @@ function renderHome() {
    En este teléfono se anota la última vez que se tocó cada tarjeta (localStorage, nada se sube). Las tarjetas de
    AUTO_HIDE que no se tocan en STALE_DAYS se esconden y al final de Inicio queda «Mostrar» para traerlas de vuelta.
    Las de avisos (urgentes, antojos, Hoy) y el contador nunca se esconden solas. */
-const AUTO_HIDE = ['week', 'pet', 'snaps', 'money', 'memory', 'mood', 'question', 'guess', 'challenge', 'liga', 'upcoming'], STALE_DAYS = 21;
+const AUTO_HIDE = ['tips', 'week', 'pet', 'snaps', 'money', 'memory', 'mood', 'question', 'guess', 'challenge', 'liga', 'upcoming'], STALE_DAYS = 21;
 const cardUse = () => { try { return JSON.parse(localStorage.getItem('futari-hc-use')) || {}; } catch { return {}; } };
 const saveUse = u => { try { localStorage.setItem('futari-hc-use', JSON.stringify(u)); } catch {} };
 const cardName = id => (HOME_CARDS.find(c => c[0] === id)?.[1] || id).replace(/^\S+\s/, '').replace(/:.*$/, '').replace(/ \(.*\)$/, '');
@@ -264,7 +265,32 @@ function staleCards(ids) {
 document.addEventListener('click', e => {
   const c = e.target.closest?.('#s-home [data-card]'); if (!c) return;
   const u = cardUse(); u[c.dataset.card] = Date.now(); saveUse(u);
+  countTap(c.dataset.card);
 }, true);
+
+/* ---------- Inicio por lo que más toca cada uno (1.45.0, aprende.js) ----------
+   Cada toque en una tarjeta suma 1 (lo viejo vale la mitad cada 14 días), en «futari-hc-n-<uid>» (solo en el teléfono).
+   Con prefs.auto.home y 15 toques o más, las tarjetas se ordenan por eso; las de avisos (PINNED) siguen arriba en su orden. */
+const TAPS = () => 'futari-hc-n-' + uid(), HALF = 14 * 864e5;
+const tapsLoad = () => { try { return JSON.parse(localStorage.getItem(TAPS())) || {}; } catch { return {}; } };
+const fade = (x, now) => x ? x.v * Math.pow(0.5, (now - x.t) / HALF) : 0;
+function countTap(id) {
+  const d = tapsLoad(), now = Date.now();
+  d[id] = { v: fade(d[id], now) + 1, t: now }; d._n = (d._n || 0) + 1;
+  try { localStorage.setItem(TAPS(), JSON.stringify(d)); } catch {}
+}
+const PINNED = new Set(['urgent', 'cravings', 'lejos', 'sorpresa', 'mejenga', 'quick']);
+function byTaps(list) {
+  const d = tapsLoad(), now = Date.now();
+  if (!autoPrefs().home || (d._n || 0) < 15) return list;
+  const pin = list.filter(c => PINNED.has(c.id)), rest = list.filter(c => !PINNED.has(c.id));
+  return [...pin, ...rest.map((c, i) => [c, i]).sort((a, b) => fade(d[b[0].id], now) - fade(d[a[0].id], now) || a[1] - b[1]).map(x => x[0])];
+}
+// Las 3 tarjetas que más toca (para «Lo que Futari sabe»)
+export function topTapped(n = 3) {
+  const d = tapsLoad(), now = Date.now();
+  return Object.keys(d).filter(k => k !== '_n' && fade(d[k], now) >= 0.5).sort((a, b) => fade(d[b], now) - fade(d[a], now)).slice(0, n).map(cardName);
+}
 export function homeUnhide() { const u = cardUse(), now = Date.now(); for (const id of AUTO_HIDE) u[id] = now; saveUse(u); renderHome(); toast('Listo, volvieron todas las tarjetas'); }
 
 /* ---------- ⚡ Lo que más usas (1.41.0): accesos rápidos que se acomodan solos (uso.js) ----------
@@ -282,12 +308,16 @@ function quickCard() {
 }
 
 // Al volver a Inicio se refresca solo esta tarjeta (lo aprendido cambia sin que cambien los datos)
-screenHooks.push(id => { const c = id === 's-home' && document.querySelector('#s-home [data-card="quick"]'); if (c) c.innerHTML = quickCard(); });
+screenHooks.push(id => {
+  if (id !== 's-home') return;
+  const c = document.querySelector('#s-home [data-card="quick"]'); if (c) c.innerHTML = quickCard();
+  const t = document.querySelector('#s-home [data-card="tips"]'); if (t) t.innerHTML = tipsCard(); // recomendaciones (aprende.js)
+});
 
 /* ---------- Personalización de Inicio ---------- */
 // Tarjetas que vienen apagadas (las demás, al ser nuevas, salen visibles)
 export const HOME_OFF = new Set(['quick']);
-export const HOME_CARDS = [['quick', '⚡ Lo que más usas (accesos rápidos)'],['urgent', '🔴 Recordatorios urgentes'], ['cravings', '🚨 Antojos urgentes de tu pareja'], ['lejos', '🛫 Modo lejos (cuando uno se va unos días)'], ['sorpresa', '⚡ Momento sorpresa (sale a su hora)'], ['mejenga', '⚽ Mejenga (el día del partido, en vivo y el resultado)'], ['counter', '💞 Contador'], ['advent', '🎄 Calendario de adviento (noviembre y diciembre)'],['week', '📊 Resumen de la semana (domingo y lunes)'], ['pet', '🥚 Su mascota'], ['snaps', '📸 Historias'], ['money', '💸 Gastos: anotar rápido y presupuesto de la semana'], ['today', '📌 Hoy'], ['memory', '📸 Un día como hoy'],
+export const HOME_CARDS = [['quick', '⚡ Lo que más usas (accesos rápidos)'],['urgent', '🔴 Recordatorios urgentes'], ['cravings', '🚨 Antojos urgentes de tu pareja'], ['lejos', '🛫 Modo lejos (cuando uno se va unos días)'], ['sorpresa', '⚡ Momento sorpresa (sale a su hora)'], ['mejenga', '⚽ Mejenga (el día del partido, en vivo y el resultado)'], ['counter', '💞 Contador'], ['advent', '🎄 Calendario de adviento (noviembre y diciembre)'],['week', '📊 Resumen de la semana (domingo y lunes)'], ['pet', '🥚 Su mascota'], ['snaps', '📸 Historias'], ['money', '💸 Gastos: anotar rápido y presupuesto de la semana'], ['today', '📌 Hoy'], ['tips', '✨ Para ustedes (recomendaciones)'], ['memory', '📸 Un día como hoy'],
   ['mood', '🙂 ¿Cómo te sientes?'], ['question', '💬 Pregunta del día'], ['guess', '🔮 ¿Qué respondería tu pareja?'], ['challenge', '🏆 Reto de la semana'], ['liga', '🏆 Liga del mes'], ['upcoming', '🗓️ Próximos momentos']];
 // [{ id, on }] en el orden elegido; las tarjetas nuevas que no estén guardadas se agregan visibles, detrás de la
 // tarjeta que tienen antes en HOME_CARDS (por ejemplo, Historias queda debajo del contador).
@@ -336,6 +366,6 @@ setInterval(() => {
   const m = $('heroMin'); if (m) m.innerHTML = `<b>${mins % 60}</b>minutos`;
 }, 20000);
 
-on('vacations dates moments moods answers myqs challenges trips profiles events thinks notes coupons lists quiz daily reminders songs snaps activity pet guess cravings expenses money advent arrows bus fruta sorpresa diary liga mejengas', renderHome);
+on('vacations dates moments moods answers myqs places shows recipefav cooked challenges trips profiles events thinks notes coupons lists quiz daily reminders songs snaps activity pet guess cravings expenses money advent arrows bus fruta sorpresa diary liga mejengas', renderHome);
 window.rerenderHome = () => { if ($('s-home').classList.contains('active')) renderHome(); };
 expose({ homeUnhide, sendThink, openFechas, setMood, skipChallenge, doneChallenge });

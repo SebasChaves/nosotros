@@ -130,6 +130,17 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
   `sorpresa-<día>-<k>` desde el 2.º). La racha cuenta también `m2`/`m3` (`spDid`). Probado con `runSchedule(..., { dryRun })`
   contra el emulador. **Hay que pegarlo en Cloudflare**: con el Worker v20, los momentos extra salen en la app pero sin aviso.
 
+### Avisos a la hora de cada uno (v23, app 1.45.0)
+
+- Si alguien prende Ajustes → 🧠 Lo que Futari sabe → «Avisos a mi hora» (`prefs.learn.notif`), su teléfono guarda en
+  `profiles/<uid>.learn` = `{ am, pm, diary }` (minutos del día, de 15 en 15, calculados de a qué hora abre y deja la app).
+- El Worker revisa cada cuarto de hora (antes solo en punto) y manda a cada uno a su hora: **am** (8:00 si no) la casilla
+  del adviento, «Hoy es…» y los recordatorios sin hora; **pm** (20:00) la racha / mascota con hambre; **diary** (21:30)
+  el diario. «Mañana es…» (9:00), los planes sin hora (8:00) y lo demás siguen a hora fija.
+- Lecturas: cada 15 minutos lee la pareja, `push` y `profiles` (unas 500 al día), dentro del plan gratis.
+- Probado con `runSchedule(..., { dryRun: true })` contra el emulador (Ana con horas aprendidas, Beto con las de siempre).
+  **Hay que pegarlo en Cloudflare**; mientras tanto, todo sigue a las horas de siempre.
+
 ### Preguntas de ustedes (v22, app 1.42.0)
 
 - Solo suma `myqs` (preguntas que se escriben el uno al otro, ver pregunta.js) a `BACKUP_COLS`. Los avisos de la pregunta del

@@ -20,7 +20,7 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 22; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 23; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -437,8 +437,12 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
   const weekday = new Date(Date.UTC(...today.split('-').map((x, i) => i === 1 ? x - 1 : +x))).getUTCDay(); // 0 = domingo
 
   const db = await firestoreReader(env);
-  // Recordatorios de hoy que tocan en este minuto (los que no tienen hora, a las 8:00)
-  const due = (await db.query('reminders', 'date', today)).filter(r => !r.done && (r.time ? String(r.time).slice(0, 5) === hhmm : onTheHour && hour === TODAY_HOUR));
+  // v23: cada cuarto de hora se mira si a alguien le toca un aviso a «su hora» (aprende.js: profiles.learn = { am, pm, diary })
+  const quarter = Number(L.minute) % 15 === 0;
+  // Recordatorios de hoy que tocan en este minuto; los que no tienen hora, a la hora de la mañana de cada uno (8:00 si no)
+  const rems = await db.query('reminders', 'date', today);
+  const due = rems.filter(r => !r.done && r.time && String(r.time).slice(0, 5) === hhmm);
+  const dueAm = quarter ? rems.filter(r => !r.done && !r.time) : [];
   const moneyTime = weekday === 0 && hour === WEEK_HOUR && L.minute === '30';
   // Notas del frasco programadas para este minuto (love.js: showDay / showTime)
   const notesDue = (await db.query('notes', 'showDay', today)).filter(n => !n.readAt && String(n.showTime || '08:00').slice(0, 5) === hhmm);
@@ -461,8 +465,8 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
     calDue = kv ? plan.filter(p => p.m === 0) : plan;
   } else if (kv) calDue = (await kvJSON(env, calKey, [])).filter(p => p.m === Number(L.minute));
   // Momento sorpresa y diario (1.19.0)
-  const curMin = hour * 60 + Number(L.minute), spTime = [1, 2, 3].some(n => surpriseMins(today, n).includes(curMin)), diaryTime = hhmm === '21:30';
-  if (!due.length && !notesDue.length && !onTheHour && !moneyTime && !calDue.length && !spTime && !diaryTime) return [];
+  const curMin = hour * 60 + Number(L.minute), spTime = [1, 2, 3].some(n => surpriseMins(today, n).includes(curMin));
+  if (!due.length && !notesDue.length && !quarter && !moneyTime && !calDue.length && !spTime) return [];
   const couple = await db.get('');
   if (!couple) return [];
   const members = Object.keys(couple.members || {}).filter(u => (env.ALLOWED_UIDS || '').split(',').map(x => x.trim()).includes(u));
@@ -473,9 +477,13 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
   const nameFor = (to, who) => profiles.find(d => d.id === to)?.prefs?.partnerNick || couple.members[who]?.name || 'Tu pareja';
   const out = [];
   const add = (to, type, msg) => { if (subsOf(to).length && wants(to, type)) out.push({ to, type, ...msg }); };
+  // Horas de cada uno (v23, app 1.45.0): las aprendidas si prendió «Avisos a mi hora»; si no, las de siempre
+  const learnOf = u => { const p = profiles.find(d => d.id === u); return p?.prefs?.learn?.notif && p.learn ? p.learn : {}; };
+  const amOf = u => learnOf(u).am ?? TODAY_HOUR * 60, pmOf = u => learnOf(u).pm ?? STREAK_HOUR * 60, diaryOf = u => learnOf(u).diary ?? 21 * 60 + 30;
+  const amNow = u => curMin === amOf(u);
 
-  // 1. Racha en peligro / mascota con hambre
-  if (onTheHour && hour === STREAK_HOUR && members.length === 2) {
+  // 1. Racha en peligro / mascota con hambre (a la hora de la noche de cada uno)
+  if (members.length === 2 && members.some(u => curMin === pmOf(u))) {
     // Los docs de cada día tienen como id la fecha: se piden por bloques de 30 días hacia atrás mientras siga la racha
     const COLS = ['moods', 'answers', 'thinks', 'daily', 'activity', 'sorpresa', 'diary'], days = {};
     const load = async keys => {
@@ -495,7 +503,7 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
     const species = { '🐱': 'gatito', '🐶': 'perrito', '🐰': 'conejito', '🦊': 'zorrito', '🐼': 'panda', '🐧': 'pingüino', '🐻': 'osito', '🐨': 'koala', '🐹': 'hámster', '🦦': 'nutria' };
     const petName = pet ? (!pet.hatchedAt ? 'El huevo' : pet.name || `Su ${species[pet.species] || 'mascota'}`) : '';
     for (const u of members) {
-      if (did(today, u)) continue;
+      if (curMin !== pmOf(u) || did(today, u)) continue;
       const other = members.find(x => x !== u), otherDid = did(today, other);
       if (!streak && !pet) continue; // no hay nada en juego
       const title = pet ? `${pet.hatchedAt ? pet.species : '🥚'} ${petName} tiene hambre` : `🔥 Su racha de ${streak} ${streak === 1 ? 'día' : 'días'} se acaba hoy`;
@@ -510,6 +518,10 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
   for (const r of due) {
     const to = !r.for || r.for === 'ambos' ? members : members.filter(u => u === r.for);
     for (const u of to) add(u, 'reminders', { title: `${r.urgent ? '🔴' : '🔔'} ${r.text}`, body: [r.time, r.note].filter(Boolean).join(' · ') || 'Recordatorio de hoy', url: './?open=reminders', tag: 'rem-' + r.id });
+  }
+  for (const r of dueAm) {
+    const to = (!r.for || r.for === 'ambos' ? members : members.filter(u => u === r.for)).filter(amNow);
+    for (const u of to) add(u, 'reminders', { title: `${r.urgent ? '🔴' : '🔔'} ${r.text}`, body: r.note || 'Recordatorio de hoy', url: './?open=reminders', tag: 'rem-' + r.id });
   }
 
   // 2a. Planes del calendario: a quien es el plan (los dos, o solo uno)
@@ -536,9 +548,9 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
     }
   }
 
-  // 3. Fechas especiales, aniversarios y mesiversarios: hoy (8:00) y mañana (9:00)
-  if (onTheHour && (hour === TODAY_HOUR || hour === TOMORROW_HOUR)) {
-    const day = hour === TODAY_HOUR ? today : tomorrow, word = hour === TODAY_HOUR ? 'Hoy' : 'Mañana';
+  // 3. Fechas especiales, aniversarios y mesiversarios: hoy (a la hora de la mañana de cada uno, 8:00 si no) y mañana (9:00)
+  const dateRuns = [...(members.some(amNow) ? [[today, 'Hoy', members.filter(amNow)]] : []), ...(onTheHour && hour === TOMORROW_HOUR ? [[tomorrow, 'Mañana', members]] : [])];
+  for (const [day, word, toList] of dateRuns) {
     const [y, m, d] = day.split('-').map(Number);
     const items = [];
     for (const f of await db.list('dates')) {
@@ -556,14 +568,14 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
       const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
       if (months > 0 && Math.min(sd, lastDay) === d) items.push(months % 12 === 0 ? `💍 su aniversario #${months / 12}` : `🗓️ su mesiversario #${months}`);
     }
-    for (const it of items) for (const u of members) add(u, 'dates', { title: `${word} es ${it}`, body: word === 'Mañana' ? '¿Ya tienen algo preparado? 💝' : '¡Que sea un gran día! 🎉', url: './?open=cal', tag: `date-${day}-${it}`.slice(0, 60) });
+    for (const it of items) for (const u of toList) add(u, 'dates', { title: `${word} es ${it}`, body: word === 'Mañana' ? '¿Ya tienen algo preparado? 💝' : '¡Que sea un gran día! 🎉', url: './?open=cal', tag: `date-${day}-${it}`.slice(0, 60) });
   }
 
   // 3b. Calendario de adviento (advent.js): del 1 al 24 de diciembre a las 8:00, la casilla del día. Si la pareja la llenó
   // (advent/f-<año>-<uid de la pareja>-<dd>) se dice que hay algo de ella, sin decir qué.
-  if (onTheHour && hour === TODAY_HOUR && L.month === '12' && Number(L.day) <= 24 && members.length === 2) {
+  if (members.some(amNow) && L.month === '12' && Number(L.day) <= 24 && members.length === 2) {
     const dd = L.day, fills = await db.getMany(members.map(u => `advent/f-${L.year}-${u}-${dd}`));
-    for (const u of members) {
+    for (const u of members.filter(amNow)) {
       const other = members.find(x => x !== u), mine = fills[`advent/f-${L.year}-${other}-${dd}`];
       add(u, 'advent', { title: `🎄 Tu casilla ${Number(dd)} está lista`, body: mine ? `${nameFor(u, other)} te dejó algo adentro 💝` : 'Ábrela en Futari 🎁', url: './?open=advent', tag: `advent-${today}` });
     }
@@ -575,10 +587,10 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
   if (spTime && spI >= 0 && members.length === 2) {
     for (const u of members) add(u, 'sorpresa', { title: spN > 1 ? `⚡ ¡Momento sorpresa ${spI + 1} de ${spN}!` : '⚡ ¡Momento sorpresa!', body: 'Tienen 10 minutos: foto de lo que estás haciendo ahora mismo 📸', url: './?open=sorpresa', tag: `sorpresa-${today}${spI ? '-' + (spI + 1) : ''}` });
   }
-  // 3d. Diario de los dos (diary.js, 1.19.0): a las 21:30, a quien todavía no escribió su línea de hoy
-  if (diaryTime && members.length === 2) {
+  // 3d. Diario de los dos (diary.js, 1.19.0): a las 21:30 (o a la hora de cada uno), a quien todavía no escribió su línea de hoy
+  if (members.length === 2 && members.some(u => curMin === diaryOf(u))) {
     const d = (await db.getMany([`diary/${today}`]))[`diary/${today}`] || {};
-    for (const u of members) if (!d[u]) {
+    for (const u of members) if (!d[u] && curMin === diaryOf(u)) {
       const other = members.find(x => x !== u);
       add(u, 'diary', { title: '📖 ¿Cómo estuvo tu día?', body: d[other] ? `${nameFor(u, other)} ya escribió: escribe tu línea para leerla` : 'Escribe tu línea en el diario de los dos', url: './?open=diary', tag: `diary-${today}` });
     }
