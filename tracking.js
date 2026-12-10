@@ -232,6 +232,8 @@ function diff(before, after) {
   }
   return f;
 }
+// Preguntas que uno le escribe al otro (pregunta.js): son sorpresa, así que la bitácora no guarda su texto
+const SECRET = new Set(['myqs']);
 const titleOf = d => { const t = [d?.title, d?.name, d?.text, d?.t, d?.note, d?.q].find(v => typeof v === 'string' && v.trim()); return t ? short(t.trim()) : ''; };
 const dev = () => { const d = device(); return { d: d.model || d.os, v: d.app }; };
 function addAct(name, id, o, extra) {
@@ -259,7 +261,8 @@ export function logActions(name, snap) {
     if (data) prev[k] = data;
     // la primera foto es la carga; lo de la pareja no se anota aquí (lo anota su teléfono)
     if (first || !S.me || NO_ACTS.has(name) || ch.type === 'removed' || !ch.doc.metadata.hasPendingWrites) continue;
-    if (ch.type === 'added' && !before) { addAct(name, id, 'a', { t: titleOf(data) }); continue; }
+    if (ch.type === 'added' && !before) { addAct(name, id, 'a', { t: SECRET.has(name) ? '' : titleOf(data) }); continue; }
+    if (SECRET.has(name)) continue;
     const f = diff(before, data);
     if (!f.length) continue;
     const auto = AUTO[name] && f.every(x => AUTO[name].test(x.p)) ? 1 : 0;
@@ -268,8 +271,9 @@ export function logActions(name, snap) {
 }
 logHooks.deleted = (name, id, undone) => {
   if (!S.me || NO_ACTS.has(name)) return;
-  if (!undone) { addAct(name, id, 'd', { t: titleOf(prev[`${name}/${id}`]) }); return; }
-  addAct(name, id, 'u', { t: titleOf(prev[`${name}/${id}`]) });
+  const t = SECRET.has(name) ? '' : titleOf(prev[`${name}/${id}`]);
+  if (!undone) { addAct(name, id, 'd', { t }); return; }
+  addAct(name, id, 'u', { t });
 };
 function actionsWrite() {
   if (!S.me || (!acts.length && !stepsQ.length)) return [];

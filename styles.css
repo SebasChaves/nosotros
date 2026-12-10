@@ -219,6 +219,25 @@ body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5F
 .q { font-size: 16px; font-weight: 600; line-height: 1.4; margin: 8px 0 12px; text-wrap: balance; }
 .answer { background: var(--field); border-radius: 14px; padding: 10px 12px; margin-top: 8px; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
 .answer b { display: block; font-size: 11.5px; color: var(--g2); margin-bottom: 3px; }
+/* Pregunta del día (1.42.0): etiqueta, reacciones, comentarios, hace un año y anteriores */
+.answer { position: relative; }
+.q-tag { margin: 6px 0 -4px; font-size: 12px; font-weight: 600; color: var(--g2); }
+.q-react { position: absolute; top: -8px; right: -4px; font-size: 18px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+.q-reacts { display: flex; gap: 6px; margin-top: 8px; }
+.q-reacts button { flex: 1; border: 1px solid var(--line); background: var(--soft); border-radius: 12px; padding: 6px 0; font-size: 18px; cursor: pointer; transition: transform .15s; }
+.q-reacts button.on { border-color: var(--g2); background: color-mix(in srgb, var(--g2) 22%, transparent); transform: scale(1.06); }
+.q-chat { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.q-msg { align-self: flex-start; max-width: 85%; background: var(--soft); border-radius: 14px 14px 14px 4px; padding: 7px 10px; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; }
+.q-msg.me { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--g2) 18%, var(--soft)); }
+.q-msg b { font-size: 11px; color: var(--g2); margin-right: 4px; }
+.q-send { display: flex; gap: 8px; align-items: center; }
+.q-send input { flex: 1; min-width: 0; }
+.q-old { margin-top: 10px; padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--line); display: flex; flex-direction: column; gap: 4px; }
+.q-ask { display: block; margin: 12px auto 0; }
+.q-past { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.q-past:last-child { border-bottom: 0; }
+.q-star { border: 0; background: none; font-size: 20px; color: var(--muted); cursor: pointer; padding: 0 4px; line-height: 1; }
+.q-star.on { color: #F5B700; }
 .event { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .event:first-child { border-top: 0; }
 .when { color: var(--g2); font-weight: 700; font-size: 12.5px; white-space: nowrap; }

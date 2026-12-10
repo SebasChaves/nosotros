@@ -6,7 +6,8 @@ import {
   nameOf, partnerUid, partnerName, myName, plural, uid, avatar, ask, celebrate, pbadge, inBar, screenHooks } from './core.js';
 import { menuOrder, hiddenInMore, sectionName, sectionIcon } from './menu.js';
 import { autoPrefs, usoReady, byUse, franja, FRANJAS } from './uso.js';
-import { QUESTIONS, MOODS, CHALLENGES } from './data.js';
+import { MOODS, CHALLENGES } from './data.js';
+import { questionCard, todayAnswers } from './pregunta.js';
 import { itemsFor, nextEventDate, nextOccurrence, myVacationRow } from './calendar.js';
 import { couponsExpiring } from './love.js';
 import { alertItems, alertRow, bellButton } from './alerts.js';
@@ -153,41 +154,7 @@ function openFechas() {
   </div>`);
 }
 
-/* ---------- Pregunta del día ---------- */
-export const todayQuestion = () => QUESTIONS[epochDay() % QUESTIONS.length];
-export const todayAnswers = () => S.data.answers.find(a => a.id === todayKey());
-function questionCard() {
-  const ans = todayAnswers(), q = ans?.q || todayQuestion();
-  const p = partnerUid(), pn = esc(partnerName());
-  const mine = ans?.answers?.[uid()], theirs = p && ans?.answers?.[p];
-  let body;
-  if (!mine) {
-    body = `<textarea id="answerText" maxlength="500" placeholder="Tu respuesta…" style="min-height:70px" aria-label="Tu respuesta"></textarea>
-      <button class="btn" style="margin-top:10px" onclick="answerQuestion()">Responder</button>
-      <p class="small muted" style="margin:10px 0 0">${theirs ? `${icon('lock')} ${pn} ya respondió. Responde para ver su respuesta.` : `${pn} aún no responde.`}</p>`;
-  } else {
-    body = `<div class="answer"><b class="who">${avatar(uid(), 22)}Tú</b>${esc(mine.text)}</div>` +
-      (theirs ? `<div class="answer"><b class="who">${avatar(p, 22)}${pn}</b>${esc(theirs.text)}</div>` : `<p class="small muted" style="margin:10px 0 0">Esperando la respuesta de ${pn}…</p>`);
-  }
-  return `<div class="glass"><div class="row"><span class="label">${icon('chat')} Pregunta del día</span>
-    <button class="link" onclick="openAnswers()">Anteriores</button></div><div class="q">${esc(q)}</div>${body}</div>`;
-}
-function answerQuestion() {
-  const text = $('answerText').value.trim();
-  if (!text) return toast('Escribe tu respuesta');
-  write(setDoc(ref('answers', todayKey()), { q: todayAnswers()?.q || todayQuestion(), answers: { [uid()]: { text, at: Date.now() } } }, { merge: true }));
-  $('answerText').value = '';
-}
-function openAnswers() {
-  const p = partnerUid(), pn = esc(partnerName());
-  const past = S.data.answers.filter(a => a.id !== todayKey() && a.answers?.[uid()]).sort((a, b) => b.id.localeCompare(a.id));
-  openSheet(`<div class="stack"><h2>Respuestas anteriores</h2>${past.length ? past.map(a => `
-    <div><div class="tiny muted">${fmtDate(parseDate(a.id))}</div><div style="font-weight:600;margin:4px 0">${esc(a.q)}</div>
-    <div class="answer"><b>Tú</b>${esc(a.answers[uid()].text)}</div>
-    ${p && a.answers[p] ? `<div class="answer"><b>${pn}</b>${esc(a.answers[p].text)}</div>` : `<p class="small muted">${pn} no respondió</p>`}</div>`).join('')
-    : '<p class="empty">Aquí aparecerán las preguntas que ya respondiste.</p>'}
-    <button class="btn ghost" onclick="closeSheet()">Cerrar</button></div>`);
-}
+/* ---------- Pregunta del día: pregunta.js ---------- */
 
 /* ---------- Ánimo del día ---------- */
 function moodCard() {
@@ -369,6 +336,6 @@ setInterval(() => {
   const m = $('heroMin'); if (m) m.innerHTML = `<b>${mins % 60}</b>minutos`;
 }, 20000);
 
-on('vacations dates moments moods answers challenges trips profiles events thinks notes coupons lists quiz daily reminders songs snaps activity pet guess cravings expenses money advent arrows bus fruta sorpresa diary liga mejengas', renderHome);
+on('vacations dates moments moods answers myqs challenges trips profiles events thinks notes coupons lists quiz daily reminders songs snaps activity pet guess cravings expenses money advent arrows bus fruta sorpresa diary liga mejengas', renderHome);
 window.rerenderHome = () => { if ($('s-home').classList.contains('active')) renderHome(); };
-expose({ homeUnhide, sendThink, openFechas, answerQuestion, openAnswers, setMood, skipChallenge, doneChallenge });
+expose({ homeUnhide, sendThink, openFechas, setMood, skipChallenge, doneChallenge });

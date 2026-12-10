@@ -6,7 +6,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 // Versión de la guía: si alguien ya vio una anterior, le sale una vez «Lo nuevo» (NEW_STEPS) en vez de la completa.
-const TOUR_VERSION = 29;
+const TOUR_VERSION = 30;
 const PET = { screen: 's-home', tab: 'home', emoji: '🐣', title: 'Su mascota',
   text: 'Adopten un huevo en Inicio. Come cada día que <b>los dos</b> hacen algo en Futari:', list: ['Nace a los 3 días y crece hasta leyenda 👑', 'Si un día no come se pone triste, pero no pierde lo que creció', 'Ganan monedas 🪙 para comprarle ropa y detalles', '4 juegos para competir por el récord'] };
 const SNAPS = { screen: 's-home', tab: 'home', emoji: '📸', title: 'Historias',
@@ -75,6 +75,8 @@ const PET2 = { screen: 's-pet', emoji: '🐾', title: 'Su mascota se renovó',
   text: 'Tiene dibujo nuevo y ahora la cuidan ustedes:', list: ['🍖 Denle de comer desde su despensa (cada semana tiene una favorita)', '🤲 Pásenle el dedo encima para acariciarla', '💌 Lleva recados entre ustedes', '🎒 Sáquenla de paseo: vuelve con postales, stickers y cosas raras', '🏠 Decoren su casita (más de 70 cosas) y cumplan las misiones del día'] };
 const DISFRAZ = { screen: 's-pet', emoji: '🦖', title: 'Disfraces',
   text: 'En la tienda de su mascota → <b>Ropa → Disfraz</b>:', list: ['Con un disfraz parece otro animal: los 10 de siempre, unicornio y dinosaurio', 'La ropa se le sigue viendo encima', 'Se quita cuando quieran desde la Casita'] };
+const PREGUNTA = { screen: 's-home', emoji: '💬', title: 'La pregunta del día creció',
+  text: 'En Inicio, en la pregunta del día:', list: ['📚 Casi 300 preguntas: ya no se repiten hasta que respondan todas', '😂 Reaccionen a la respuesta del otro y coméntenla', '✍️ «Hazle una pregunta»: escríbanse preguntas; le saldrán al otro como pregunta del día', '🔄 «Otra pregunta» si no les gusta la de hoy', '🕰️ Al año, la misma pregunta vuelve con lo que dijeron aquella vez', '★ En «Anteriores» pueden buscar y guardar favoritas'] };
 const AUTO = { screen: 's-settings', emoji: '✨', title: 'Futari se acomoda a ti',
   text: 'En Ajustes → <b>Tu menú → Se acomoda solo</b> (viene apagado):', list: ['📋 «Más» puede ordenarse solo por lo que más abres', '⚡ Una tarjeta en Inicio con accesos rápidos a lo que más usas', '🕐 Y que cambien según la hora: de mañana, de tarde y de noche', '🔒 Lo aprende tu teléfono y no se sube a ningún lado', '⚙️ Además, Ajustes ahora está por apartados: menos scroll'] };
 const AIRBNB = { screen: 's-trips', emoji: '🏨', title: 'Agregar su Airbnb es más fácil',
@@ -124,7 +126,7 @@ const STEPS = () => [
 ];
 // Solo lo nuevo, para quien ya conocía la app
 // Lo nuevo de cada versión de la guía; a quien se saltó varias le salen todas las que no vio
-const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO] };
+const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA] };
 // Pasos con gate (secciones que no todos ven todavía): salen cuando la persona ya ve la sección y no lo ha visto
 // (prefs.tourGates.<gate>), sin importar la versión. Los demás, por versión.
 const gateSeen = g => !!profile(uid()).prefs?.tourGates?.[g];

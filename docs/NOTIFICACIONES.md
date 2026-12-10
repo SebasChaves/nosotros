@@ -129,6 +129,12 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
   base); solo entonces lee la pareja y manda «⚡ ¡Momento sorpresa 2 de 3!» si de verdad es uno de los de hoy (etiqueta
   `sorpresa-<día>-<k>` desde el 2.º). La racha cuenta también `m2`/`m3` (`spDid`). Probado con `runSchedule(..., { dryRun })`
   contra el emulador. **Hay que pegarlo en Cloudflare**: con el Worker v20, los momentos extra salen en la app pero sin aviso.
+
+### Preguntas de ustedes (v22, app 1.42.0)
+
+- Solo suma `myqs` (preguntas que se escriben el uno al otro, ver pregunta.js) a `BACKUP_COLS`. Los avisos de la pregunta del
+  día (tipo `question`: respondió, reaccionó, comentó) los manda la app con `/notify`, no el Worker. **Hay que pegarlo en
+  Cloudflare**; mientras tanto, todo funciona igual pero las preguntas escritas no entran al respaldo de cada noche.
 - **Diario:** a las 21:30 lee `diary/<hoy>` (1 lectura) y le avisa a quien no escribió (tipo `diary`, `?open=diary`).
 - La racha del Worker (20:00) también cuenta `sorpresa` y `diary`, como `didSomething` de home.js.
 - `BACKUP_COLS` suma `sorpresa`, `diary` y `liga`.
