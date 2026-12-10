@@ -8,13 +8,21 @@
 import { setDoc, arrayUnion, arrayRemove, deleteField } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, esc, expose, toast, write, ref, ask, plural, uid, partnerUid, nameOf, todayKey, openSheet, closeSheet } from './core.js';
 import { BANK, qCfg, allQuestions, pickQuestion, todayQuestion, todayAnswers, qStreak, pendingMyqs, qFields } from './pregunta.js';
+import { guessAdminHTML } from './admin-guess.js';
 
 const hhmm = t => new Date(t).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
 const people = () => [uid(), partnerUid()].filter(Boolean);
 const origin = (c, a) => a?.manual ? '✏️ Puesta a mano desde aquí' : c.qby ? `✍️ Pregunta de ustedes, la escribió ${esc(nameOf(c.qby))}` : c.again ? '🕰️ Se repite de hace un año' : c.skip ? `🔄 Del banco (cambiada ${plural(c.skip, 'vez', 'veces')})` : '📚 Del banco';
-let bankSearch = '', bankShow = 'todas';
+let bankSearch = '', bankShow = 'todas', sub = 'dia';
 
+// Dos partes: la pregunta del día (aquí) y «¿Qué respondería?» (admin-guess.js, 1.44.0)
 export function preguntaHTML() {
+  return `<div class="seg"><button class="${sub === 'dia' ? 'on' : ''}" onclick="aqSub('dia')">💬 Pregunta del día</button><button class="${sub === 'guess' ? 'on' : ''}" onclick="aqSub('guess')">🔮 ¿Qué respondería?</button></div>
+    ${sub === 'guess' ? guessAdminHTML() : dayHTML()}`;
+}
+function aqSub(k) { sub = k; window.admRender?.(); }
+
+function dayHTML() {
   const c = todayQuestion(), a = todayAnswers(), p = partnerUid(), ans = a?.answers || {}, anyone = Object.keys(ans).length;
   const used = new Set(S.data.answers.filter(x => x.q).map(x => x.q)), all = allQuestions(), left = all.filter(q => !used.has(q)).length;
   const both = S.data.answers.filter(x => p && x.answers?.[uid()] && x.answers?.[p]);
@@ -122,4 +130,4 @@ function aqToggle(k) {
 function aqSearch(v) { bankSearch = v; const el = $('aqList'); if (el) el.innerHTML = bankList(); }
 function aqShow(k) { bankShow = k; rerender(); }
 
-expose({ aqOther, aqReset, aqPick, aqHand, aqUse, aqAdd, aqDelAdd, aqToggle, aqSearch, aqShow });
+expose({ aqSub, aqOther, aqReset, aqPick, aqHand, aqUse, aqAdd, aqDelAdd, aqToggle, aqSearch, aqShow });

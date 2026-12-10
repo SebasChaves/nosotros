@@ -35,7 +35,7 @@ export const todayAnswers = () => S.data.answers.find(a => a.id === todayKey());
 const yearAgoKey = () => { const d = today(); d.setFullYear(d.getFullYear() - 1); return dayKey(d); };
 export const usedMq = () => new Set(S.data.answers.map(a => a.mq).filter(Boolean));
 // Preguntas de ustedes que todavía no salen (la más vieja primero)
-export const pendingMyqs = () => { const used = usedMq(); return (S.data.myqs || []).filter(x => x.t && !used.has(x.id)).sort((a, b) => (a.at || 0) - (b.at || 0)); };
+export const pendingMyqs = () => { const used = usedMq(); return (S.data.myqs || []).filter(x => x.t && !x.kind && !used.has(x.id)).sort((a, b) => (a.at || 0) - (b.at || 0)); };
 
 export function pickQuestion(skip = 0) {
   if (!skip) {
@@ -191,7 +191,7 @@ function favAnswer(id, btn) {
    los dos. Se sabe que ya salió porque algún "answers" tiene mq = su id. La pareja no las ve antes (tampoco el texto en la
    bitácora de Administración: tracking.js no lo anota). */
 function openMyQs() {
-  const pn = esc(partnerName()), used = usedMq(), mine = (S.data.myqs || []).filter(x => x.by === uid());
+  const pn = esc(partnerName()), used = usedMq(), mine = (S.data.myqs || []).filter(x => x.by === uid() && !x.kind);
   const pending = mine.filter(x => !used.has(x.id)).sort((a, b) => (a.at || 0) - (b.at || 0)), done = mine.length - pending.length;
   openSheet(`<div class="stack"><h2>✍️ Pregúntale a ${pn}</h2>
     <p class="small muted" style="margin:0">Escribe preguntas para ${pn}. Le van saliendo como pregunta del día (un día sí y otro no, como mucho) y responden los dos. ${pn} no las ve antes.</p>

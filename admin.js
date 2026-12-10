@@ -592,7 +592,7 @@ function admRange(n) { range = n; load(); }
 window.admRender = () => { if ($('s-admin')?.classList.contains('active')) render(); };
 on('fruta arrows bus liga', () => { if (tab === 'juegos' && $('s-admin')?.classList.contains('active')) render(); });
 on('pet', () => { if (tab === 'mascota' && $('s-admin')?.classList.contains('active')) render(); });
-on('answers myqs', () => { if (tab === 'pregunta' && $('s-admin')?.classList.contains('active') && !document.activeElement?.matches?.('#aqNew, #aqSearch')) render(); });
+on('answers myqs guess', () => { if (tab === 'pregunta' && $('s-admin')?.classList.contains('active') && !document.activeElement?.matches?.('#aqNew, #aqSearch, #agSearch, [id^="agNew"]')) render(); });
 function admTab(t) { tab = t; render(); window.scrollTo?.(0, 0); if (t === 'bitacoras') load(); }
 window.admRender = () => { if ($('s-admin')?.classList.contains('active')) render(); }; // repinta sin subir (admin-pregunta.js)
 function admSub(s) { sub = s; logMore = 60; render(); }
