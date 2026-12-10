@@ -6,6 +6,7 @@ import { dailyHTML, myDailyDone, partnerDailyDone } from './daily.js';
 import { sorpresaAlbumHTML } from './sorpresa.js';
 import { snapsHTML, unseenSnaps, newChats } from './snaps.js';
 import { placeField, initPlace, getPlace, placeFromPhoto } from './location.js';
+import { songChip, songOptions } from './music.js';
 
 let tab = 'timeline', mq = '', my = '';
 const normT = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -35,6 +36,7 @@ function render() {
     html += `<div class="glass moment">${m.hasPhoto ? `<img data-thumb="${m.id}" alt="${esc(m.title)}" onclick="viewPhoto(this)">` : ''}
       <div class="body"><div class="title">${esc(m.title)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}
       ${m.place ? `<button class="link place-link" onclick="showOnMap(${m.place.lat},${m.place.lng})">📍 ${esc(m.place.name)}</button>` : ''}
+      ${m.song ? songChip(m.song) : ''}
       <div class="row" style="margin-top:8px"><span class="tiny muted">${fmtDate(parseDate(m.date))} · ${esc(nameOf(m.by))}</span>
       <span class="row" style="gap:2px"><button class="del" aria-label="Editar momento" onclick="openMoment('${m.id}')">${icon('edit')}</button>
       <button class="del" aria-label="Borrar momento" onclick="delMoment('${m.id}')">${icon('trash')}</button></span></div></div></div>`;
@@ -60,6 +62,7 @@ function openMoment(id) {
     <div><label class="f" for="momentDate">Fecha</label><input type="date" id="momentDate" data-fresh value="${m?.date || todayKey()}"></div>
     ${placeField('momPlace')}
     <div><label class="f" for="momentNote">Nota (opcional)</label><textarea id="momentNote" data-fresh maxlength="600" placeholder="Lo que no quieren olvidar…">${esc(m?.note || '')}</textarea></div>
+    ${S.data.songs.length ? `<div><label class="f" for="momentSong">🎵 Su canción de este momento (opcional)</label><select id="momentSong">${songOptions(m?.song)}</select></div>` : ''}
     <button class="btn" id="momentSave" onclick="saveMoment()">${m ? 'Guardar cambios' : 'Guardar momento'}</button></div>`);
   initPlace('momPlace', m?.place || null);
   if (m?.hasPhoto) loadPhotos($('photoPick'));
@@ -90,7 +93,7 @@ async function saveMoment() {
     if (thumb) { batch.set(ref('photos', thumbId(r.id)), { data: thumb }); cachePhoto(thumbId(r.id), thumb); }
     else if (old?.hasPhoto) batch.delete(ref('photos', thumbId(r.id))); // se vuelve a crear de la foto nueva al verla
   }
-  const fields = { title, date, note: $('momentNote').value.trim(), hasPhoto: !!pendingPhoto || !!old?.hasPhoto, place: getPlace('momPlace') };
+  const fields = { title, date, note: $('momentNote').value.trim(), hasPhoto: !!pendingPhoto || !!old?.hasPhoto, place: getPlace('momPlace'), ...($('momentSong') ? { song: $('momentSong').value || null } : {}) };
   if (old) batch.update(r, { ...fields, editedAt: Date.now() });
   else batch.set(r, { ...fields, by: uid(), createdAt: Date.now() });
   write(batch.commit());

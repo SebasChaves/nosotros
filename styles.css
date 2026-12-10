@@ -282,6 +282,13 @@ body[data-theme="dark"] .hub-st.todo { color: #FFC56B; }
 .car::-webkit-scrollbar { display: none; }
 .car-slide { flex: 0 0 86%; scroll-snap-align: start; min-width: 0; display: flex; }
 .car-slide > .glass { flex: 1; margin: 0; }
+/* Canciones (1.48.0): barrita de lo que suena, botón de canción en Momentos y Viajes, juego */
+.song-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.song-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 8px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--soft); color: var(--text); font-size: 13px; cursor: pointer; }
+.song-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-chip i { font-style: normal; font-size: 11px; color: var(--g2); }
+.song-chip.on { border-color: var(--g2); background: color-mix(in srgb, var(--g2) 15%, transparent); }
+.guess-opts .chip.bad { border-color: #FF5C8A; background: color-mix(in srgb, #FF5C8A 18%, transparent); }
 /* Lo que Futari aprende (1.45.0): recomendaciones y barras de tipos de pregunta */
 .tip { display: flex; align-items: center; gap: 10px; }
 .tip .e { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); font-size: 18px; flex: none; }

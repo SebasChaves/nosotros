@@ -11,6 +11,7 @@ import { dreamsHTML, afterDreams, dreamsPending } from './trips-dreams.js';
 import { backBar } from './lists.js';
 import { parseAmount, catOf } from './money.js';
 import { renderStays, renderFlights } from './booking.js';
+import { songChip, songOptions } from './music.js';
 
 // Opciones que guardó tu pareja y que tú aún no votas
 const pendingVotes = (t, k) => { const n = (t[k] || []).filter(o => o.votes?.[uid()] === undefined).length; return n ? `<b class="dot">${n}</b>` : ''; };
@@ -61,6 +62,7 @@ function tripForm(t = {}) {
     <div class="grid2"><div><label class="f" for="tGuests">Personas</label><input id="tGuests" type="number" min="1" max="16" inputmode="numeric" value="${esc(t.guests || 2)}"></div>
       <div><label class="f" for="tBudget">Presupuesto</label><input id="tBudget" inputmode="decimal" placeholder="Opcional" value="${t.budget ? esc(t.budget) : ''}"></div></div>
     <div><label class="f" for="tCur">Moneda del destino</label><select id="tCur">${CURRENCIES.map(([k, l]) => `<option value="${k}" ${(t.currency || S.settings.currency || 'USD') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+    ${S.data.songs.length ? `<div><label class="f" for="tSong">🎵 La canción de este viaje (opcional)</label><select id="tSong">${songOptions(t.song)}</select></div>` : ''}
     ${!t.goalId ? `<label class="check"><input type="checkbox" id="tGoal" ${editing ? '' : 'checked'}> 🐷 Abrir una alcancía para este viaje (meta = presupuesto)</label>` : ''}
     <span class="label" style="margin-top:6px">Para buscar vuelos (opcional)</span>
     <input id="tOrigin" placeholder="Salen desde (ej. San José)" maxlength="60" aria-label="Ciudad de salida" value="${esc(t.origin || '')}">
@@ -81,7 +83,7 @@ function saveTrip() {
   const code = v => v.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
   const fields = { name, dest: $('tDest').value.trim(), start, end, budget: parseAmount($('tBudget').value) || 0,
     guests: Math.min(16, Math.max(1, parseInt($('tGuests').value, 10) || 2)), origin: $('tOrigin').value.trim(),
-    originCode: code($('tOCode').value), destCode: code($('tDCode').value), currency: $('tCur').value };
+    originCode: code($('tOCode').value), destCode: code($('tDCode').value), currency: $('tCur').value, ...($('tSong') ? { song: $('tSong').value || null } : {}) };
   const wantGoal = $('tGoal')?.checked && fields.budget > 0;
   if ($('tGoal')?.checked && !fields.budget) return toast('Pongan un presupuesto para la alcancía (o desmárquenla)');
   const r = editing ? ref('trips', editing) : newRef('trips'), b = writeBatch(db);
@@ -108,7 +110,7 @@ function renderTrip() {
   if (!$('tripBody')) $('s-trip').innerHTML = `<div id="tripHead" class="stack"></div><div id="tripBody" class="stack" style="gap:14px"></div>`;
   paint('tripHead', `${backBar(esc(t.name), 's-trips', `<div class="row" style="gap:8px"><button class="icon-btn" aria-label="Editar viaje" onclick="editTrip()">${icon('gear')}</button><button class="icon-btn" aria-label="Borrar viaje" onclick="delTrip()">${icon('trash')}</button></div>`)}
     <div class="glass center"><div class="small muted">${esc(t.dest || '')}${t.start ? ` · ${fmtShort(parseDate(t.start))}${t.end ? ' – ' + fmtShort(parseDate(t.end)) : ''}` : ''}</div>
-      ${left !== null && left > 0 ? `<div class="big grad-text" style="font-size:48px;margin-top:6px">${left}</div><div class="muted">${left === 1 ? 'día' : 'días'} para el viaje</div>` : left !== null && left <= 0 && (!t.end || parseDate(t.end) >= today()) ? '<h2 style="margin-top:6px">¡Están de viaje!</h2>' : ''}</div>
+      ${left !== null && left > 0 ? `<div class="big grad-text" style="font-size:48px;margin-top:6px">${left}</div><div class="muted">${left === 1 ? 'día' : 'días'} para el viaje</div>` : left !== null && left <= 0 && (!t.end || parseDate(t.end) >= today()) ? '<h2 style="margin-top:6px">¡Están de viaje!</h2>' : ''}${t.song ? `<div style="margin-top:8px">${songChip(t.song)}</div>` : ''}</div>
     <div class="chips scroll trip-tabs">${TABS.map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" onclick="tripTab('${k}')">${l}${k === 'stays' || k === 'flights' ? pendingVotes(t, k) : k === 'todo' && todoLeft(t) && left !== null && left >= 0 ? `<b class="dot">${todoLeft(t)}</b>` : ''}</button>`).join('')}</div>`);
   ({ plan: renderPlan, ideas: renderIdeas, todo: renderTodo, stays: renderStays, flights: renderFlights, book: renderBookings, pack: renderPack, money: renderBudget, diary: renderJournal }[tab] || renderPlan)(t);
   document.querySelector('.trip-tabs .chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });

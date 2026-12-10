@@ -14,7 +14,7 @@ import { couponsExpiring } from './love.js';
 import { alertItems, alertRow, bellButton, markTalkSeen } from './alerts.js';
 import { myDailyDone, partnerDailyDone } from './daily.js';
 import { dueReminders, urgentReminders, whenTxt } from './reminders.js';
-import { songDedication } from './music.js';
+import { songDedication, songDayCard, songOfDay } from './music.js';
 import { snapsCard, snapsStrip } from './snaps.js';
 import { petCard, petMini } from './pet.js';
 import { guessCard, guessDoc } from './guess.js';
@@ -233,7 +233,7 @@ function renderHome() {
   } else hero = counterCard();
   const up = upcoming().slice(0, 5);
   const cards = {
-    quick: quickCard, tips: tipsCard, urgent: urgentCard, cravings: cravingsCard, lejos: lejosCard, sorpresa: sorpresaCard, liga: ligaCard, mejenga: mejengaCard, advent: adventCard, money: moneyCard, counter: () => hero, pet: petCard, snaps: snapsCard, guess: guessCard, week: weekCard, today: todayCard, memory: memoryCard, mood: moodCard, question: questionCard, challenge: challengeCard,
+    quick: quickCard, tips: tipsCard, songday: songDayCard, urgent: urgentCard, cravings: cravingsCard, lejos: lejosCard, sorpresa: sorpresaCard, liga: ligaCard, mejenga: mejengaCard, advent: adventCard, money: moneyCard, counter: () => hero, pet: petCard, snaps: snapsCard, guess: guessCard, week: weekCard, today: todayCard, memory: memoryCard, mood: moodCard, question: questionCard, challenge: challengeCard,
     upcoming: () => `<div class="glass"><div class="row"><span class="label">${icon('cal')} Próximos momentos</span>
       <div class="row" style="gap:0"><button class="link" onclick="go('s-cal')">Calendario</button><button class="link" onclick="openFechas()">Fechas</button></div></div>
       <div style="margin-top:6px">${up.length ? up.map(m => `<div class="event"><div>${esc(m.label)}<div class="tiny muted">${fmtDate(m.date)}</div></div>
@@ -274,7 +274,7 @@ function renderHome() {
    la tarjeta Hoy + una fila por cada cosa diaria, que se abre ahí mismo y muestra la tarjeta de siempre) · carrusel
    «Más para ustedes» (ZONE_CAROUSEL). Ajustes → Tu Inicio sigue prendiendo, apagando y ordenando dentro de cada zona. */
 const ZONE_ALERT = ['urgent', 'cravings', 'lejos', 'sorpresa', 'mejenga'];
-const ZONE_DAILY = ['mood', 'question', 'guess', 'challenge', 'advent'];
+const ZONE_DAILY = ['mood', 'question', 'guess', 'songday', 'challenge', 'advent'];
 const ZONE_CAROUSEL = ['tips', 'upcoming', 'money', 'memory', 'liga', 'week'];
 let curCards = {}, openRow = null;
 function heroCard(showCount, showPet) {
@@ -294,6 +294,8 @@ function dailyRows(ids) {
       out.push({ id, e: '💬', t: 'Pregunta del día', st: pair(a[uid()], p && a[p], `esperando a ${pn}`, `🔒 ${pn} ya respondió`) }); }
     if (id === 'guess' && p) { const g = guessDoc();
       out.push({ id, e: '🔮', t: `¿Qué respondería ${pn}?`, st: pair(g?.[uid()], g?.[p], `esperando a ${pn}`, `${pn} ya respondió`) }); }
+    if (id === 'songday') { const me = songOfDay(uid()), th = p && songOfDay(p);
+      out.push({ id, e: '🎵', t: 'Canción del día', st: me ? [ST.ok, `🎵 ${esc(me.title)}`] : th ? [ST.them, `${pn} ya eligió`] : [ST.todo, 'elige una'] }); }
     if (id === 'challenge') { const { doc } = thisWeekChallenge();
       out.push({ id, e: '🏆', t: 'Reto de la semana', st: doc.doneAt ? [ST.ok, '✅ cumplido'] : [ST.todo, 'esta semana'] }); }
     if (id === 'advent' && curCards.advent?.()) { const n = adventToday();
@@ -404,7 +406,7 @@ screenHooks.push(id => {
 // Tarjetas que vienen apagadas (las demás, al ser nuevas, salen visibles)
 export const HOME_OFF = new Set(['quick']);
 export const HOME_CARDS = [['quick', '⚡ Lo que más usas (accesos rápidos)'],['urgent', '🔴 Recordatorios urgentes'], ['cravings', '🚨 Antojos urgentes de tu pareja'], ['lejos', '🛫 Modo lejos (cuando uno se va unos días)'], ['sorpresa', '⚡ Momento sorpresa (sale a su hora)'], ['mejenga', '⚽ Mejenga (el día del partido, en vivo y el resultado)'], ['counter', '💞 Contador'], ['advent', '🎄 Calendario de adviento (noviembre y diciembre)'],['week', '📊 Resumen de la semana (domingo y lunes)'], ['pet', '🥚 Su mascota'], ['snaps', '📸 Historias'], ['money', '💸 Gastos: anotar rápido y presupuesto de la semana'], ['today', '📌 Hoy'], ['tips', '✨ Para ustedes (recomendaciones)'], ['memory', '📸 Un día como hoy'],
-  ['mood', '🙂 ¿Cómo te sientes?'], ['question', '💬 Pregunta del día'], ['guess', '🔮 ¿Qué respondería tu pareja?'], ['challenge', '🏆 Reto de la semana'], ['liga', '🏆 Liga del mes'], ['upcoming', '🗓️ Próximos momentos']];
+  ['mood', '🙂 ¿Cómo te sientes?'], ['question', '💬 Pregunta del día'], ['guess', '🔮 ¿Qué respondería tu pareja?'], ['songday', '🎵 Canción del día'], ['challenge', '🏆 Reto de la semana'], ['liga', '🏆 Liga del mes'], ['upcoming', '🗓️ Próximos momentos']];
 // [{ id, on }] en el orden elegido; las tarjetas nuevas que no estén guardadas se agregan visibles, detrás de la
 // tarjeta que tienen antes en HOME_CARDS (por ejemplo, Historias queda debajo del contador).
 export function homeLayout() {

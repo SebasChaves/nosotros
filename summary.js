@@ -54,6 +54,14 @@ function stats(y) {
         mejengas: (D.mejengas || []).filter(m => m.status === 'final' && dIn(m.date, y)).length,
         games: [[gateOn('s-fruta'), '🍍 Pura fruta', 'fruta'], [gateOn('s-arrows'), '🏹 Flechas', 'arrows']].filter(([on]) => on).map(([, n, c]) => [n, lv(c, me) - 1, p ? lv(c, p) - 1 : 0]).filter(([, a, b]) => a + b > 0),
         pet: (D.pet || []).find(x => x.id === 'main' && x.hatchedAt),
+        // 1.48.0: su canción del año = la que más se dedicaron (y si no, la que más eligieron como canción del día)
+        song: (() => {
+          const c = {};
+          for (const s of D.songs || []) for (const d of s.deds?.length ? s.deds : s.dedication?.at ? [s.dedication] : []) if (inYear(d.at, y)) c[s.title + '\u0000' + (s.artist || '')] = (c[s.title + '\u0000' + (s.artist || '')] || [0, 0]).map((v, i) => v + (i === 0 ? 1 : 0));
+          for (const m of (D.moods || []).filter(m => dIn(m.id, y))) for (const x of Object.values(m.songs || {})) if (x?.title) { const k = x.title + '\u0000' + (x.artist || ''); c[k] = (c[k] || [0, 0]); c[k][1]++; }
+          const top = Object.entries(c).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
+          return top ? { title: top[0].split('\u0000')[0], artist: top[0].split('\u0000')[1], ded: top[1][0], day: top[1][1] } : null;
+        })(),
       };
     })(),
   };
@@ -77,6 +85,7 @@ function render() {
   if (s.shows.length) parts.push(card(s.shows.length, `pelis y series vistas${s.shows.length <= 4 ? ': ' + s.shows.map(x => esc(x.title)).join(', ') : ''}`));
   if (s.pins.length) { const cs = new Set(s.pins.map(x => x.country).filter(Boolean)); parts.push(card(s.pins.length, `lugares nuevos en el mapa${cs.size ? ` en ${plural(cs.size, 'país', 'países')}` : ''}`)); }
   if (s.saved > 0) parts.push(card(fmtMoney(s.saved), 'ahorrados en sus alcancías 🐷'));
+  if (s.song) parts.push(card(`🎵 ${esc(s.song.title)}`, `su canción del año${s.song.artist ? ` · ${esc(s.song.artist)}` : ''}${s.song.ded ? ` · se la dedicaron ${plural(s.song.ded, 'vez', 'veces')}` : ''}${s.song.day ? ` · ${plural(s.song.day, 'vez', 'veces')} canción del día` : ''}`));
   if (s.hearts) parts.push(card(s.hearts.toLocaleString('es'), 'corazones «Pensando en ti» entre los dos ❤️'));
   if (s.guess) parts.push(card(`${s.hitsMe} · ${s.hitsThem}`, `aciertos en ¿Qué respondería? (${mn} · ${pn}) en ${plural(s.guess, 'día', 'días')}${s.perfect ? `; ${plural(s.perfect, 'día perfecto', 'días perfectos')} 💞` : ''}`));
   if (s.diary) parts.push(card(s.diary, `días con algo en su diario${s.diaryBoth ? `, ${s.diaryBoth} escritos por los dos` : ''} 📖`));
@@ -103,6 +112,6 @@ function render() {
 }
 function setYear(y) { year = y; render(); }
 
-on('moments notes coupons answers challenges bucket places trips expenses moods quiz shows pins cravings money guess diary sorpresa thinks daily liga mejengas fruta arrows pet', () => { if ($('s-summary').classList.contains('active')) render(); });
+on('moments notes coupons answers challenges bucket places trips expenses moods quiz shows pins cravings money guess diary sorpresa thinks daily liga mejengas fruta arrows pet songs', () => { if ($('s-summary').classList.contains('active')) render(); });
 onShow('s-summary', render);
 expose({ setYear });
