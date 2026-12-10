@@ -17,7 +17,7 @@ import { partnerCravings } from './cravings.js';
 import { arrowsAlerts } from './arrows.js';
 import { busAlerts } from './bus.js';
 import { adventToday } from './advent.js';
-import { guessWaiting } from './guess.js';
+import { guessWaiting, guessDoc } from './guess.js';
 import { urgentReminders } from './reminders.js';
 import { myDailyDone, partnerDailyDone } from './daily.js';
 import { sectionName } from './menu.js';
@@ -29,6 +29,17 @@ import { mejengaAlerts } from './mejengas.js';
 import { petAlerts } from './pet.js';
 
 const later = f => setTimeout(f, 320); // después de cambiar de pantalla
+
+// Comentarios y reacciones nuevas de la pareja en la pregunta del día y en ¿Qué respondería? (1.47.0). La «firma» es
+// cuántos comentarios dejó y con qué reaccionó; lo visto se anota en este teléfono al abrir esa fila de «Para hoy» (home.js).
+const TALK_KEY = 'futari-talk-seen';
+export const talkSig = doc => { const p = partnerUid(); return p && doc ? `${(doc.chat || []).filter(m => m.by === p).length}|${doc.react?.[p] || ''}` : ''; };
+const talkSeen = k => { try { return JSON.parse(localStorage.getItem(TALK_KEY) || '{}')[k] || '0|'; } catch { return '0|'; } };
+export function markTalkSeen(kind, doc) {
+  const k = `${kind}-${todayKey()}`, sig = talkSig(doc); if (!sig || talkSeen(k) === sig) return;
+  try { const d = JSON.parse(localStorage.getItem(TALK_KEY) || '{}'); d[k] = sig; for (const x of Object.keys(d)) if (!x.endsWith(todayKey())) delete d[x]; localStorage.setItem(TALK_KEY, JSON.stringify(d)); } catch {}
+  setTimeout(() => window.updateBadges?.(), 50);
+}
 const focusHome = sel => () => { go('s-home'); later(() => { const el = document.querySelector(sel); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el?.tagName === 'TEXTAREA') el.focus(); }); };
 
 export function alertItems() {
@@ -42,6 +53,13 @@ export function alertItems() {
   if (p && ans?.answers?.[p] && !ans.answers[uid()]) add('question', 's-home', '💬', `${pn} ya respondió la pregunta del día: responde para ver qué dijo`, 'Pregunta del día', () => { go('s-home'); later(() => window.hubOpen?.('question')); });
   for (const a of sorpresaAlerts()) add(a.key, 's-home', a.e, a.text, a.short, focusHome('.sp-card'));
   for (const a of petAlerts()) add(a.key, 's-pet', a.e, a.text, a.short, a.run);
+  for (const [kind, doc, name, row] of [['q', ans, 'la pregunta del día', 'question'], ['g', guessDoc(), '¿Qué respondería?', 'guess']]) {
+    const sig = talkSig(doc); if (!sig || sig === '0|' || sig === talkSeen(`${kind}-${todayKey()}`)) continue;
+    const last = (doc.chat || []).filter(m => m.by === p).pop(), seenN = Number(talkSeen(`${kind}-${todayKey()}`).split('|')[0]);
+    add('talk-' + kind, 's-home', last && (doc.chat || []).filter(m => m.by === p).length > seenN ? '💬' : doc.react?.[p] || '💬',
+      last && (doc.chat || []).filter(m => m.by === p).length > seenN ? `${pn} comentó en ${name}: «${esc(last.t.slice(0, 60))}»` : `${pn} reaccionó ${doc.react?.[p] || ''} en ${name}`,
+      'Comentario nuevo', () => { go('s-home'); later(() => window.hubOpen?.(row)); });
+  }
   if (guessWaiting()) add('guess', 's-home', '🔮', `${pn} ya respondió «¿Qué respondería ${pn}?»: adivina qué dijo`, '¿Qué respondería?', () => { go('s-home'); later(() => window.hubOpen?.('guess')); });
 
   // Decidir

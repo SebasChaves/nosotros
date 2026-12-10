@@ -359,7 +359,9 @@ const todayRow = () => {
 /* ---------- Misiones del día ---------- */
 function missions(p = pet()) {
   const tk = todayKey(), h = hash(tk);
-  const list = [MISSIONS_US[h % MISSIONS_US.length], MISSIONS_CARE[(h >>> 4) % MISSIONS_CARE.length]];
+  // Las 2 misiones nuevas (1.47.0) entran desde el 11/12/2026, para no cambiar la misión de un día ya empezado
+  const US = tk < '2026-12-11' ? MISSIONS_US.slice(0, 8) : MISSIONS_US;
+  const list = [US[h % US.length], MISSIONS_CARE[(h >>> 4) % MISSIONS_CARE.length]];
   const c = { tk, me: uid(), p: partnerUid(), S, pet: p, day: t => !!t && dayKey(new Date(t)) === tk };
   const done = p?.missions?.day === tk ? p.missions.done || {} : {};
   return list.map(m => ({ ...m, ok: !!c.p && !!m.check(c), claimed: done[m.id] }));

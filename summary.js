@@ -1,7 +1,8 @@
 // Resumen del año: sus números juntos, al estilo de una historia.
 import { $, S, esc, icon, paint, on, onShow, expose, loadPhotos, parseDate, today, daysBetween,
-         fmtMoney, nameOf, partnerUid, partnerName, myName, plural, uid } from './core.js';
+         fmtMoney, nameOf, partnerUid, partnerName, myName, plural, uid, gateOn } from './core.js';
 import { backBar } from './lists.js';
+import { spMoments } from './sorpresa.js';
 
 let year = new Date().getFullYear();
 const inYear = (ms, y) => ms && new Date(ms).getFullYear() === y;
@@ -35,6 +36,26 @@ function stats(y) {
     gustos: D.expenses.filter(e => e.type !== 'settle' && dIn(e.date, y) && ['🍽️', '🎬', '🎉'].includes(e.cat)).reduce((s, e) => s + e.amount, 0),
     saved: D.money.filter(g => g.kind === 'goal').reduce((s, g) => s + (g.log || []).filter(l => inYear(l.at, y)).reduce((a, l) => a + (Number(l.amount) || 0), 0), 0),
     topPlace: (() => { const c = {}; D.places.forEach(pl => { const n = (pl.visits || []).filter(v => dIn(v.date, y)).length; if (n) c[pl.name] = n; }); return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; })(),
+    // 1.47.0: lo que se fue agregando después
+    ...(() => {
+      const both = d => p && d?.[me] && d?.[p];
+      const gd = (D.guess || []).filter(g => dIn(g.id, y) && both(g)), hits = (a, b) => gd.filter(g => g[a].guess === g[b].me).length;
+      const lv = (col, who) => (D[col] || []).find(d => d.id === 'p-' + who)?.lv || 1;
+      return {
+        hearts: (D.thinks || []).filter(t => dIn(t.id, y)).reduce((s, t) => s + [me, p].reduce((a, u) => a + (Number(t[u]) || 0), 0), 0),
+        guess: gd.length, hitsMe: p ? hits(me, p) : 0, hitsThem: p ? hits(p, me) : 0, perfect: gd.filter(g => g[me].guess === g[p].me && g[p].guess === g[me].me).length,
+        diary: (D.diary || []).filter(d => dIn(d.id, y) && (d[me] || (p && d[p]))).length, diaryBoth: (D.diary || []).filter(d => dIn(d.id, y) && both(d)).length,
+        sorpresa: (D.sorpresa || []).filter(d => dIn(d.id, y)).reduce((s, d) => s + spMoments(d).filter(([, x]) => p && x[me] && x[p]).length, 0),
+        dailyBoth: (D.daily || []).filter(d => dIn(d.id, y) && both(d)).length,
+        written: (D.answers || []).filter(a => dIn(a.id, y) && a.mq).length + (D.guess || []).filter(g => dIn(g.id, y) && g.mq).length,
+        talk: [...(D.answers || []), ...(D.guess || [])].filter(x => dIn(x.id, y)).reduce((s, x) => s + (x.chat || []).length + Object.keys(x.react || {}).length, 0),
+        ligaMe: (D.liga || []).filter(l => /^\d{4}-\d{2}$/.test(l.id) && dIn(l.id, y) && l.closed && (l.winners || []).includes(me)).length,
+        ligaThem: p ? (D.liga || []).filter(l => /^\d{4}-\d{2}$/.test(l.id) && dIn(l.id, y) && l.closed && (l.winners || []).includes(p)).length : 0,
+        mejengas: (D.mejengas || []).filter(m => m.status === 'final' && dIn(m.date, y)).length,
+        games: [[gateOn('s-fruta'), '🍍 Pura fruta', 'fruta'], [gateOn('s-arrows'), '🏹 Flechas', 'arrows']].filter(([on]) => on).map(([, n, c]) => [n, lv(c, me) - 1, p ? lv(c, p) - 1 : 0]).filter(([, a, b]) => a + b > 0),
+        pet: (D.pet || []).find(x => x.id === 'main' && x.hatchedAt),
+      };
+    })(),
   };
 }
 
@@ -56,8 +77,18 @@ function render() {
   if (s.shows.length) parts.push(card(s.shows.length, `pelis y series vistas${s.shows.length <= 4 ? ': ' + s.shows.map(x => esc(x.title)).join(', ') : ''}`));
   if (s.pins.length) { const cs = new Set(s.pins.map(x => x.country).filter(Boolean)); parts.push(card(s.pins.length, `lugares nuevos en el mapa${cs.size ? ` en ${plural(cs.size, 'país', 'países')}` : ''}`)); }
   if (s.saved > 0) parts.push(card(fmtMoney(s.saved), 'ahorrados en sus alcancías 🐷'));
+  if (s.hearts) parts.push(card(s.hearts.toLocaleString('es'), 'corazones «Pensando en ti» entre los dos ❤️'));
+  if (s.guess) parts.push(card(`${s.hitsMe} · ${s.hitsThem}`, `aciertos en ¿Qué respondería? (${mn} · ${pn}) en ${plural(s.guess, 'día', 'días')}${s.perfect ? `; ${plural(s.perfect, 'día perfecto', 'días perfectos')} 💞` : ''}`));
+  if (s.diary) parts.push(card(s.diary, `días con algo en su diario${s.diaryBoth ? `, ${s.diaryBoth} escritos por los dos` : ''} 📖`));
+  if (s.sorpresa) parts.push(card(s.sorpresa, 'momentos sorpresa con foto de los dos ⚡'));
+  if (s.ligaMe + s.ligaThem) parts.push(card(`${s.ligaMe} · ${s.ligaThem}`, `meses ganados en la Liga (${mn} · ${pn}) 🏆`));
+  if (s.games.length) parts.push(`<div class="glass story"><span class="label" style="justify-content:center">🎮 Sus juegos</span>
+    ${s.games.map(([n, a, b]) => `<p class="small" style="margin:8px 0 0">${n}: ${mn} pasó ${plural(a, 'nivel', 'niveles')} · ${pn} ${plural(b, 'nivel', 'niveles')}</p>`).join('')}</div>`);
+  if (s.pet) { const born = new Date(s.pet.hatchedAt), days = Math.max(0, Math.floor((Date.now() - s.pet.hatchedAt) / 864e5));
+    parts.push(card(`${s.pet.species || '🐾'} ${esc(s.pet.name || 'Su mascota')}`, born.getFullYear() === year ? `nació este año, el ${born.toLocaleDateString('es', { day: 'numeric', month: 'long' })}` : `los acompaña desde hace ${plural(days, 'día', 'días')}`)); }
   const small = [
     [s.cravings, 'antojos cumplidos'], [s.challenges, 'retos cumplidos'], [s.bucket, 'sueños de la bucket list cumplidos'], [s.coupons, 'cupones canjeados'], [s.quiz, 'rondas del quiz'],
+    [s.dailyBoth, 'días con foto del día de los dos'], [s.written, 'preguntas que se escribieron'], [s.talk, 'reacciones y comentarios a sus respuestas'], [s.mejengas, 'mejengas jugadas ⚽'],
   ].filter(x => x[0]);
   if (small.length) parts.push(`<div class="grid2">${small.map(([n, t]) => `<div class="glass center"><div class="money grad-text">${n}</div><div class="small muted">${t}</div></div>`).join('')}</div>`);
   if (s.moodMe || s.moodThem) parts.push(`<div class="glass story"><span class="label" style="justify-content:center">Su ánimo más frecuente</span>
@@ -72,6 +103,6 @@ function render() {
 }
 function setYear(y) { year = y; render(); }
 
-on('moments notes coupons answers challenges bucket places trips expenses moods quiz shows pins cravings money', () => { if ($('s-summary').classList.contains('active')) render(); });
+on('moments notes coupons answers challenges bucket places trips expenses moods quiz shows pins cravings money guess diary sorpresa thinks daily liga mejengas fruta arrows pet', () => { if ($('s-summary').classList.contains('active')) render(); });
 onShow('s-summary', render);
 expose({ setYear });

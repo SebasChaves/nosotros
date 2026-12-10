@@ -2,6 +2,7 @@
 // que ya se guarda (no hay que anotar nada aparte):
 //   Reto del día de Flechas y de Pura fruta (arrows/d-<día>, fruta/d-<día>): jugarlo 1, ganarle al otro +2
 //   Momento sorpresa (sorpresa/<día>): a tiempo 2, tarde 1 · Diario de los dos (diary/<día>): 1
+//   ¿Qué respondería? (guess/<día>, 1.47.0): adivinar lo que eligió el otro 1
 // Solo cuentan los juegos que los dos ven (gateOn). Al empezar un mes, el primer teléfono que abre la app cierra el
 // anterior: guarda liga/<AAAA-MM> = { closed, pts, winners, at } y le regala al ganador un cupón del otro
 // (coupons/liga-<AAAA-MM>-<uid>, id fijo para que no salga dos veces). Si empatan, cupón para los dos.
@@ -30,6 +31,10 @@ export function ligaScores(month = ym()) {
   if (gateOn('s-fruta')) for (const [day, d] of days('fruta', 'd-')) duelDay(day, d, r => r.score ?? null, (x, y) => x > y, '🍍 Pura fruta');
   for (const [day, doc] of days('sorpresa')) for (const [, d] of spMoments(doc)) for (const u of ids) if (d[u]) give(day, u, d[u].late ? 1 : 2, d[u].late ? '⚡ Momento sorpresa (tarde)' : '⚡ Momento sorpresa a tiempo');
   for (const [day, d] of days('diary')) for (const u of ids) if (d[u]) give(day, u, 1, '📖 Escribió en el diario');
+  // 1.47.0: ¿Qué respondería? (guess/<día>): 1 punto a quien adivinó lo que eligió el otro (cuando ya jugaron los dos)
+  if (ids.length === 2) for (const [day, d] of days('guess')) { const [a, b] = ids; if (!d[a] || !d[b]) continue;
+    if (d[a].guess === d[b].me) give(day, a, 1, '🔮 Adivinó en ¿Qué respondería?');
+    if (d[b].guess === d[a].me) give(day, b, 1, '🔮 Adivinó en ¿Qué respondería?'); }
   // Ajuste escondido del dueño (Administración → Juegos, 1.31.0): liga/adj-<AAAA-MM> = { <uid>: n }. Solo cambia el
   // total (no sale en la lista de puntos) y cuenta para el cierre del mes.
   const adj = (S.data.liga || []).find(d => d.id === 'adj-' + month) || {};
@@ -67,7 +72,7 @@ export function ligaCard() {
   return `<div class="glass stack" style="gap:8px" role="button" onclick="go('s-liga')"><div class="row"><span class="label">${icon('trophy')} Liga de ${monthName(ym())}</span><span class="pill">${new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate()} días</span></div>
     ${fresh ? `<p class="small" style="margin:0">🏆 ${last.winners.length > 1 ? '¡Empataron' : `¡${esc(nameOf(last.winners[0]))} ganó`} la liga de ${monthName(last.id)}! ${last.winners.length > 1 ? 'Cupón para los dos.' : 'Tiene un cupón para elegir el plan.'}</p>` : ''}
     <div class="liga-score"><span>${avatar(uid(), 26)}<b class="num">${me}</b></span><span class="muted small">vs</span><span><b class="num">${them}</b>${avatar(p, 26)}</span></div>
-    <span class="tiny muted">${!me && !them ? 'Jueguen el reto del día, el momento sorpresa y el diario para sumar puntos' : diff > 0 ? `Vas ganando por ${plural(diff, 'punto', 'puntos')}` : diff < 0 ? `${esc(nameOf(p))} va ganando por ${plural(-diff, 'punto', 'puntos')}` : 'Van empatados'}</span></div>`;
+    <span class="tiny muted">${!me && !them ? 'Jueguen el reto del día, el momento sorpresa, el diario y ¿Qué respondería? para sumar puntos' : diff > 0 ? `Vas ganando por ${plural(diff, 'punto', 'puntos')}` : diff < 0 ? `${esc(nameOf(p))} va ganando por ${plural(-diff, 'punto', 'puntos')}` : 'Van empatados'}</span></div>`;
 }
 
 function render() {
@@ -82,6 +87,7 @@ function render() {
       <span class="small">🏹 🍍 Jugar el reto del día de Flechas o Pura fruta: <b>1</b> · ganarle al otro: <b>+2</b></span>
       <span class="small">⚡ Momento sorpresa a tiempo: <b>2</b> · tarde: <b>1</b></span>
       <span class="small">📖 Escribir en el diario: <b>1</b></span>
+      <span class="small">🔮 Adivinar lo que eligió el otro en ¿Qué respondería?: <b>1</b></span>
       <span class="tiny muted">El primer día del mes siguiente, a quien gane le llega un cupón del otro para elegir el plan del fin de semana. Si empatan, cupón para los dos.</span></div>
     ${h.length ? `<div class="glass stack" style="gap:4px"><span class="label">Ganadores</span>
       <span class="small">🏆 Tú ${wins(uid())} · ${esc(p ? nameOf(p) : '')} ${p ? wins(p) : 0}</span>
@@ -92,7 +98,7 @@ function render() {
 }
 
 let t = null;
-on('arrows fruta sorpresa diary liga', () => { if ($('s-liga')?.classList.contains('active')) render(); clearTimeout(t); t = setTimeout(closePrev, 3000); });
+on('arrows fruta sorpresa diary liga guess', () => { if ($('s-liga')?.classList.contains('active')) render(); clearTimeout(t); t = setTimeout(closePrev, 3000); });
 onShow('s-liga', render);
 export const ligaSub = () => { const p = partnerUid(); if (!p) return 'Puntos del mes'; const { pts } = ligaScores(); return `Tú ${pts[uid()] || 0} · ${esc(nameOf(p))} ${pts[p] || 0}`; };
 /* ---------- Administración → Juegos: ajuste escondido del marcador de este mes ---------- */

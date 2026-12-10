@@ -1,5 +1,5 @@
 // Búsqueda en toda la app. Las notas sin leer para ti y la respuesta de tu pareja a preguntas que no respondiste no aparecen.
-import { $, S, esc, icon, paint, onShow, expose, go, parseDate, fmtShort, fmtMoney, uid, SECTIONS, gateOn } from './core.js';
+import { $, S, esc, icon, paint, onShow, expose, go, parseDate, fmtShort, fmtMoney, uid, nameOf, SECTIONS, gateOn } from './core.js';
 
 const norm = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 let lastQ = '', searchFrom = 's-home';
@@ -35,6 +35,17 @@ function sources() {
   add('Playlist', '🎵', D.songs.map(s => ({ text: `${s.title} ${s.artist || ''} ${s.why || ''}`, label: s.title, sub: s.artist || '', open: () => go('s-music') })));
   add('Mapa', '📍', D.pins.map(p => ({ text: `${p.title} ${p.place || ''} ${p.country || ''} ${p.note || ''}`, label: p.title, sub: [p.place, p.country].filter(Boolean).join(', '), open: () => { go('s-map'); setTimeout(() => window.flyPin(p.id), 400); } })));
   add('Antojos', '🍓', D.cravings.map(c => ({ text: `${c.text} ${c.note || ''}`, label: `${c.emoji || '🍓'} ${c.text}`, sub: c.fav ? 'Favorito de la ruleta' : c.done ? 'Cumplido' : c.kind === 'someday' ? 'Algún día' : 'Pendiente', open: () => window.openCravings(c.fav ? 'spin' : c.done ? 'done' : c.kind === 'someday' ? 'someday' : 'now') })));
+  // 1.47.0: lo que faltaba (diario, recordatorios, las que hicimos, por conocer, ideas de citas, ¿Qué respondería? y
+  // las preguntas que tú escribiste; las de tu pareja no salen porque son sorpresa)
+  const dayOf = id => fmtShort(parseDate(id)), p = Object.keys(S.settings.members || {}).find(u => u !== me);
+  add('Diario', '📖', (D.diary || []).filter(d => d[me] || (p && d[p] && d[me])).flatMap(d => [me, p].filter(u => u && d[u]?.text).map(u => ({ text: d[u].text, sub: `${dayOf(d.id)} · ${u === me ? 'Tú' : nameOf(u)}`, open: () => go('s-diary') }))));
+  add('Recordatorios', '🔔', (D.reminders || []).map(r => ({ text: `${r.text} ${r.note || ''}`, label: r.text, sub: `${r.done ? 'Hecho' : 'Pendiente'}${r.date ? ' · ' + dayOf(r.date) : ''}`, open: () => { go('s-reminders'); setTimeout(() => window.openReminder?.(r.id), 300); } })));
+  add('Las que hicimos', '🍳', (D.cooked || []).map(c => ({ text: `${c.name} ${c.note || ''}`, label: `${c.emoji || '🍽️'} ${c.name}`, sub: c.date ? dayOf(c.date) : '', open: () => { go('s-recipes'); setTimeout(() => window.openCooked?.(c.id), 300); } })));
+  add('Por conocer', '✨', (D.dreams || []).map(x => ({ text: `${x.name} ${x.place?.name || ''} ${x.note || ''}`, label: x.name, sub: x.went ? 'Ya fueron' : x.place?.name || 'Por conocer', open: () => { go('s-trips'); window.tripsView?.('dreams'); } })));
+  add('Ideas de citas', '💡', (D.ideas || []).map(i => ({ text: i.t, sub: i.place === 'casa' ? 'En casa' : 'Afuera', open: () => go('s-decide') })));
+  add('¿Qué respondería?', '🔮', (D.guess || []).filter(g => g[me]).map(g => { const [q, o] = window.guessQ?.(g) || ['', []];
+    return { text: `${q} ${o.join(' ')}`, label: q, sub: `${dayOf(g.id)} · elegiste ${o[g[me].me] || ''}`, open: () => { go('s-home'); setTimeout(() => window.guessHistory?.(), 300); } }; }).filter(x => x.label));
+  add('Preguntas que escribiste', '✍️', (D.myqs || []).filter(x => x.t && x.by === me).map(x => ({ text: `${x.t} ${(x.o || []).join(' ')}`, label: x.t, sub: x.kind === 'g' ? 'Con opciones' : 'Pregunta del día', open: () => { go('s-home'); setTimeout(() => (x.kind === 'g' ? window.openMyGuess : window.openMyQs)?.(), 300); } })));
   add('Ideas de regalo', '🎁', S.priv.gifts.map(g => ({ text: g.text, sub: 'Solo tú la ves', open: () => { go('s-us'); window.usTab('gifts'); } })));
   return out;
 }

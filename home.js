@@ -11,7 +11,7 @@ import { questionCard, todayAnswers } from './pregunta.js';
 import { tipsCard } from './aprende.js';
 import { itemsFor, nextEventDate, nextOccurrence, myVacationRow } from './calendar.js';
 import { couponsExpiring } from './love.js';
-import { alertItems, alertRow, bellButton } from './alerts.js';
+import { alertItems, alertRow, bellButton, markTalkSeen } from './alerts.js';
 import { myDailyDone, partnerDailyDone } from './daily.js';
 import { dueReminders, urgentReminders, whenTxt } from './reminders.js';
 import { songDedication } from './music.js';
@@ -307,6 +307,9 @@ function dailyRows(ids) {
   return out;
 }
 function hubCard(ids, withToday) {
+  // Con la fila abierta, lo que comentó o reaccionó la pareja cuenta como visto (campana, alerts.js)
+  if (openRow === 'question') markTalkSeen('q', todayAnswers());
+  if (openRow === 'guess') markTalkSeen('g', guessDoc());
   const t = withToday ? todayCard(true) : null, rows = dailyRows(ids);
   if (!t && !rows.length) return '';
   const done = rows.filter(r => r.st[0] === ST.ok).length;

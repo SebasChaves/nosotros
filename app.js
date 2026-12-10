@@ -54,7 +54,7 @@ import { logVisit, logActions, logError } from './tracking.js';
 import { maybeStartTour, resetTourCheck } from './tour.js';
 
 // Versión de esta copia de la app. Súbela junto con version.json y la caché de sw.js al publicar.
-export const APP_VERSION = '1.46.0';
+export const APP_VERSION = '1.47.0';
 window.FUTARI_VERSION = APP_VERSION; // lo guarda el registro de ingresos (panel de administración)
 
 // Si la app estuvo abierta hace poco (Android la cierra sola al salir), se vuelve rápido a la misma pantalla.
@@ -222,6 +222,7 @@ function listen() {
   startBadgeWatch();
 }
 
+window.updateBadges = () => updateBadges(); // alerts.js: al marcar algo como visto sin que cambien los datos
 function updateBadges() {
   if (!S.me) return;
   const setDot = (id, n) => { const el = $(id); if (!el) return; el.hidden = !n; el.textContent = n > 9 ? '9+' : n; };

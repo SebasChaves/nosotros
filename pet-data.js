@@ -46,6 +46,9 @@ export const MISSIONS_US = [
   { id: 'note', e: '💌', text: 'Déjense una nota en el frasco', check: c => c.S.data.notes.some(n => c.day(n.createdAt)) },
   { id: 'moment', e: '📸', text: 'Guarden un momento juntos', check: c => c.S.data.moments.some(m => c.day(m.createdAt)) },
   { id: 'song', e: '🎵', text: 'Dedíquense una canción', check: c => c.S.data.songs.some(s => c.day(s.dedication?.at)) },
+  // 1.47.0 (salen desde el 11 de diciembre de 2026, ver missions() en pet.js)
+  { id: 'guess', e: '🔮', text: 'Los dos jueguen «¿Qué respondería?»', check: c => both((c.S.data.guess || []).find(x => x.id === c.tk), c.me, c.p) },
+  { id: 'sorpresa', e: '⚡', text: 'Los dos suban la foto del momento sorpresa', check: c => { const d = (c.S.data.sorpresa || []).find(x => x.id === c.tk); return !!d && [d, d.m2, d.m3].some(x => both(x, c.me, c.p)); } },
 ];
 export const MISSIONS_CARE = [
   { id: 'feed', e: '🍖', text: 'Denle de comer 2 veces', check: c => c.pet?.fedLog?.day === c.tk && c.pet.fedLog.n >= 2 },

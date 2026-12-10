@@ -4,6 +4,7 @@ import { backBar } from './lists.js';
 import { bestStreak } from './home.js';
 import { dailyBothDays } from './daily.js';
 import { cookedCount } from './recipes.js';
+import { spMoments } from './sorpresa.js';
 
 const D = () => S.data;
 const p = () => partnerUid();
@@ -14,6 +15,17 @@ const visits = () => D().places.reduce((s, x) => s + (x.visits || []).length, 0)
 const daysTogether = () => S.settings.start ? daysBetween(parseDate(S.settings.start), today()) : 0;
 const hearts = () => D().thinks.reduce((s, t) => s + Object.entries(t).filter(([k]) => k !== 'id').reduce((a, [, v]) => a + (Number(v) || 0), 0), 0);
 const countries = () => new Set(D().pins.map(x => x.country).filter(Boolean)).size;
+// 1.47.0: logros de lo que se agregó después (¿Qué respondería?, diario, momento sorpresa, preguntas, mascota, juegos, liga)
+const guessBoth = () => (D().guess || []).filter(g => g[uid()] && p() && g[p()]);
+const perfectDays = () => guessBoth().filter(g => g[uid()].guess === g[p()].me && g[p()].guess === g[uid()].me).length;
+const diaryBoth = () => (D().diary || []).filter(d => d[uid()] && p() && d[p()]).length;
+const spBoth = () => (D().sorpresa || []).reduce((s, d) => s + spMoments(d).filter(([, x]) => p() && x[uid()] && x[p()]).length, 0);
+const written = () => (D().myqs || []).filter(x => x.t && x.by).length;
+const talk = () => [...(D().answers || []), ...(D().guess || [])].reduce((s, x) => s + (x.chat || []).length, 0);
+const petDays = () => { const x = (D().pet || []).find(q => q.id === 'main'); return x?.hatchedAt ? Math.floor((Date.now() - x.hatchedAt) / 864e5) : 0; };
+const frutaLv = () => Math.max(0, ...(D().fruta || []).filter(a => /^p-/.test(a.id)).map(a => (a.lv || 1) - 1));
+const ligaMonths = () => (D().liga || []).filter(l => /^\d{4}-\d{2}$/.test(l.id) && l.closed).length;
+const mejengas = () => (D().mejengas || []).filter(m => m.status === 'final').length;
 
 // [id, emoji, nombre, descripción, progreso(), meta]
 const BADGES = [
@@ -54,6 +66,19 @@ const BADGES = [
   ['arrows-30', '🏹', 'Flechas maestras', 'Llegar al nivel 30 de Flechas (uno de los dos)', () => Math.max(0, ...D().arrows.filter(a => /^p-/.test(a.id)).map(a => (a.lv || 1) - 1)), 30],
   ['days-365', '💍', 'Un año juntos', '365 días juntos', daysTogether, 365],
   ['days-1000', '🎉', 'Mil días', '1.000 días juntos', daysTogether, 1000],
+  ['guess-10', '🔮', 'Se leen la mente', '10 días de «¿Qué respondería?» jugados por los dos', () => guessBoth().length, 10],
+  ['guess-perfect', '💞', 'Telepatía', '5 días perfectos en «¿Qué respondería?» (los dos adivinan)', perfectDays, 5],
+  ['guess-100', '🧿', 'Se conocen de memoria', '100 días de «¿Qué respondería?» jugados por los dos', () => guessBoth().length, 100],
+  ['diary-7', '📖', 'Querido diario', '7 días en que los dos escriben en el diario', diaryBoth, 7],
+  ['diary-30', '📚', 'Una historia escrita', '30 días de diario de los dos', diaryBoth, 30],
+  ['sorpresa-5', '⚡', 'Siempre listos', '5 momentos sorpresa con foto de los dos', spBoth, 5],
+  ['sorpresa-30', '📸', 'Paparazzi', '30 momentos sorpresa con foto de los dos', spBoth, 30],
+  ['myq-5', '✍️', 'Curiosos', 'Escribirse 5 preguntas (del día o con opciones)', written, 5],
+  ['talk-20', '💬', 'Sobremesa', '20 comentarios en sus respuestas', talk, 20],
+  ['pet-30', '🐾', 'Un mes con su mascota', 'Su mascota cumple 30 días de nacida', petDays, 30],
+  ['fruta-50', '🍍', 'Pura frutita', 'Llegar al nivel 50 de Pura fruta (uno de los dos)', frutaLv, 50],
+  ['liga-3', '🏆', 'Temporada completa', 'Jugar 3 meses de la Liga del mes', ligaMonths, 3],
+  ['mejenga-10', '⚽', 'Mejengueros', '10 mejengas registradas', mejengas, 10],
 ];
 export const badgeState = () => BADGES.map(([id, e, name, desc, fn, goal]) => { let n = 0; try { n = Number(fn()) || 0; } catch {} return { id, e, name, desc, n: Math.min(n, goal), goal, done: n >= goal }; });
 export const badgeCount = () => { const s = badgeState(); return [s.filter(b => b.done).length, s.length]; };
@@ -86,7 +111,7 @@ function render() {
         ${b.done ? '<span class="pill ok">Desbloqueado</span>' : `<div class="progress" style="height:6px"><i style="width:${Math.round(b.n / b.goal * 100)}%"></i></div><span class="tiny muted">${b.n} / ${b.goal}</span>`}</div>`).join('')}</div>`);
 }
 
-on('notes thinks answers daily moments lists quiz coupons bucket challenges games trips pins places menu shows songs events moods', debounced);
-on('notes thinks answers daily moments lists quiz coupons bucket challenges games trips pins places menu shows songs events', () => { if ($('s-badges').classList.contains('active')) render(); });
+on('notes thinks answers daily moments lists quiz coupons bucket challenges games trips pins places menu shows songs events moods guess diary sorpresa myqs pet fruta liga mejengas', debounced);
+on('notes thinks answers daily moments lists quiz coupons bucket challenges games trips pins places menu shows songs events guess diary sorpresa myqs pet fruta liga mejengas', () => { if ($('s-badges').classList.contains('active')) render(); });
 onShow('s-badges', render);
 expose({});

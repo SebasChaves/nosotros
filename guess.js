@@ -86,6 +86,7 @@ export const guessDoc = (day = todayKey()) => S.data.guess.find(g => g.id === da
 export const guessWaiting = () => { const g = guessDoc(), p = partnerUid(); return !!(p && g?.[p] && !g?.[uid()]); };
 // Pregunta y opciones de un día guardado (los viejos solo tienen el índice)
 export const qOf = g => g?.qt ? [g.qt, g.qo || []] : GUESS_BANK[g?.q] || ['', []];
+window.guessQ = qOf; // search.js (sin importar guess.js)
 // Aciertos totales de cada uno (en días donde respondieron los dos)
 export function guessScore(who, since = '') {
   const p = who === uid() ? partnerUid() : uid();
