@@ -280,14 +280,29 @@ let curCards = {}, openRow = null;
 // Foto de fondo del contador con su ajuste (Ajustes → Tu estilo → Ajustar la foto, 1.50.0: prefs.bgPos)
 export const bgImgStyle = (p = {}) => { const x = p.x ?? 50, y = p.y ?? 50, z = p.z ?? 1, o = p.o ?? 0.5;
   return { objectPosition: `${x}% ${y}%`, transform: z !== 1 ? `scale(${z})` : '', transformOrigin: `${x}% ${y}%`, opacity: String(o) }; };
-export function bgImg(id = '') {
-  const s = bgImgStyle(profile(uid()).prefs?.bgPos);
-  return `<img class="bgimg" ${id ? `id="${id}"` : ''} data-photo="bg-${uid()}" alt="" draggable="false" style="object-position:${s.objectPosition};${s.transform ? `transform:${s.transform};` : ''}transform-origin:${s.transformOrigin};opacity:${s.opacity}">`;
+// Diseño del contador con foto (1.52.0, prefs.bgLayout). La intensidad (bgPos.o) solo aplica en «Fondo»: en los
+// demás la foto no va detrás del número y se ve completa.
+export const BG_LAYOUTS = [['fondo', '🖼️ Fondo', 'La foto detrás del número, oscurecida (el de siempre)'], ['vertical', '📱 Vertical', 'La foto entera y alta, con el número abajo: para fotos verticales'],
+  ['polaroid', '📸 Polaroid', 'Como foto impresa con marco y el número escrito abajo'], ['lado', '◧ Lado a lado', 'La foto vertical a un lado y el número al otro: casi no ocupa más'], ['circulo', '⚪ Círculo', 'La foto en un círculo pequeño junto al número: el más compacto']];
+export const bgLayout = (p = profile(uid()).prefs) => BG_LAYOUTS.some(l => l[0] === p?.bgLayout) ? p.bgLayout : 'fondo';
+export function bgImg(id = '', layout = bgLayout()) {
+  const s = bgImgStyle(profile(uid()).prefs?.bgPos), op = layout === 'fondo' ? s.opacity : '1';
+  return `<img class="bgimg" ${id ? `id="${id}"` : ''} data-photo="bg-${uid()}" alt="" draggable="false" style="object-position:${s.objectPosition};${s.transform ? `transform:${s.transform};` : ''}transform-origin:${s.transformOrigin};opacity:${op}">`;
+}
+// Tarjeta del contador con foto según el diseño. count = el número (.h2-count), pet = la mascota (opcional),
+// imgId/boxId = para la hoja de ajustar (settings.js). Se usa en Inicio, en la vista previa de Ajustes y en el ajuste.
+export function heroPhotoHTML(layout, count, pet = '', { imgId = '', boxId = '', cls = '' } = {}) {
+  const img = bgImg(imgId, layout), bx = boxId ? `id="${boxId}"` : '', petRow = pet ? `<div class="hl-pet">${pet}</div>` : '';
+  if (layout === 'vertical') return `<div class="glass h2 hl hl-vert ${cls}"><div class="hl-photo" ${bx}>${img}<div class="hl-band">${count}</div></div>${petRow}</div>`;
+  if (layout === 'polaroid') return `<div class="glass h2 hl hl-pola ${cls}"><div class="hl-frame"><div class="hl-photo" ${bx}>${img}</div><div class="hl-cap">${count}</div></div>${petRow}</div>`;
+  if (layout === 'lado') return `<div class="glass h2 hl hl-lado ${cls}"><div class="hl-side"><div class="hl-photo" ${bx}>${img}</div>${count}</div>${petRow}</div>`;
+  if (layout === 'circulo') return `<div class="glass h2 hl hl-circ ${cls}"><div class="hl-side"><div class="hl-photo" ${bx}>${img}</div>${count}</div>${petRow}</div>`;
+  return `<div class="glass h2 with-bg ${cls}" ${bx}>${img}<div class="bgshade"></div>${count}${pet}</div>`;
 }
 function heroCard(showCount, showPet) {
   const bg = showCount && profile(uid()).prefs?.bg;
-  return `<div class="glass h2 ${bg ? 'with-bg' : ''}">${bg ? `${bgImg()}<div class="bgshade"></div>` : ''}
-    ${showCount ? counterCard(true) : ''}${showPet ? petMini() : ''}</div>`;
+  if (bg) return heroPhotoHTML(bgLayout(), counterCard(true), showPet ? petMini() : '');
+  return `<div class="glass h2">${showCount ? counterCard(true) : ''}${showPet ? petMini() : ''}</div>`;
 }
 // Estado de cada fila: [clase, texto]
 const ST = { ok: 'ok', wait: 'wait', them: 'them', todo: 'todo' };
@@ -449,7 +464,7 @@ function counterCard(compact = false) {
     : [days, days === 1 ? 'día' : 'días', ymd];
   if (compact) return `<div class="h2-count"><div class="big grad-text" id="heroBig">${big.toLocaleString('es')}</div><div class="small muted">${word} ${esc(label)}</div></div>`;
   const bg = profile(uid()).prefs?.bg;
-  return `<div class="glass hero">${bg ? `${bgImg()}<div class="bgshade"></div>` : ''}
+  return `<div class="glass hero">${bg ? `${bgImg('', 'fondo')}<div class="bgshade"></div>` : ''}
     <div class="in"><div class="big grad-text" id="heroBig">${big.toLocaleString('es')}</div>
     <div class="muted">${word} ${esc(label)} · ${label === 'juntos' ? 'desde el ' : ''}${fmtDate(start)}</div>
     <div class="parts">${parts}</div></div></div>`;

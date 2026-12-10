@@ -11,7 +11,7 @@ import { balance } from './money.js';
 import { badgeCount } from './badges.js';
 import { pinEnabled } from './lock.js';
 import { quizWaiting } from './quiz.js';
-import { homeLayout, HOME_CARDS, HOME_OFF, COUNTER_UNITS, topTapped, bgImg, bgImgStyle } from './home.js';
+import { homeLayout, HOME_CARDS, HOME_OFF, COUNTER_UNITS, topTapped, bgImgStyle, heroPhotoHTML, BG_LAYOUTS, bgLayout } from './home.js';
 import { aprendeHTML, learnPrefs } from './aprende.js';
 import { qLearnOn } from './pregunta.js';
 import { diarySub } from './diary.js';
@@ -139,11 +139,13 @@ function estiloHTML(prefs) {
       <span class="label" style="margin-top:6px">Tamaño de letra y botones</span>
       <div class="seg">${TEXT_SIZES.map(([k, l]) => `<button class="${(prefs.textSize || 'n') === k ? 'on' : ''}" onclick="setTextSize('${k}')">${l}</button>`).join('')}</div>
       <p class="tiny muted" style="margin:0">Agranda todo en este teléfono (menos los juegos y el mapa).</p>
-      <span class="label" style="margin-top:6px">Foto de fondo del contador</span>
-      ${prefs.bg ? `<div class="glass h2 with-bg" style="margin:0">${bgImg()}<div class="bgshade"></div>${counterPreview()}</div>` : ''}
+      <span class="label" style="margin-top:6px">Foto del contador</span>
+      ${prefs.bg ? `<div class="chips scroll">${BG_LAYOUTS.map(([k, l]) => `<button class="chip ${bgLayout(prefs) === k ? 'on' : ''}" onclick="setBgLayout('${k}')">${l}</button>`).join('')}</div>
+        <p class="tiny muted" style="margin:0">${esc(BG_LAYOUTS.find(l => l[0] === bgLayout(prefs))[2])}</p>
+        <div class="bg-prev">${heroPhotoHTML(bgLayout(prefs), counterPreview())}</div>` : ''}
       <div class="grid2"><label class="btn ghost small" style="width:100%">${icon('photo')} ${prefs.bg ? 'Cambiar' : 'Elegir foto'}<input type="file" accept="image/*" hidden onchange="pickBg(this)"></label>
         ${prefs.bg ? `<button class="btn ghost small" style="width:100%" onclick="removeBg()">Quitar</button>` : ''}</div>
-      ${prefs.bg ? '<button class="btn small" onclick="openBgAdjust()">✂️ Ajustar la foto (mover, acercar, intensidad)</button>' : ''}</div>`;
+      ${prefs.bg ? `<button class="btn small" onclick="openBgAdjust()">✂️ Ajustar la foto (mover, acercar${bgLayout(prefs) === 'fondo' ? ', intensidad' : ''})</button>` : ''}</div>`;
 }
 function pinHTML() {
   return `
@@ -369,16 +371,18 @@ function openBgAdjust() {
   if (!profile(uid()).prefs?.bg) return;
   const p = profile(uid()).prefs?.bgPos || {}; bgAdj = { x: p.x ?? 50, y: p.y ?? 50, z: p.z ?? 1, o: p.o ?? 0.5 };
   const sl = (k, l, min, max, step, v) => `<div><label class="f" for="bgA-${k}">${l}</label><input type="range" id="bgA-${k}" min="${min}" max="${max}" step="${step}" value="${v}" oninput="bgAdjSet('${k}', this.value)"></div>`;
+  const lay = bgLayout();
   openSheet(`<div class="stack"><h2>✂️ Ajustar la foto</h2>
-    <p class="small muted" style="margin:0">Arrastra la foto con el dedo para elegir qué parte se ve. Así queda en Inicio.</p>
-    <div class="glass h2 with-bg bg-adj noswipe" id="bgAdjBox" style="margin:0">${bgImg('bgAdjImg')}<div class="bgshade"></div>${counterPreview()}</div>
+    <p class="small muted" style="margin:0">Arrastra la foto con el dedo para elegir qué parte se ve. Así queda en Inicio${lay !== 'fondo' ? ` (diseño ${esc(BG_LAYOUTS.find(l => l[0] === lay)[1])})` : ''}.</p>
+    <div class="bg-prev">${heroPhotoHTML(lay, counterPreview(), '', { imgId: 'bgAdjImg', boxId: 'bgAdjBox' })}</div>
     ${sl('z', '🔍 Acercar', 1, 3, 0.05, bgAdj.z)}
-    ${sl('o', '☀️ Intensidad de la foto', 0.2, 1, 0.05, bgAdj.o)}
+    ${lay === 'fondo' ? sl('o', '☀️ Intensidad de la foto', 0.2, 1, 0.05, bgAdj.o) : ''}
     ${sl('x', '↔️ Izquierda / derecha', 0, 100, 1, bgAdj.x)}
     ${sl('y', '↕️ Arriba / abajo', 0, 100, 1, bgAdj.y)}
     <div class="grid2"><button class="btn ghost" onclick="bgAdjReset()">Volver al centro</button><button class="btn" onclick="bgAdjSave()">Guardar</button></div></div>`);
   loadPhotos($('sheetBody'));
   const box = $('bgAdjBox'); let drag = null;
+  box.classList.add('bg-adj', 'noswipe');
   box.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, bx: bgAdj.x, by: bgAdj.y }; box.setPointerCapture(e.pointerId); });
   box.addEventListener('pointermove', e => {
     if (!drag) return; const r = box.getBoundingClientRect(), k = 140 / bgAdj.z;
@@ -388,9 +392,15 @@ function openBgAdjust() {
   });
   const up = () => { drag = null; }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
 }
+function setBgLayout(k) {
+  if (!BG_LAYOUTS.some(l => l[0] === k)) return;
+  write(setDoc(ref('profiles', uid()), { prefs: { bgLayout: k } }, { merge: true }));
+  toast(`Contador: ${BG_LAYOUTS.find(l => l[0] === k)[1]}`);
+}
 function bgAdjPaint() {
   const img = $('bgAdjImg'); if (!img || !bgAdj) return;
   Object.assign(img.style, bgImgStyle(bgAdj));
+  if (bgLayout() !== 'fondo') img.style.opacity = '1';
   for (const k of ['x', 'y']) { const s = $('bgA-' + k); if (s) s.value = Math.round(bgAdj[k]); }
 }
 function bgAdjSet(k, v) { if (!bgAdj) return; bgAdj[k] = Number(v); bgAdjPaint(); }
@@ -624,4 +634,4 @@ on('ideas profiles push', () => { if ($('s-settings').classList.contains('active
 onShow('s-settings', () => { sec = nextSec; nextSec = ''; renderSettings(); });
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
 onShow('s-more', renderMore);
-expose({ openBgAdjust, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+expose({ openBgAdjust, setBgLayout, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });

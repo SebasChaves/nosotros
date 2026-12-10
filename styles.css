@@ -255,6 +255,32 @@ body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5F
 .bg-adj:active { cursor: grabbing; }
 /* Sugerencia de canción (1.50.0) */
 .sug { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--soft); border: 1px dashed var(--line); }
+/* Diseños del contador con foto (1.52.0, home.js heroPhotoHTML) */
+.h2.hl { flex-direction: column; align-items: stretch; gap: 12px; }
+.hl-photo { position: relative; overflow: hidden; background: var(--soft); }
+.hl-photo .bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hl-pet { display: flex; }
+.hl-vert { padding: 0 0 12px; }
+.hl-vert:not(:has(.hl-pet)) { padding: 0; }
+.hl-vert .hl-photo { aspect-ratio: 4 / 5; max-height: 62vh; width: 100%; }
+.hl-vert .hl-band { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px 14px; background: linear-gradient(180deg, transparent, rgba(10, 6, 14, .78)); }
+.hl-vert .hl-band .big { color: #fff; -webkit-text-fill-color: #fff; background: none; filter: none; text-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.hl-vert .hl-band .muted { color: rgba(255, 255, 255, .85); }
+.hl-vert .hl-pet { padding: 0 16px; }
+.hl-frame { width: 80%; align-self: center; background: #fdfbf7; padding: 10px 10px 4px; border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); transform: rotate(-1.6deg); }
+.hl-frame .hl-photo { aspect-ratio: 4 / 5; max-height: 52vh; width: 100%; border-radius: 1px; }
+.hl-cap .h2-count { text-align: center; padding: 6px 0 4px; }
+.hl-cap .big { font-size: 40px; }
+.hl-cap .muted { color: #5b4a52; font-family: var(--hand, "Caveat", cursive); font-size: 20px; line-height: 1.1; }
+.hl-pola { padding-top: 18px; }
+.hl-side { display: flex; align-items: center; gap: 16px; }
+.hl-lado .hl-photo { flex: 0 0 44%; aspect-ratio: 4 / 5; border-radius: 14px; }
+.hl-lado .h2-count { flex: 1; text-align: center; }
+.hl-circ .hl-photo { flex: none; width: 76px; height: 76px; border-radius: 50%; box-shadow: 0 0 0 3px var(--glass-2); }
+.hl-photo.bg-adj { min-height: 0; }
+.bg-prev { display: flex; flex-direction: column; }
+.bg-prev > .glass { margin: 0; }
+.bg-prev:has(.hl-vert), .bg-prev:has(.hl-pola) { width: 74%; align-self: center; }
 .h2-count { flex: none; }
 .h2-count .big { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
 .pet-mini { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--text); cursor: pointer; }

@@ -6,7 +6,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 // Versión de la guía: si alguien ya vio una anterior, le sale una vez «Lo nuevo» (NEW_STEPS) en vez de la completa.
-const TOUR_VERSION = 36;
+const TOUR_VERSION = 37;
 const PET = { screen: 's-home', tab: 'home', emoji: '🐣', title: 'Su mascota',
   text: 'Adopten un huevo en Inicio. Come cada día que <b>los dos</b> hacen algo en Futari:', list: ['Nace a los 3 días y crece hasta leyenda 👑', 'Si un día no come se pone triste, pero no pierde lo que creció', 'Ganan monedas 🪙 para comprarle ropa y detalles', '4 juegos para competir por el récord'] };
 const SNAPS = { screen: 's-home', tab: 'home', emoji: '📸', title: 'Historias',
@@ -65,6 +65,8 @@ const MEJENGAS = { screen: 's-mejengas', emoji: '⚽', title: 'Mejengas',
 
 const REGALITOS2 = { screen: 's-advent', emoji: '🎁', title: 'Regalitos: más funciones',
   text: 'En el calendario de adviento → <b>🎁 Regalitos</b>:', list: ['Los 24 días de un vistazo, el paso «📍 Escondido» con nota de dónde lo dejaste y pasar un regalito a otro día', 'Presupuesto total, días especiales ⭐ con su propio rango, tipo de regalito, enlace y foto del producto', 'Una pista para la noche anterior 🔮 y, al abrir la casilla, apostar qué crees que es', '«🎉 ¡Lo encontré!» con foto: dice cuánto tardaste y queda en el álbum'] };
+const CONTADOR_DIS = { screen: 's-home', emoji: '📸', title: 'Diseños del contador',
+  text: 'En Ajustes → Tu estilo → Foto del contador eligen cómo se ve su foto en Inicio:', list: ['📱 Vertical: la foto entera y alta, ideal para fotos verticales', '📸 Polaroid, ◧ Lado a lado o ⚪ Círculo (el más compacto)', '🖼️ Fondo sigue siendo el de siempre', '✂️ «Ajustar la foto» toma la forma del diseño que elijan'] };
 const REGALITOS4 = { screen: 's-advent', emoji: '🧺', title: 'Regalitos atrasados',
   text: 'En <b>🎁 Regalitos</b>, si te quedó alguno sin dar:', list: ['⏳ Arriba salen los que te quedaron pendientes', '🔗 Con un toque se los das hoy, junto con el de hoy: los marcas todos de una vez', '🤝 Si alguno ya se lo diste en la mano, lo marcas ahí mismo'] };
 const REGALITOS3 = { screen: 's-advent', emoji: '🔗', title: 'Regalitos: cambiar y juntar días',
@@ -138,7 +140,7 @@ const STEPS = () => [
 ];
 // Solo lo nuevo, para quien ya conocía la app
 // Lo nuevo de cada versión de la guía; a quien se saltó varias le salen todas las que no vio
-const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4] };
+const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS] };
 // Pasos con gate (secciones que no todos ven todavía): salen cuando la persona ya ve la sección y no lo ha visto
 // (prefs.tourGates.<gate>), sin importar la versión. Los demás, por versión.
 const gateSeen = g => !!profile(uid()).prefs?.tourGates?.[g];

@@ -1,7 +1,8 @@
 {
-  "version": "1.51.0",
-  "notes": ["🧺 Regalitos atrasados: si te quedó alguno sin dar, arriba en Regalitos (y en la campana) te sale, y con un toque los juntas todos con el de hoy. Si alguno ya lo diste en la mano, lo marcas ahí mismo."],
+  "version": "1.52.0",
+  "notes": ["📸 Diseños del contador: en Ajustes → Tu estilo eligen cómo se ve su foto en Inicio: Vertical (la foto entera, ideal para fotos verticales), Polaroid, Lado a lado o Círculo. «Fondo» sigue siendo el de siempre, y «Ajustar la foto» toma la forma del diseño."],
   "history": [
+    { "version": "1.52.0", "notes": ["📸 Diseños del contador: en Ajustes → Tu estilo eligen cómo se ve su foto en Inicio: Vertical (la foto entera, ideal para fotos verticales), Polaroid, Lado a lado o Círculo. «Fondo» sigue siendo el de siempre, y «Ajustar la foto» toma la forma del diseño."] },
     { "version": "1.51.0", "notes": ["🧺 Regalitos atrasados: si te quedó alguno sin dar, arriba en Regalitos (y en la campana) te sale, y con un toque los juntas todos con el de hoy. Si alguno ya lo diste en la mano, lo marcas ahí mismo."] },
     { "version": "1.50.0", "notes": ["💡 Sugerencia de canción: en la canción del día (y en su playlist) Futari les sugiere una según lo que les gusta: sus artistas, lo que se dedican y sus canciones del día. La pueden usar como canción de hoy, agregarla a la playlist o pedir otra.", "✂️ Ajusten la foto del contador: en Ajustes → Tu estilo → «Ajustar la foto» la mueven con el dedo, la acercan y cambian qué tanto se ve."] },
     { "version": "1.49.0", "notes": ["🔧 Mejoras y arreglos."] },
