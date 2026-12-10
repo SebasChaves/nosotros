@@ -2,7 +2,7 @@
 //   Ingresos (por día, horas, teléfonos, datos, errores) · Estadísticas (uso, notificaciones, quién hace más) · Pruebas.
 import { query, where, orderBy, limit, getDocs, getCountFromServer, writeBatch, increment, arrayUnion, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, icon, paint, on, onShow, expose, toast, ask, col, ref, avatar, loadPhotos, nameOf, openSheet, celebrate,
-         today, dayKey, todayKey, parseDate, fmtShort, fmtDay, plural, COLLECTIONS, uid, EMU, vnum, vlabel, auth, logCol, logRef, SECTIONS } from './core.js';
+         today, dayKey, todayKey, parseDate, fmtShort, fmtDay, plural, COLLECTIONS, uid, EMU, vnum, vlabel, auth, logCol, logRef, SECTIONS, gateOn, profile } from './core.js';
 import { isTester, testerCard } from './testing.js';
 import { giftAdminCards } from './gifts.js';
 import { NOTIF_TYPES, pushHere, pushConfigured } from './push.js';
@@ -18,7 +18,7 @@ import { skinAdminCard } from './settings.js';
 import { ligaAdminCard } from './liga.js';
 import { spAdminCard } from './sorpresa.js';
 
-let range = 14, selDay = null, visits = [], errors = [], usage = [], stats = [], photoCount = null, loading = false, tab = 'ingresos';
+let range = 14, selDay = null, visits = [], errors = [], usage = [], stats = [], acts = [], photoCount = null, loading = false, tab = 'ingresos';
 const COLORS = ['var(--g1)', 'var(--g2)'];
 const people = () => {
   const ids = Object.entries(S.settings.members || {}).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0)).map(([id]) => id);
@@ -51,13 +51,16 @@ async function load() {
   if (loading) return; loading = true;
   const sinceDate = new Date(today().getFullYear(), today().getMonth(), today().getDate() - (range - 1)), since = sinceDate.getTime(), sinceKey = dayKey(sinceDate);
   try {
-    const [vs, es, pc, us, st] = await Promise.all([
+    const [vs, es, pc, us, st, ac] = await Promise.all([
       getDocs(query(logCol('visits'), where('at', '>=', since), orderBy('at', 'desc'))),
       getDocs(query(logCol('errors'), orderBy('at', 'desc'), limit(100))),
       getCountFromServer(col('photos')).catch(() => null),
       getDocs(query(logCol('usage'), where('day', '>=', sinceKey))).catch(() => null),
       getDocs(query(col('stats'), where('day', '>=', sinceKey))).catch(() => null),
+      // Uso de cada función (1.49.0): las acciones del periodo (solo se usan los contadores «n» por colección)
+      getDocs(query(logCol('actions'), where('day', '>=', sinceKey))).catch(() => null),
     ]);
+    acts = ac ? ac.docs.map(d => { const x = d.data(); return { uid: x.uid, day: x.day, n: x.n || {} }; }) : [];
     visits = vs.docs.map(d => ({ id: d.id, ...d.data() }));
     usage = us ? us.docs.map(d => d.data()) : [];
     stats = st ? st.docs.map(d => d.data()) : [];
@@ -331,7 +334,9 @@ function statsHTML(ids, days) {
     ['😍 Reacciones', id => sum('acts', id, 'react')],
     ['💌 Notas', id => D.notes.filter(n => n.fromUid === id && msInRange(n.createdAt)).length],
     ['🎟️ Cupones regalados', id => D.coupons.filter(c => c.fromUid === id && msInRange(c.createdAt)).length],
-    ['🎵 Canciones dedicadas', id => D.songs.filter(s => s.dedication?.by === id && msInRange(s.dedication.at)).length],
+    ['🎵 Canciones dedicadas', id => D.songs.reduce((n, s) => n + (s.deds?.length ? s.deds : s.dedication ? [s.dedication] : []).filter(d => d.by === id && msInRange(d.at)).length, 0)],
+    ['🎵 Canciones del día', id => D.moods.filter(m => inRange(m.id) && m.songs?.[id]).length],
+    ['🎮 Adivina la canción (récord)', id => profile(id).songGame?.best || 0],
     ['🙂 Días con ánimo', id => D.moods.filter(m => inRange(m.id) && m[id]).length],
     ['💬 Preguntas respondidas', id => D.answers.filter(a => inRange(a.id) && a.answers?.[id]).length],
     ['⚡ Respondió primero', id => D.answers.filter(a => { if (!inRange(a.id)) return false; const x = a.answers || {}, o = ids.find(u => u !== id); return x[id]?.at && x[o]?.at && x[id].at < x[o].at; }).length],
@@ -347,9 +352,50 @@ function statsHTML(ids, days) {
   return `<div class="glass stack"><span class="label">📱 Uso de la app · ${range} días</span>
       <p class="tiny muted" style="margin:0">Tiempo con Futari abierta y a la vista, por sección.</p></div>
     <div class="stack" style="gap:14px">${use}</div>
+    ${funcHTML(ids)}
     <div class="glass stack"><span class="label">⚖️ Quién hace más · ${range} días</span>${who}</div>
     <div class="glass stack"><span class="label">🔔 Notificaciones · ${range} días</span>${notif}</div>`;
 }
+/* ---------- Uso de cada función (1.49.0) ----------
+   Con lo que ya se guarda, sin anotar nada nuevo:
+   - tiempo en cada pantalla (adminlogs «usage»: secs por pantalla y día, de cada uno) y en cuántos días se abrió (15 s o más)
+   - acciones de cada tipo (adminlogs «actions»: n.<colección> = { a, e, d } por día y persona; sin los ajustes ni lo automático
+     de la app, que van en otras colecciones)
+   Cada pantalla suma las acciones de sus colecciones (COL_SCREEN). Abajo: lo que no se usó en el periodo. */
+const SKIP_COLS = new Set(['profiles', 'push', 'activity', '_couple', '_auth', 'liga']);
+const screenName = k => SCREENS[k] || SECTIONS.find(([id]) => id === 's-' + k)?.[2] || k;
+let funcOpen = false;
+function funcHTML(ids) {
+  const per = {};
+  for (const u of usage) for (const [k, v] of Object.entries(u.secs || {})) {
+    if (['more', 'search', 'admin', 'settings'].includes(k)) continue;
+    const x = per[k] ||= { t: {}, days: new Set(), a: {} }; x.t[u.uid] = (x.t[u.uid] || 0) + v; if (v >= 15) x.days.add(u.day);
+  }
+  const byCol = {};
+  for (const a of acts) for (const [c, o] of Object.entries(a.n)) { if (SKIP_COLS.has(c)) continue; const n = (o.a || 0) + (o.e || 0) + (o.d || 0); if (!n) continue; (byCol[c] ||= {})[a.uid] = (byCol[c][a.uid] || 0) + n; }
+  for (const [c, x] of Object.entries(byCol)) { const sc = (COL_SCREEN[c] || '').replace(/^s-/, ''); if (!sc) continue; const p = per[sc] ||= { t: {}, days: new Set(), a: {} }; for (const [u, n] of Object.entries(x)) p.a[u] = (p.a[u] || 0) + n; }
+  const tot = o => Object.values(o).reduce((s, v) => s + v, 0);
+  const list = Object.entries(per).map(([k, x]) => ({ k, t: tot(x.t), d: x.days.size, a: tot(x.a), x })).filter(r => r.t || r.a).sort((a, b) => b.t - a.t || b.a - a.a);
+  const mx = Math.max(1, ...list.map(r => r.t));
+  const shown = funcOpen ? list : list.slice(0, 12);
+  const unused = SECTIONS.filter(([id]) => id !== 's-admin' && gateOn(id) && !per[id.slice(2)]).map(([, , n]) => n);
+  const cols = Object.entries(byCol).map(([c, x]) => ({ c, n: tot(x), x })).sort((a, b) => b.n - a.n);
+  return `<div class="glass stack"><span class="label">🧩 Uso de cada función · ${range} días</span>
+      <p class="tiny muted" style="margin:0">Tiempo en cada pantalla (de los dos), en cuántos días la abrieron y cuántas cosas hicieron ahí (agregar, cambiar, borrar). La barra de color dice cómo se reparte entre ${ids.map(id => esc(nameOf(id))).join(' y ')}.</p>
+      ${list.length ? shown.map(r => `<div class="adm-func"><div class="row"><b class="small">${esc(screenName(r.k))}</b><span class="tiny muted">${[r.t ? `⏱ ${dur(r.t)}` : '', r.d ? `📅 ${r.d} ${r.d === 1 ? 'día' : 'días'}` : '', r.a ? `✍️ ${r.a}` : ''].filter(Boolean).join(' · ')}</span></div>
+          ${r.t ? `<div class="adm-barline"><i style="width:${Math.round(r.t / mx * 100)}%"></i></div>` : ''}
+          ${ids.length === 2 ? r.t ? duel(ids, ids.map(id => r.x.t[id] || 0), dur) : duel(ids, ids.map(id => r.x.a[id] || 0)) : ''}</div>`).join('')
+        + (list.length > 12 ? `<button class="link" onclick="admFunc()">${funcOpen ? 'Ver menos' : `Ver las ${list.length}`}</button>` : '')
+      : '<p class="small muted" style="margin:0">Todavía no hay datos en este periodo.</p>'}
+      ${unused.length ? `<span class="tiny muted" style="margin-top:6px">😴 Sin abrir en estos ${range} días (${unused.length}):</span><div class="chips">${unused.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div>` : ''}</div>
+    ${cols.length ? `<div class="glass stack"><span class="label">✍️ Lo que hacen, por tipo · ${range} días</span>
+      <p class="tiny muted" style="margin:0">Cuántas veces agregaron, cambiaron o borraron algo de cada tipo (incluye lo de Inicio: ánimo, preguntas, foto del día…).</p>
+      ${ids.length === 2 ? names2(ids) : ''}
+      ${cols.map(r => `<div class="adm-who"><span class="small">${esc(COL_NAMES[r.c] || r.c)}</span>${ids.length === 2 ? duel(ids, ids.map(id => r.x[id] || 0)) : `<b class="num">${r.n}</b>`}</div>`).join('')}</div>` : ''}`;
+}
+const names2 = ids => `<div class="row"><span class="small"><i class="adm-dot" style="background:${COLORS[0]}"></i>${esc(nameOf(ids[0]))}</span><span class="small">${esc(nameOf(ids[1]))}<i class="adm-dot" style="background:${COLORS[1]};margin:0 0 0 6px"></i></span></div>`;
+function admFunc() { funcOpen = !funcOpen; render(); }
+
 /* ---------- Pestaña Bitácoras ---------- */
 const COL_NAMES = { bucket: 'Bucket list', ideas: 'Ideas de citas', notes: 'Notas', coupons: 'Cupones', dates: 'Fechas', moments: 'Momentos', lists: 'Decidir',
   answers: 'Pregunta del día', moods: 'Ánimo', challenges: 'Reto semanal', groceries: 'Súper', expenses: 'Gastos', places: 'Restaurantes', trips: 'Viajes',
@@ -630,4 +676,4 @@ async function admForceUpdate() {
 }
 
 onShow('s-admin', () => { render(); load(); });
-expose({ labSpecies, labStage, labMood, labTime, labFed, ...labWearFns, labAll, labNone, labRandom, labHatch, labGame, admTab, admSub, admMore, admF, admMigrate, admRange, admDay, admReload, admCsv, admPurge, admClearErrors, admDelReport, admForceUpdate });
+expose({ admFunc, labSpecies, labStage, labMood, labTime, labFed, ...labWearFns, labAll, labNone, labRandom, labHatch, labGame, admTab, admSub, admMore, admF, admMigrate, admRange, admDay, admReload, admCsv, admPurge, admClearErrors, admDelReport, admForceUpdate });

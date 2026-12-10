@@ -772,6 +772,12 @@ body:not([data-theme="light"]) .map-box .leaflet-tile-pane { filter: invert(1) h
 .adm-bar .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adm-barline { height: 8px; border-radius: 8px; background: var(--line); overflow: hidden; }
 .adm-barline i { display: block; height: 100%; border-radius: 8px; }
+/* Uso de cada función (1.49.0) */
+.adm-func { display: flex; flex-direction: column; gap: 5px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.adm-func .row { gap: 8px; align-items: baseline; }
+.adm-func .adm-barline { height: 6px; }
+.adm-func .adm-barline i { background: var(--grad); }
+.adm-func .adm-duel b { white-space: nowrap; font-size: 13px; }
 .adm-bar .num { text-align: right; }
 /* ===== Estilo navideño (season.js, del 15 de noviembre al 6 de enero) =====
    Pisa por la temporada el acento que eligió cada uno (con !important porque applyAccent pone variables en línea). */
