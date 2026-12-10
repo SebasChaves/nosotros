@@ -141,7 +141,7 @@ function sheetDrag() {
   let y0 = null, dy = 0, t0 = 0, dragging = false;
   panel.addEventListener('touchstart', e => {
     y0 = null;
-    if (e.touches.length !== 1 || panel.scrollTop > 0 || e.target.closest('.chips.scroll, .map-box, input[type=range]')) return;
+    if (e.touches.length !== 1 || panel.scrollTop > 0 || e.target.closest('.chips.scroll, .map-box, input[type=range], .noswipe')) return;
     y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); dragging = false;
   }, { passive: true });
   panel.addEventListener('touchmove', e => {

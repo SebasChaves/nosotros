@@ -43,6 +43,7 @@ function render() {
     ${S.data.songs.length > 1 ? `<div class="grid2"><button class="btn ghost small" style="width:100%" onclick="playAll()">▶ Escuchar todas</button><button class="btn ghost small" style="width:100%" onclick="randomSong()">${icon('dice')} Una al azar</button></div>` : ''}
     ${S.data.songs.length ? `<div class="grid2"><button class="btn ghost small" style="width:100%" onclick="openDedics()">💌 Dedicatorias${dedCount() ? ` · ${dedCount()}` : ''}</button><button class="btn ghost small" style="width:100%" onclick="songGame()">🎮 Adivina la canción</button></div>` : ''}
     ${gameRecords()}
+    ${S.data.songs.length ? `<div class="glass stack" style="gap:8px"><span class="label">💡 Sugerencia de hoy</span>${suggestionHTML(!songOfDay(uid()))}</div>` : ''}
     ${songDaysHTML()}
     ${list.length ? list.map(s => songCard(s)).join('') : !S.data.songs.length ? `<div class="glass center stack"><div style="font-size:44px">🎵</div><h2>La banda sonora de ustedes</h2>
       <p class="muted" style="margin:0">Agreguen las canciones que les recuerdan momentos: su primera cita, un viaje, la que bailaron…</p>
@@ -267,7 +268,7 @@ const miniSong = (x, who) => `<div class="row start" style="gap:10px">${x.thumb 
 export function songDayCard() {
   const p = partnerUid(), mine = songOfDay(uid()), theirs = p && songOfDay(p), pn = esc(partnerName());
   return `<div class="glass stack" style="gap:10px"><div class="row"><span class="label">🎵 Canción del día</span><button class="link" onclick="go('s-music')">Su playlist</button></div>
-    ${mine ? miniSong(mine, 'Tu canción de hoy') : `<p class="small muted" style="margin:0">¿Qué canción te suena hoy?</p>
+    ${mine ? miniSong(mine, 'Tu canción de hoy') : `${suggestionHTML(true)}<p class="small muted" style="margin:0">¿O cuál te suena hoy?</p>
       <div class="add-row"><input id="sdQ" placeholder="Busca una canción" aria-label="Buscar canción" onkeydown="if(event.key==='Enter')songDaySearch()"><button class="btn" aria-label="Buscar" onclick="songDaySearch()">${icon('search')}</button></div>
       <div id="sdRes" class="stack" style="gap:2px"></div>
       ${S.data.songs.length ? `<div class="chips scroll">${S.data.songs.slice(0, 8).map(s => `<button class="chip" onclick="songDayPick('${s.id}')">${esc(s.title)}</button>`).join('')}</div>` : ''}`}
@@ -290,6 +291,77 @@ function songDayPick(id) {
   saveSongDay({ title: s.title, artist: s.artist || '', thumb: s.thumb || '', preview: s.preview || '', apple: s.apple || '', song: s.id });
 }
 function playUrl(u) { audio?.pause(); queue = []; playing = null; audio = new Audio(u); audio.play().catch(() => toast('No se pudo reproducir')); }
+
+/* ---------- 💡 Sugerencia de canción (1.50.0) ----------
+   Sale de lo que ya guardaron: los artistas de su playlist (pesan 2), de sus dedicatorias y de sus canciones del día.
+   Cada día se toma uno de los 3 que más les gustan (rota por día) y se busca en Apple una canción suya que no esté en la
+   playlist ni haya sido canción del día. Si no hay internet o todavía no hay gustos: una de su playlist, primero la de un
+   aniversario (misma fecha de otro año), después «nuestra canción» y si no, una que no ha sido canción del día en 30 días.
+   Se guarda en el teléfono la del día (futari-sug-<uid>) para no buscar cada vez que se abre Inicio. */
+const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+function tasteArtists() {
+  const c = {}, add = (a, n) => { const k = nrm(a); if (!k) return; (c[k] ||= { name: a, n: 0 }).n += n; };
+  for (const s of S.data.songs) { add(s.artist, 2 + (s.deds?.length || (s.dedication ? 1 : 0))); }
+  for (const m of S.data.moods) for (const x of Object.values(m.songs || {})) if (x) add(x.artist, 1);
+  return Object.values(c).sort((a, b) => b.n - a.n);
+}
+const knownTitles = () => new Set([...S.data.songs.map(s => nrm(s.title)), ...S.data.moods.flatMap(m => Object.values(m.songs || {}).filter(Boolean).map(x => nrm(x.title)))]);
+const SUG_KEY = () => 'futari-sug-' + uid();
+let sugLoading = false, sugSkip = 0, sugMem = null;
+const dayNum = () => Math.floor(today().getTime() / 864e5);
+export function songSuggestion() {
+  if (sugMem?.day === todayKey()) return sugMem.x;
+  try { const d = JSON.parse(localStorage.getItem(SUG_KEY()) || 'null'); if (d?.day === todayKey() && d.x) return d.x; } catch {}
+  if (!sugLoading) loadSuggestion();
+  return null;
+}
+function fromPlaylist(skip) {
+  const md = todayKey().slice(5), yr = today().getFullYear(), songs = S.data.songs;
+  if (!songs.length) return null;
+  const recent = new Set(S.data.moods.filter(m => (today() - parseDate(m.id)) / 864e5 <= 30).flatMap(m => Object.values(m.songs || {}).filter(Boolean).map(x => nrm(x.title))));
+  const anniv = songs.filter(s => s.date?.slice(5) === md && Number(s.date.slice(0, 4)) < yr);
+  const ours = songs.filter(s => s.ours), rest = songs.filter(s => !recent.has(nrm(s.title)));
+  const [list, why] = anniv.length && !skip ? [anniv, s => `Hace ${yr - Number(s.date.slice(0, 4)) === 1 ? 'un año' : `${yr - Number(s.date.slice(0, 4))} años`} la guardaron`]
+    : ours.length && skip === 1 ? [ours, () => 'Es «nuestra canción» 💞'] : [rest.length ? rest : songs, () => 'De su playlist; hace rato no suena'];
+  const s = list[(dayNum() + skip) % list.length];
+  return { title: s.title, artist: s.artist || '', thumb: s.thumb || '', preview: s.preview || '', apple: s.apple || '', song: s.id, why: why(s) };
+}
+async function loadSuggestion() {
+  sugLoading = true;
+  let x = null;
+  try {
+    const arts = tasteArtists().slice(0, 3);
+    if (arts.length && navigator.onLine !== false) {
+      const a = arts[(dayNum() + sugSkip) % arts.length];
+      const r = await (await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(a.name)}&entity=song&attribute=artistTerm&limit=30&country=${country()}`)).json();
+      const kn = knownTitles(), first = nrm(a.name).split(' ')[0];
+      const pool = (r.results || []).filter(t => t.previewUrl && nrm(t.artistName).includes(first) && !kn.has(nrm(t.trackName)));
+      if (pool.length) { const t = pool[(dayNum() * 7 + sugSkip) % pool.length];
+        x = { title: (t.trackName || '').slice(0, 80), artist: (t.artistName || '').slice(0, 60), thumb: safe((t.artworkUrl100 || '').replace('100x100bb', '300x300bb')), preview: safe(t.previewUrl), apple: safe(t.trackViewUrl), why: `Porque les gusta ${a.name}`, fresh: true }; }
+    }
+  } catch {}
+  if (!x) x = fromPlaylist(sugSkip);
+  sugMem = { day: todayKey(), x };
+  try { localStorage.setItem(SUG_KEY(), JSON.stringify({ day: todayKey(), x })); } catch {}
+  sugLoading = false;
+  window.rerenderHome?.(); if ($('s-music')?.classList.contains('active')) render();
+}
+// Bloque para la canción del día (Inicio) y la playlist
+export function suggestionHTML(forDay = true) {
+  const x = songSuggestion();
+  if (!x) return sugLoading ? '<p class="tiny muted" style="margin:0">💡 Buscando una sugerencia…</p>' : '';
+  return `<div class="sug">${miniSong(x, `💡 ${esc(x.why || 'Sugerencia de hoy')}`)}
+    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-start">${forDay ? '<button class="btn small" onclick="sugUse()">🎵 Es mi canción de hoy</button>' : ''}
+      ${x.fresh ? '<button class="btn ghost small" onclick="sugAdd()">＋ A la playlist</button>' : ''}<button class="btn ghost small" onclick="sugNext()">🔄 Otra</button></div></div>`;
+}
+function sugUse() { const x = songSuggestion(); if (!x) return; const { why, fresh, ...song } = x; saveSongDay(song); }
+function sugAdd() {
+  const x = songSuggestion(); if (!x) return;
+  if (S.data.songs.some(s => nrm(s.title) === nrm(x.title))) return toast('Ya está en su playlist');
+  write(setDoc(newRef('songs'), { title: x.title, artist: x.artist, url: '', thumb: x.thumb, preview: x.preview, apple: x.apple, why: '', date: todayKey(), ours: false, by: uid(), createdAt: Date.now() }));
+  toast('Agregada a su playlist 🎵');
+}
+function sugNext() { sugSkip++; sugMem = null; try { localStorage.removeItem(SUG_KEY()); } catch {} loadSuggestion(); }
 // Historial en la playlist: los últimos 14 días con canción
 function songDaysHTML() {
   const p = partnerUid(), days = S.data.moods.filter(m => m.songs && Object.values(m.songs).some(Boolean)).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 14);
@@ -360,4 +432,4 @@ function sgEnd() {
 
 on('songs moods profiles', () => { if ($('s-music').classList.contains('active')) render(); });
 onShow('s-music', () => { render(); setTimeout(findPreviews, 1500); });
-expose({ playUrl, playAll, nextSong, stopSongs, openDedics, dedReact, dedReply, songDayPick, songDaySearch, songDayChoose, songGame, sgAnswer, sgReplay, addSong, songSearch, songChoose, songCoverPick, saveSong, delSong, songWho, randomSong, playSong, dedicateSong, saveDedication, openDedication });
+expose({ sugUse, sugAdd, sugNext, playUrl, playAll, nextSong, stopSongs, openDedics, dedReact, dedReply, songDayPick, songDaySearch, songDayChoose, songGame, sgAnswer, sgReplay, addSong, songSearch, songChoose, songCoverPick, saveSong, delSong, songWho, randomSong, playSong, dedicateSong, saveDedication, openDedication });

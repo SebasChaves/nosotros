@@ -250,6 +250,11 @@ body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5F
 .h2.with-bg .bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; }
 .h2.with-bg .bgshade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--shade), transparent); }
 .h2 > :not(.bgimg):not(.bgshade) { position: relative; }
+.h2 .bgimg { transition: none; }
+.bg-adj { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 104px; }
+.bg-adj:active { cursor: grabbing; }
+/* Sugerencia de canción (1.50.0) */
+.sug { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--soft); border: 1px dashed var(--line); }
 .h2-count { flex: none; }
 .h2-count .big { font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
 .pet-mini { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; color: var(--text); cursor: pointer; }

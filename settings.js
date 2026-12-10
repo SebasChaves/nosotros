@@ -2,7 +2,7 @@
 import { setDoc, deleteDoc, writeBatch, getDocs } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { signOut } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { $, S, db, auth, esc, icon, picon, pbadge, paint, on, onShow, expose, toast, write, ref, col, privRef, coupleRef, go, openSheet, closeSheet,
-         COLLECTIONS, PRIVATE, cachePhoto, forgetPhoto, compressImage, photoError, loadPhotos, parseDate, today, dayKey,
+         COLLECTIONS, PRIVATE, cachePhoto, forgetPhoto, compressImage, photoError, loadPhotos, parseDate, today, dayKey, daysBetween,
          fmtMoney, nameOf, partnerUid, partnerName, myName, profile, plural, uid, avatar, ask, inBar, gateOn, softDelete, logHooks } from './core.js';
 import { ACCENTS, CURRENCIES, accentFromColor } from './data.js';
 import { PUSH } from './push-config.js';
@@ -11,7 +11,7 @@ import { balance } from './money.js';
 import { badgeCount } from './badges.js';
 import { pinEnabled } from './lock.js';
 import { quizWaiting } from './quiz.js';
-import { homeLayout, HOME_CARDS, HOME_OFF, COUNTER_UNITS, topTapped } from './home.js';
+import { homeLayout, HOME_CARDS, HOME_OFF, COUNTER_UNITS, topTapped, bgImg, bgImgStyle } from './home.js';
 import { aprendeHTML, learnPrefs } from './aprende.js';
 import { qLearnOn } from './pregunta.js';
 import { diarySub } from './diary.js';
@@ -140,9 +140,10 @@ function estiloHTML(prefs) {
       <div class="seg">${TEXT_SIZES.map(([k, l]) => `<button class="${(prefs.textSize || 'n') === k ? 'on' : ''}" onclick="setTextSize('${k}')">${l}</button>`).join('')}</div>
       <p class="tiny muted" style="margin:0">Agranda todo en este teléfono (menos los juegos y el mapa).</p>
       <span class="label" style="margin-top:6px">Foto de fondo del contador</span>
-      ${prefs.bg ? `<img data-photo="bg-${uid()}" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:16px">` : ''}
+      ${prefs.bg ? `<div class="glass h2 with-bg" style="margin:0">${bgImg()}<div class="bgshade"></div>${counterPreview()}</div>` : ''}
       <div class="grid2"><label class="btn ghost small" style="width:100%">${icon('photo')} ${prefs.bg ? 'Cambiar' : 'Elegir foto'}<input type="file" accept="image/*" hidden onchange="pickBg(this)"></label>
-        ${prefs.bg ? `<button class="btn ghost small" style="width:100%" onclick="removeBg()">Quitar</button>` : ''}</div></div>`;
+        ${prefs.bg ? `<button class="btn ghost small" style="width:100%" onclick="removeBg()">Quitar</button>` : ''}</div>
+      ${prefs.bg ? '<button class="btn small" onclick="openBgAdjust()">✂️ Ajustar la foto (mover, acercar, intensidad)</button>' : ''}</div>`;
 }
 function pinHTML() {
   return `
@@ -353,7 +354,52 @@ async function pickBg(input) {
     batch.set(ref('profiles', uid()), { prefs: { bg: true } }, { merge: true });
     cachePhoto(`bg-${uid()}`, data);
     write(batch.commit()); toast('Foto de fondo lista');
+    setTimeout(openBgAdjust, 600); // foto nueva: de una vez a acomodarla
   } catch (e) { photoError(e); }
+}
+/* ---------- Ajustar la foto del contador (1.50.0) ----------
+   prefs.bgPos = { x, y (0–100, qué parte de la foto se ve), z (acercar, 1–3), o (intensidad, 0.2–1) }. La usa bgImg()
+   (home.js) en la tarjeta del contador. Se mueve arrastrando la foto o con los controles. */
+let bgAdj = null;
+function counterPreview() {
+  const n = S.settings.start ? Math.max(0, daysBetween(parseDate(S.settings.start), today())) : 0;
+  return `<div class="h2-count"><div class="big grad-text">${n.toLocaleString('es')}</div><div class="small muted">días juntos</div></div>`;
+}
+function openBgAdjust() {
+  if (!profile(uid()).prefs?.bg) return;
+  const p = profile(uid()).prefs?.bgPos || {}; bgAdj = { x: p.x ?? 50, y: p.y ?? 50, z: p.z ?? 1, o: p.o ?? 0.5 };
+  const sl = (k, l, min, max, step, v) => `<div><label class="f" for="bgA-${k}">${l}</label><input type="range" id="bgA-${k}" min="${min}" max="${max}" step="${step}" value="${v}" oninput="bgAdjSet('${k}', this.value)"></div>`;
+  openSheet(`<div class="stack"><h2>✂️ Ajustar la foto</h2>
+    <p class="small muted" style="margin:0">Arrastra la foto con el dedo para elegir qué parte se ve. Así queda en Inicio.</p>
+    <div class="glass h2 with-bg bg-adj noswipe" id="bgAdjBox" style="margin:0">${bgImg('bgAdjImg')}<div class="bgshade"></div>${counterPreview()}</div>
+    ${sl('z', '🔍 Acercar', 1, 3, 0.05, bgAdj.z)}
+    ${sl('o', '☀️ Intensidad de la foto', 0.2, 1, 0.05, bgAdj.o)}
+    ${sl('x', '↔️ Izquierda / derecha', 0, 100, 1, bgAdj.x)}
+    ${sl('y', '↕️ Arriba / abajo', 0, 100, 1, bgAdj.y)}
+    <div class="grid2"><button class="btn ghost" onclick="bgAdjReset()">Volver al centro</button><button class="btn" onclick="bgAdjSave()">Guardar</button></div></div>`);
+  loadPhotos($('sheetBody'));
+  const box = $('bgAdjBox'); let drag = null;
+  box.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, bx: bgAdj.x, by: bgAdj.y }; box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => {
+    if (!drag) return; const r = box.getBoundingClientRect(), k = 140 / bgAdj.z;
+    bgAdj.x = Math.max(0, Math.min(100, drag.bx - (e.clientX - drag.x) / r.width * k));
+    bgAdj.y = Math.max(0, Math.min(100, drag.by - (e.clientY - drag.y) / r.height * k));
+    bgAdjPaint();
+  });
+  const up = () => { drag = null; }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+}
+function bgAdjPaint() {
+  const img = $('bgAdjImg'); if (!img || !bgAdj) return;
+  Object.assign(img.style, bgImgStyle(bgAdj));
+  for (const k of ['x', 'y']) { const s = $('bgA-' + k); if (s) s.value = Math.round(bgAdj[k]); }
+}
+function bgAdjSet(k, v) { if (!bgAdj) return; bgAdj[k] = Number(v); bgAdjPaint(); }
+function bgAdjReset() { bgAdj = { x: 50, y: 50, z: 1, o: 0.5 }; ['z', 'o'].forEach(k => { const s = $('bgA-' + k); if (s) s.value = bgAdj[k]; }); bgAdjPaint(); }
+function bgAdjSave() {
+  if (!bgAdj) return;
+  const r = n => Math.round(n * 100) / 100;
+  write(setDoc(ref('profiles', uid()), { prefs: { bgPos: { x: r(bgAdj.x), y: r(bgAdj.y), z: r(bgAdj.z), o: r(bgAdj.o) } } }, { merge: true }));
+  closeSheet(); toast('Foto acomodada ✨');
 }
 async function pickAvatar(input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
@@ -578,4 +624,4 @@ on('ideas profiles push', () => { if ($('s-settings').classList.contains('active
 onShow('s-settings', () => { sec = nextSec; nextSec = ''; renderSettings(); });
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
 onShow('s-more', renderMore);
-expose({ openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+expose({ openBgAdjust, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });

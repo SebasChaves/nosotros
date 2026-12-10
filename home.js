@@ -277,9 +277,16 @@ const ZONE_ALERT = ['urgent', 'cravings', 'lejos', 'sorpresa', 'mejenga'];
 const ZONE_DAILY = ['mood', 'question', 'guess', 'songday', 'challenge', 'advent'];
 const ZONE_CAROUSEL = ['tips', 'upcoming', 'money', 'memory', 'liga', 'week'];
 let curCards = {}, openRow = null;
+// Foto de fondo del contador con su ajuste (Ajustes → Tu estilo → Ajustar la foto, 1.50.0: prefs.bgPos)
+export const bgImgStyle = (p = {}) => { const x = p.x ?? 50, y = p.y ?? 50, z = p.z ?? 1, o = p.o ?? 0.5;
+  return { objectPosition: `${x}% ${y}%`, transform: z !== 1 ? `scale(${z})` : '', transformOrigin: `${x}% ${y}%`, opacity: String(o) }; };
+export function bgImg(id = '') {
+  const s = bgImgStyle(profile(uid()).prefs?.bgPos);
+  return `<img class="bgimg" ${id ? `id="${id}"` : ''} data-photo="bg-${uid()}" alt="" draggable="false" style="object-position:${s.objectPosition};${s.transform ? `transform:${s.transform};` : ''}transform-origin:${s.transformOrigin};opacity:${s.opacity}">`;
+}
 function heroCard(showCount, showPet) {
   const bg = showCount && profile(uid()).prefs?.bg;
-  return `<div class="glass h2 ${bg ? 'with-bg' : ''}">${bg ? `<img class="bgimg" data-photo="bg-${uid()}" alt=""><div class="bgshade"></div>` : ''}
+  return `<div class="glass h2 ${bg ? 'with-bg' : ''}">${bg ? `${bgImg()}<div class="bgshade"></div>` : ''}
     ${showCount ? counterCard(true) : ''}${showPet ? petMini() : ''}</div>`;
 }
 // Estado de cada fila: [clase, texto]
@@ -442,7 +449,7 @@ function counterCard(compact = false) {
     : [days, days === 1 ? 'día' : 'días', ymd];
   if (compact) return `<div class="h2-count"><div class="big grad-text" id="heroBig">${big.toLocaleString('es')}</div><div class="small muted">${word} ${esc(label)}</div></div>`;
   const bg = profile(uid()).prefs?.bg;
-  return `<div class="glass hero">${bg ? `<img class="bgimg" data-photo="bg-${uid()}" alt=""><div class="bgshade"></div>` : ''}
+  return `<div class="glass hero">${bg ? `${bgImg()}<div class="bgshade"></div>` : ''}
     <div class="in"><div class="big grad-text" id="heroBig">${big.toLocaleString('es')}</div>
     <div class="muted">${word} ${esc(label)} · ${label === 'juntos' ? 'desde el ' : ''}${fmtDate(start)}</div>
     <div class="parts">${parts}</div></div></div>`;
