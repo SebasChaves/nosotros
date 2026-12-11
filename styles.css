@@ -169,6 +169,11 @@ li.done .check-btn, .check-btn.on { background: var(--grad); border-color: trans
 .avatars { display: flex; }
 .avatars .av { border: 2px solid var(--bg); }
 .avatars .av + .av { margin-left: -10px; }
+/* 🟢 Activo ahora (presence.js, 1.54.0): el avatar de la pareja lleva un puntito verde mientras está en la app */
+.avatars .pres-av { position: relative; display: inline-flex; cursor: pointer; }
+.avatars > .pres-av:not(:first-child), .avatars > .pres-av + .av { margin-left: -10px; }
+.pres-dot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: #34C759; border: 2px solid var(--bg); display: none; }
+.pres-dot.on { display: block; }
 .answer b.who { display: flex; align-items: center; gap: 6px; }
 .week .who { display: flex; }
 
@@ -2032,7 +2037,7 @@ body[data-skin="album-scrap"] .dialog .box { border: 0; border-radius: 8px; box-
 
 /* Los dos: avatares con el color de cada uno */
 body[data-skin="album-scrap"] .avatars .av { border: 3px solid var(--p1); background: var(--p1); color: #fff; }
-body[data-skin="album-scrap"] .avatars .av + .av { border-color: var(--p2); background: var(--p2); }
+body[data-skin="album-scrap"] .avatars .av + .av, body[data-skin="album-scrap"] .avatars > :nth-child(2) .av { border-color: var(--p2); background: var(--p2); }
 
 /* ---- Inicio: tarjetas un poquito torcidas y el contador como foto con los dos colores, puntitos y calcomanía ---- */
 body[data-skin="album-scrap"] #s-home { gap: 22px; }

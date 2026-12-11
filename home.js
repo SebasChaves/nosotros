@@ -23,6 +23,7 @@ import { cravingsCard, partnerCravings } from './cravings.js';
 import { giftCard } from './gifts.js';
 import { moneyCard, moneyTodayRows } from './money.js';
 import { notify, meForPartner } from './push.js';
+import { presenceDot, presenceLine } from './presence.js';
 import { adventCard, adventToday } from './advent.js';
 import { xmasGreeting } from './season.js';
 import { sorpresaCard, spAny } from './sorpresa.js';
@@ -105,7 +106,7 @@ function todayCard(forHub = false) {
     head: `${!meDone && p ? `<p class="small muted" style="margin:0">${s ? 'Para no perder la racha' : 'Para empezar una racha'}: marca tu ánimo, responde la pregunta o manda un corazón.${themDone ? `  ${pn} ya hizo lo suyo.` : ''}</p>` : ''}
     <div class="row"><button class="btn" style="flex:1" onclick="sendThink()">${icon('heart-f')} Pensando en ti</button>
       ${p ? `<span class="small muted" style="text-align:right;line-height:1.35">${theirs ? `<b style="color:var(--text)">${pn}</b> pensó en ti ${plural(theirs, 'vez', 'veces')}` : 'Aún no llegan corazones'}<br>tú: ${mine}</span>` : ''}</div>
-    ${p ? toqueRow() : ''}`,
+    ${p ? presenceLine() + toqueRow() : ''}`,
     rows,
   };
   return `<div class="glass stack">
@@ -116,7 +117,7 @@ function todayCard(forHub = false) {
       <button class="btn" style="flex:1" onclick="sendThink()">${icon('heart-f')} Pensando en ti</button>
       ${p ? `<span class="small muted" style="text-align:right;line-height:1.35">${theirs ? `<b style="color:var(--text)">${pn}</b> pensó en ti ${plural(theirs, 'vez', 'veces')}` : `Aún no llegan corazones`}<br>tú: ${mine}</span>` : ''}
     </div>
-    ${p ? toqueRow() : ''}
+    ${p ? presenceLine() + toqueRow() : ''}
     ${rows.length ? `<div>${rows.join('')}</div>` : '<p class="small muted center" style="margin:0">Todo al día ✨</p>'}
   </div>`;
 }
@@ -251,7 +252,7 @@ function renderHome() {
   paint('s-home', `
     <div class="xmas-lights" aria-hidden="true">${'<i></i>'.repeat(14)}</div>
     <div class="topbar"><div class="title"><span class="hi">${special || (h => h < 5 ? 'Buenas noches 🌙' : h < 12 ? 'Buenos días ☀️' : h < 19 ? 'Buenas tardes 🌤️' : 'Buenas noches 🌙')(new Date().getHours()) + (greetName() ? ', ' + esc(greetName()) : '')}</span><span class="brand-wrap">${XMAS_HAT}<h1 class="brand grad-text" style="font-size:30px">Futari</h1></span></div>
-      <div class="row" style="gap:10px"><div class="avatars">${names.map(([id]) => avatar(id, 36)).join('')}</div>
+      <div class="row" style="gap:10px"><div class="avatars">${names.map(([id]) => id === partnerUid() ? `<span class="pres-av" role="button" tabindex="0" aria-label="¿Está en Futari?" onclick="presInfo()">${avatar(id, 36)}${presenceDot(id)}</span>` : avatar(id, 36)).join('')}</div>
       ${bellButton()}
       <button class="icon-btn" onclick="openSearch()" aria-label="Buscar">${icon('search')}</button>
       <button class="icon-btn" onclick="go('s-settings')" aria-label="Ajustes">${icon('gear')}</button></div></div>

@@ -1,7 +1,8 @@
 {
-  "version": "1.53.0",
-  "notes": ["🍿 Pelis y series renovada: tráiler, duración y géneros en cada una; las plataformas se actualizan solas; buscar, ordenar y filtrar por plataforma en su lista; editar las que agregaron a mano; y «✨ Sugerencias» según lo que han visto.", "🔥 «Me muero por verla»: márquenla y sube en la lista (si la marcan los dos, va primero en «¿Qué vemos hoy?»).", "🤫 Nota a ciegas: la nota y el comentario de tu pareja se ven cuando pones la tuya, y les dice si coincidieron.", "📺 Aviso al teléfono el día que sale un capítulo nuevo de una serie que ven, y su peli y serie del año en el Resumen del año."],
+  "version": "1.54.0",
+  "notes": ["🔧 Mejoras y arreglos."],
   "history": [
+    { "version": "1.54.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.53.0", "notes": ["🍿 Pelis y series renovada: tráiler, duración y géneros en cada una; las plataformas se actualizan solas; buscar, ordenar y filtrar por plataforma en su lista; editar las que agregaron a mano; y «✨ Sugerencias» según lo que han visto.", "🔥 «Me muero por verla»: márquenla y sube en la lista (si la marcan los dos, va primero en «¿Qué vemos hoy?»).", "🤫 Nota a ciegas: la nota y el comentario de tu pareja se ven cuando pones la tuya, y les dice si coincidieron.", "📺 Aviso al teléfono el día que sale un capítulo nuevo de una serie que ven, y su peli y serie del año en el Resumen del año."] },
     { "version": "1.52.0", "notes": ["📸 Diseños del contador: en Ajustes → Tu estilo eligen cómo se ve su foto en Inicio: Vertical (la foto entera, ideal para fotos verticales), Polaroid, Lado a lado o Círculo. «Fondo» sigue siendo el de siempre, y «Ajustar la foto» toma la forma del diseño."] },
     { "version": "1.51.0", "notes": ["🧺 Regalitos atrasados: si te quedó alguno sin dar, arriba en Regalitos (y en la campana) te sale, y con un toque los juntas todos con el de hoy. Si alguno ya lo diste en la mano, lo marcas ahí mismo."] },
