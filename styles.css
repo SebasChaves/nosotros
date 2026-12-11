@@ -178,6 +178,13 @@ li.done .check-btn, .check-btn.on { background: var(--grad); border-color: trans
 .poster .img { aspect-ratio: 2 / 3; width: 100%; border-radius: 14px; overflow: hidden; background: var(--glass-2); border: 1px solid var(--line); display: grid; place-items: center; font-size: 30px; position: relative; }
 .poster .img img { width: 100%; height: 100%; object-fit: cover; }
 .poster .img .tag { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 99px; background: rgba(0,0,0,.65); color: #fff; }
+.poster .img .tag.hype { left: auto; bottom: auto; right: 6px; top: 6px; padding: 3px 6px; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.poster .img .tag.rate { left: auto; right: 6px; }
+.sh-tools { display: flex; flex-direction: column; gap: 8px; }
+.sh-tools select { min-width: 0; }
+.sh-rev { margin: 0; padding: 8px 12px; border-left: 3px solid var(--g2); border-radius: 8px; background: var(--glass-2); font-size: 13.5px; line-height: 1.45; }
+.sh-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-actions .btn.on { border-color: var(--g2); color: var(--g2); }
 .poster b { font-size: 12.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .poster small { font-size: 11px; color: var(--muted); }
 .result { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 14px; border: 1px solid transparent; background: none; width: 100%; text-align: left; cursor: pointer; color: var(--text); }

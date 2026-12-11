@@ -141,6 +141,15 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
 - Probado con `runSchedule(..., { dryRun: true })` contra el emulador (Ana con horas aprendidas, Beto con las de siempre).
   **Hay que pegarlo en Cloudflare**; mientras tanto, todo sigue a las horas de siempre.
 
+### Capítulo nuevo de una serie (v24, app 1.53.0)
+
+- A las 18:00 consulta `shows` con `nextEp == hoy` (1 consulta al día) y a los dos les manda «📺 Hoy sale capítulo de «X»»
+  (series en «Viendo») o «📺 Volvió «X»» (series ya vistas), tipo `shows`, `?open=shows`, etiqueta `ep-<id>-<día>`.
+- `nextEp` lo pone la app con TMDB: una vez al día (`checkSeasons`, hasta 20 series) y al abrir el detalle si los datos tienen
+  más de una semana. Si nadie abre la app en días, la fecha puede quedar vieja (el aviso sale igual ese día o no sale).
+- Probado con `runSchedule(..., { dryRun: true })` contra el emulador. **Hay que pegarlo en Cloudflare**; mientras tanto, todo
+  lo demás de pelis funciona, pero sin este aviso.
+
 ### Preguntas de ustedes (v22, app 1.42.0)
 
 - Solo suma `myqs` (preguntas que se escriben el uno al otro, ver pregunta.js) a `BACKUP_COLS`. Los avisos de la pregunta del
@@ -184,7 +193,7 @@ avisos que manda la app los anota la app misma en `notiflog` (DATOS.md). Sin la 
 
 ## Viajes (Worker v10)
 
-Tipos de aviso nuevos en Ajustes: `trips`, `vacations` (vacaciones que pone tu pareja o que coinciden), `shows` (avance en una serie a su ritmo), `fruta` (reto y duelos de Pura fruta) y los mensajes del chat de historias (tipo `snaps`).
+Tipos de aviso nuevos en Ajustes: `trips`, `vacations` (vacaciones que pone tu pareja o que coinciden), `shows` (avance en una serie a su ritmo y, desde el Worker v24, capítulo nuevo), `fruta` (reto y duelos de Pura fruta) y los mensajes del chat de historias (tipo `snaps`).
 
 
 A las 10:00, 30, 7 y 1 día antes de la ida (`trips.start`), a cada uno le llega «✈️ Faltan N días para…» con lo que le

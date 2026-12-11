@@ -3,6 +3,7 @@ import { $, S, esc, icon, paint, on, onShow, expose, loadPhotos, parseDate, toda
          fmtMoney, nameOf, partnerUid, partnerName, myName, plural, uid, gateOn } from './core.js';
 import { backBar } from './lists.js';
 import { spMoments } from './sorpresa.js';
+import { avgRating } from './shows.js';
 
 let year = new Date().getFullYear();
 const inYear = (ms, y) => ms && new Date(ms).getFullYear() === y;
@@ -31,6 +32,13 @@ function stats(y) {
     moodMe: moodCount(me), moodThem: p && moodCount(p),
     quiz: quizRounds.length,
     shows: D.shows.filter(s => s.status === 'seen' && inYear(s.seenAt, y)),
+    // 1.53.0: peli y serie del año (la de mejor nota entre los dos; si empatan, la que calificaron los dos) y horas de películas
+    ...(() => {
+      const seen = D.shows.filter(s => s.status === 'seen' && inYear(s.seenAt, y));
+      const nr = s => Object.values(s.ratings || {}).filter(Boolean).length;
+      const best = t => seen.filter(s => s.type === t && avgRating(s) >= 3.5).sort((a, b) => avgRating(b) - avgRating(a) || nr(b) - nr(a))[0] || null;
+      return { bestMovie: best('movie'), bestTv: best('tv'), movieMin: seen.filter(s => s.type === 'movie').reduce((a, s) => a + (Number(s.runtime) || 0), 0) };
+    })(),
     pins: D.pins.filter(x => dIn(x.date, y)),
     cravings: D.cravings.filter(c => c.done && !c.fav && inYear(c.doneAt, y)).length,
     gustos: D.expenses.filter(e => e.type !== 'settle' && dIn(e.date, y) && ['🍽️', '🎬', '🎉'].includes(e.cat)).reduce((s, e) => s + e.amount, 0),
@@ -82,7 +90,9 @@ function render() {
   if (s.answers) parts.push(card(s.answers, 'preguntas del día respondidas por los dos'));
   if (s.trips.length) parts.push(card(s.trips.length, `${s.trips.length === 1 ? 'viaje' : 'viajes'}: ${s.trips.map(t => esc(t.name)).join(', ')}`));
   if (s.places) parts.push(card(s.places, `salidas a comer registradas${s.topPlace ? `; su favorito: <b>${esc(s.topPlace[0])}</b> (${plural(s.topPlace[1], 'vez', 'veces')})` : ''}`));
-  if (s.shows.length) parts.push(card(s.shows.length, `pelis y series vistas${s.shows.length <= 4 ? ': ' + s.shows.map(x => esc(x.title)).join(', ') : ''}`));
+  if (s.shows.length) parts.push(card(s.shows.length, `pelis y series vistas${s.shows.length <= 4 ? ': ' + s.shows.map(x => esc(x.title)).join(', ') : ''}${s.movieMin >= 60 ? ` · unas ${plural(Math.round(s.movieMin / 60), 'hora', 'horas')} de películas 🍿` : ''}`));
+  for (const [x, label] of [[s.bestMovie, 'su peli del año'], [s.bestTv, 'su serie del año']]) if (x)
+    parts.push(card(`${x.type === 'tv' ? '📺' : '🎬'} ${esc(x.title)}`, `${label} · ★ ${avgRating(x).toFixed(1).replace('.0', '')}${Object.values(x.ratings || {}).filter(Boolean).length > 1 ? ' entre los dos' : ''}`));
   if (s.pins.length) { const cs = new Set(s.pins.map(x => x.country).filter(Boolean)); parts.push(card(s.pins.length, `lugares nuevos en el mapa${cs.size ? ` en ${plural(cs.size, 'país', 'países')}` : ''}`)); }
   if (s.saved > 0) parts.push(card(fmtMoney(s.saved), 'ahorrados en sus alcancías 🐷'));
   if (s.song) parts.push(card(`🎵 ${esc(s.song.title)}`, `su canción del año${s.song.artist ? ` · ${esc(s.song.artist)}` : ''}${s.song.ded ? ` · se la dedicaron ${plural(s.song.ded, 'vez', 'veces')}` : ''}${s.song.day ? ` · ${plural(s.song.day, 'vez', 'veces')} canción del día` : ''}`));

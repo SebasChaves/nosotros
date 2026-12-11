@@ -20,7 +20,7 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 23; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 24; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -545,6 +545,17 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
         const body = mine.length ? `Te falta: ${mine.slice(0, 3).map(x => x.text).join(', ')}${mine.length > 3 ? ` y ${mine.length - 3} más` : ''}` : n === 1 ? 'Revisen la maleta y las reservas 🧳' : 'Todo listo en «Antes de salir» ✅';
         add(u, 'trips', { title, body, url: './?open=trips', tag: 'trip-' + t.id });
       }
+    }
+  }
+
+  // 2d. Series (shows.js, v24, app 1.53.0): a las 18:00, si hoy sale un capítulo de una serie que están viendo o que ya
+  //     vieron (vuelve). nextEp lo actualiza la app con TMDB (una vez al día y al abrir el detalle). 1 consulta al día.
+  if (onTheHour && hour === 18) {
+    for (const s of await db.query('shows', 'nextEp', today)) {
+      if (s.type !== 'tv' || !['watching', 'seen'].includes(s.status) || !s.title) continue;
+      const back = s.status === 'seen';
+      for (const u of members) add(u, 'shows', { title: back ? `📺 Volvió «${s.title}»` : `📺 Hoy sale capítulo de «${s.title}»`,
+        body: back ? (s.newSeason ? `Empieza la temporada ${s.newSeason} 🍿` : 'Hoy sale un capítulo nuevo 🍿') : '¿Lo ven hoy? 🍿', url: './?open=shows', tag: `ep-${s.id}-${today}` });
     }
   }
 
