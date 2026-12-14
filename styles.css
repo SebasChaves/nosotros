@@ -228,6 +228,7 @@ li.done .check-btn, .check-btn.on { background: var(--grad); border-color: trans
 .vz-dot { fill: var(--viz-1); }
 /* Carro (car.js): logo o foto del carro y el campo que se calculó solo en la tanqueada */
 .car-logo { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; flex: 0 0 48px; background: var(--glass-2); display: inline-flex; align-items: center; justify-content: center; font-size: 24px; }
+img.car-logo { object-fit: contain; background: #fff; padding: 4px; } /* el logo (p. ej. un óvalo ancho) cabe entero */
 .car-logo.sm { width: 30px; height: 30px; flex-basis: 30px; border-radius: 9px; font-size: 16px; vertical-align: middle; }
 input.calc { background: color-mix(in srgb, var(--g1) 10%, var(--field)); }
 /* Vista previa de «Importar historial» (car.js) */
