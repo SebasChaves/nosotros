@@ -4,7 +4,7 @@
 // El .zip se arma aquí mismo, sin librerías (método «sin comprimir»: las fotos JPEG ya vienen comprimidas).
 // Las fotos son las que guarda Futari (≤ ~700 KB, lado máximo ~1280 px), no el original de la cámara.
 import { getDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { $, S, esc, expose, toast, openSheet, closeSheet, ref, IOS, plural } from './core.js';
+import { $, S, esc, expose, toast, openSheet, closeSheet, ref, IOS, plural, viewerSrc } from './core.js';
 
 // data:image/jpeg;base64,... → bytes (sin esperar: el menú de compartir del iPhone pide que sea justo después del toque)
 function dataToBytes(dataUrl) {
@@ -28,7 +28,7 @@ export async function saveFile(blob, name) {
 
 // Botón «Guardar» del visor de fotos (core.js → viewPhoto deja el nombre en data-name)
 async function saveViewerPhoto() {
-  const src = $('viewerImg')?.src || '';
+  const src = viewerSrc(); // la de verdad aunque se vea borrosa (core.js)
   if (!src.startsWith('data:')) return toast('Espera a que cargue la foto');
   // Nombre sin tildes ni ¿¡: algunos navegadores de Android descartan el nombre si trae esos caracteres
   const plain = safeName($('viewer').dataset.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .()-]+/g, '').trim() || 'foto-futari';

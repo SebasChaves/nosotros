@@ -1,7 +1,7 @@
 // Momentos: línea de tiempo con fotos.
 import { writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, icon, paint, on, onShow, expose, toast, openSheet, closeSheet, write, ref, newRef,
-         loadPhotos, cachePhoto, compressImage, photoError, makeThumb, thumbId, parseDate, fmtDate, todayKey, nameOf, uid, ask, mainTop, softDelete } from './core.js';
+         loadPhotos, cachePhoto, compressImage, photoError, makeThumb, thumbId, parseDate, fmtDate, todayKey, nameOf, uid, ask, mainTop, softDelete, isBlurred, setPhotoBlur } from './core.js';
 import { dailyHTML, myDailyDone, partnerDailyDone } from './daily.js';
 import { sorpresaAlbumHTML } from './sorpresa.js';
 import { snapsHTML, unseenSnaps, newChats } from './snaps.js';
@@ -58,6 +58,7 @@ function openMoment(id) {
     <label class="photo-pick" id="photoPick">${m?.hasPhoto ? `<img data-thumb="${m.id}" alt="">` : `${icon('photo', 'ic lg')}<span>Agregar foto (opcional)</span>`}
       <input type="file" accept="image/*" id="momentPhoto" hidden onchange="pickPhoto(this)"></label>
     ${m?.hasPhoto ? '<p class="tiny muted" style="margin:-6px 0 0;text-align:center">Toca la foto para cambiarla</p>' : ''}
+    <label class="check blur-check"><input type="checkbox" id="momentBlur"${m?.hasPhoto && isBlurred(m.id) ? ' checked' : ''}> 🙈 Foto borrosa <span class="tiny muted">(no se ve hasta tocar «Ver»)</span></label>
     <div><label class="f" for="momentTitle">¿Qué pasó?</label><input id="momentTitle" data-fresh maxlength="80" placeholder="Ej: Nuestro primer viaje juntos" value="${esc(m?.title || '')}"></div>
     <div><label class="f" for="momentDate">Fecha</label><input type="date" id="momentDate" data-fresh value="${m?.date || todayKey()}"></div>
     ${placeField('momPlace')}
@@ -86,13 +87,13 @@ async function saveMoment() {
   if (!title || !date) return toast('Pon qué pasó y la fecha');
   $('momentSave').disabled = true;
   const r = editing ? ref('moments', editing) : newRef('moments'), batch = writeBatch(db);
-  const old = editing && S.data.moments.find(x => x.id === editing);
+  const old = editing && S.data.moments.find(x => x.id === editing), blur = !!$('momentBlur')?.checked;
   if (pendingPhoto) {
     const thumb = await makeThumb(pendingPhoto).catch(() => null);
-    batch.set(ref('photos', r.id), { data: pendingPhoto }); cachePhoto(r.id, pendingPhoto);
-    if (thumb) { batch.set(ref('photos', thumbId(r.id)), { data: thumb }); cachePhoto(thumbId(r.id), thumb); }
+    batch.set(ref('photos', r.id), { data: pendingPhoto, ...(blur ? { blur } : {}) }); cachePhoto(r.id, pendingPhoto, blur);
+    if (thumb) { batch.set(ref('photos', thumbId(r.id)), { data: thumb, ...(blur ? { blur } : {}) }); cachePhoto(thumbId(r.id), thumb, blur); }
     else if (old?.hasPhoto) batch.delete(ref('photos', thumbId(r.id))); // se vuelve a crear de la foto nueva al verla
-  }
+  } else if (old?.hasPhoto && blur !== isBlurred(r.id)) setPhotoBlur(batch, r.id, blur); // 🙈 solo cambió lo borroso
   const fields = { title, date, note: $('momentNote').value.trim(), hasPhoto: !!pendingPhoto || !!old?.hasPhoto, place: getPlace('momPlace'), ...($('momentSong') ? { song: $('momentSong').value || null } : {}) };
   if (old) batch.update(r, { ...fields, editedAt: Date.now() });
   else batch.set(r, { ...fields, by: uid(), createdAt: Date.now() });

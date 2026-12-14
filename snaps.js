@@ -4,7 +4,7 @@
 import { writeBatch, updateDoc, deleteField, arrayUnion } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, icon, on, expose, toast, openSheet, closeSheet, write, ref, newRef, loadPhotos, cachePhoto, getPhoto,
          compressImage, photoError, makeThumb, thumbId, dayKey, nameOf, partnerUid, partnerName, plural, uid, ask, avatar,
-         syncBack, takePhoto, nativePick, ANDROID, IOS, celebrate, markActive, countStat, camSrc, setCamSrc, paint } from './core.js';
+         syncBack, takePhoto, nativePick, ANDROID, IOS, celebrate, markActive, countStat, camSrc, setCamSrc, paint, isBlurred, blurredSrc } from './core.js';
 import { notify, meForPartner } from './push.js';
 
 const LIFE = 24 * 3600e3;
@@ -39,18 +39,19 @@ async function gotFile(f) {
   openSheet(`<div class="stack"><h2>${r ? 'Responder con foto' : `Historia para ${esc(partnerName() || 'tu pareja')}`}</h2>
     <div class="snap-frame"><img src="${pending}" alt=""><div class="snap-text" id="snapPreview" hidden></div></div>
     <input id="snapText" maxlength="80" placeholder="Escribe algo encima (opcional)" aria-label="Texto sobre la foto" oninput="snapTextInput()">
+    <label class="check blur-check"><input type="checkbox" id="snapBlur"> 🙈 Foto borrosa <span class="tiny muted">(no se ve hasta tocar «Ver»)</span></label>
     <div class="grid2"><button class="btn ghost" onclick="retakeSnap()">Otra foto</button><button class="btn" id="snapBtn" onclick="sendSnap()">Mandar 📸</button></div>
     <div class="row" style="justify-content:center;gap:18px"><button class="link" onclick="snapFromGallery()">🖼️ De la galería</button>${ANDROID || IOS ? `<button class="link" onclick="snapOtherCam()">${camSrc() === 'phone' ? '📷 Con la cámara de Futari' : '📱 Con la cámara del teléfono'}</button>` : ''}</div>
     <p class="tiny muted center" style="margin:0">Se borra sola en 24 horas, salvo que la guarden en Momentos.</p></div>`);
 }
 function snapTextInput() { const t = $('snapText').value.trim(), p = $('snapPreview'); p.hidden = !t; p.textContent = t; }
 // Manda una historia ya comprimida (la usan esta hoja y La parada para desbloquear un lugar con una foto)
-export async function sendPhotoSnap(dataUrl, text = '', replyId = null) {
+export async function sendPhotoSnap(dataUrl, text = '', replyId = null, blur = false) {
   const r = newRef('snaps'), pid = snapPhotoId(r.id);
   const thumb = await makeThumb(dataUrl).catch(() => null);
   const batch = writeBatch(db);
-  batch.set(ref('photos', pid), { data: dataUrl }); cachePhoto(pid, dataUrl);
-  if (thumb) { batch.set(ref('photos', thumbId(pid)), { data: thumb }); cachePhoto(thumbId(pid), thumb); }
+  batch.set(ref('photos', pid), { data: dataUrl, ...(blur ? { blur } : {}) }); cachePhoto(pid, dataUrl, blur);
+  if (thumb) { batch.set(ref('photos', thumbId(pid)), { data: thumb, ...(blur ? { blur } : {}) }); cachePhoto(thumbId(pid), thumb, blur); }
   const data = { by: uid(), at: Date.now(), text };
   if (replyId && S.data.snaps.some(s => s.id === replyId)) data.replyTo = replyId;
   batch.set(r, data);
@@ -62,7 +63,7 @@ export async function sendPhotoSnap(dataUrl, text = '', replyId = null) {
 async function sendSnap() {
   if (!pending) return;
   $('snapBtn').disabled = true;
-  await sendPhotoSnap(pending, $('snapText').value.trim(), replyTo);
+  await sendPhotoSnap(pending, $('snapText').value.trim(), replyTo, !!$('snapBlur')?.checked);
   pending = null; replyTo = null;
   closeSheet(); toast('Historia enviada 📸');
 }
@@ -91,19 +92,24 @@ function moveSnap(n) {
   if (k >= list.length) return closeSnaps();
   idx = k; showSnap();
 }
+let svShown = false, svFull = '';
+function snapReveal() { svShown = true; const i = $('svImg'); if (i && svFull) i.src = svFull; $('svReveal')?.setAttribute('hidden', ''); }
 function showSnap() {
   const s = list[idx]; if (!viewer || !s) return;
+  svShown = false; svFull = '';
   const pid = snapPhotoId(s.id);
   viewer.innerHTML = `<div class="sv-bars">${list.map((_, k) => `<i class="${k < idx ? 'done' : k === idx ? 'on' : ''}"></i>`).join('')}</div>
     <div class="sv-head">${avatar(s.by, 34)}<div class="sv-who"><b>${esc(s.by === uid() ? 'Tú' : nameOf(s.by))}</b><span>${ago(s.at)} · ${leftTxt(s.at)}</span></div>
       <button class="sv-x" data-v="0" aria-label="Cerrar" onclick="closeSnaps()">${icon('x')}</button></div>
     <div class="sv-photo"><div class="sv-pic"><img id="svImg" alt="Historia de ${esc(nameOf(s.by))}">
-      ${s.text ? `<div class="snap-text">${esc(s.text)}</div>` : ''}</div>
+      ${s.text ? `<div class="snap-text">${esc(s.text)}</div>` : ''}<button class="sv-reveal" id="svReveal" hidden onclick="snapReveal()">👁️ Ver</button></div>
       <button class="sv-prev" aria-label="Anterior" onclick="moveSnap(-1)"></button><button class="sv-next" aria-label="Siguiente" onclick="moveSnap(1)"></button></div>
     <div class="sv-bottom" id="svBottom"></div>`;
   // Primero la miniatura (ya suele estar), luego la completa
-  getPhoto(thumbId(pid)).then(t => { const i = $('svImg'); if (t && i && !i.dataset.full) i.src = t; });
-  getPhoto(pid).then(f => { const i = $('svImg'); if (f && i) { i.src = f; i.dataset.full = '1'; } else if (i && !i.src) i.replaceWith(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Esta foto ya no está' })); });
+  // 🙈 Borrosa: se ve desenfocada hasta tocar «Ver» (solo esta vez)
+  const show = async (src, kind) => isBlurred(pid) && !svShown ? blurredSrc(pid, src, kind) : src;
+  getPhoto(thumbId(pid)).then(async t => { const i = $('svImg'); if (t && i && !i.dataset.full) i.src = await show(t, 't'); });
+  getPhoto(pid).then(async f => { const i = $('svImg'); if (f && i) { svFull = f; i.src = await show(f, 'f'); i.dataset.full = '1'; const b = $('svReveal'); if (b) b.hidden = !(isBlurred(pid) && !svShown); } else if (i && !i.src) i.replaceWith(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'Esta foto ya no está' })); });
   paintBottom(); loadPhotos(viewer);
   // Marcar como vista (las de mi pareja) o marcar vistas las reacciones nuevas (las mías)
   if (s.by !== uid() && !s.seen?.[uid()]) write(updateDoc(ref('snaps', s.id), { [`seen.${uid()}`]: Date.now() }));
@@ -160,9 +166,9 @@ async function saveSnapMoment() {
   const pid = snapPhotoId(s.id), full = await getPhoto(pid);
   if (!full) return toast('Esa foto ya no está');
   const thumb = await getPhoto(thumbId(pid)) || await makeThumb(full).catch(() => null);
-  const r = newRef('moments'), batch = writeBatch(db);
-  batch.set(ref('photos', r.id), { data: full }); cachePhoto(r.id, full);
-  if (thumb) { batch.set(ref('photos', thumbId(r.id)), { data: thumb }); cachePhoto(thumbId(r.id), thumb); }
+  const r = newRef('moments'), batch = writeBatch(db), blur = isBlurred(pid);
+  batch.set(ref('photos', r.id), { data: full, ...(blur ? { blur } : {}) }); cachePhoto(r.id, full, blur);
+  if (thumb) { batch.set(ref('photos', thumbId(r.id)), { data: thumb, ...(blur ? { blur } : {}) }); cachePhoto(thumbId(r.id), thumb, blur); }
   batch.set(r, { title: s.text || `Historia de ${s.by === uid() ? (S.settings.members?.[uid()]?.name || 'mí') : nameOf(s.by)}`, date: dayKey(new Date(s.at)),
     note: (s.chat || []).map(m => `${m.by === uid() ? (S.settings.members?.[uid()]?.name || 'Yo') : nameOf(m.by)}: ${m.t}`).join('\n').slice(0, 600), hasPhoto: true, place: null, by: uid(), createdAt: Date.now(), fromSnap: true });
   batch.update(ref('snaps', s.id), { saved: r.id });
@@ -245,4 +251,4 @@ export function snapShortcut() {
   setTimeout(go, 300);
 }
 
-expose({ sayChat, newSnap, retakeSnap, snapFromGallery, snapOtherCam, snapTextInput, sendSnap, openSnaps, closeSnaps, moveSnap, reactSnap, replySnap, saveSnapMoment, delSnap });
+expose({ sayChat, newSnap, retakeSnap, snapFromGallery, snapOtherCam, snapTextInput, sendSnap, openSnaps, closeSnaps, moveSnap, reactSnap, replySnap, saveSnapMoment, delSnap, snapReveal });

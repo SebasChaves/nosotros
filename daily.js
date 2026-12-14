@@ -47,6 +47,7 @@ async function pickDaily(input) {
   openSheet(`<div class="stack"><h2>Tu foto de hoy</h2><img src="${pending}" alt="" style="width:100%;max-height:50vh;object-fit:cover;border-radius:18px">
     <input id="dailyCap" placeholder="¿Qué están haciendo? (opcional)" maxlength="80" aria-label="Descripción">
     ${placeField('dailyPlace')}
+    <label class="check blur-check"><input type="checkbox" id="dailyBlur"> 🙈 Foto borrosa <span class="tiny muted">(no se ve hasta tocar «Ver»)</span></label>
     <button class="btn" id="dailyBtn" onclick="saveDaily()">Publicar</button></div>`);
   initPlace('dailyPlace'); placeFromPhoto('dailyPlace', file);
 }
@@ -56,8 +57,9 @@ async function saveDaily() {
   const day = todayKey(), id = dailyPhotoId(day, uid());
   const thumb = await makeThumb(pending).catch(() => null);
   const batch = writeBatch(db);
-  batch.set(ref('photos', id), { data: pending }); cachePhoto(id, pending);
-  if (thumb) { batch.set(ref('photos', thumbId(id)), { data: thumb }); cachePhoto(thumbId(id), thumb); }
+  const blur = !!$('dailyBlur')?.checked; // 🙈
+  batch.set(ref('photos', id), { data: pending, ...(blur ? { blur } : {}) }); cachePhoto(id, pending, blur);
+  if (thumb) { batch.set(ref('photos', thumbId(id)), { data: thumb, ...(blur ? { blur } : {}) }); cachePhoto(thumbId(id), thumb, blur); }
   batch.set(ref('daily', day), { [uid()]: { photo: id, caption: $('dailyCap').value.trim(), place: getPlace('dailyPlace'), at: Date.now() } }, { merge: true });
   write(batch.commit());
   const first = !entry(day, uid());

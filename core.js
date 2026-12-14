@@ -703,9 +703,38 @@ export function rerenderAll() {
 
 /* ================= Fotos ================= */
 const photoCache = {};
-export const getPhoto = id => (photoCache[id] ??= getDoc(ref('photos', id)).then(s => s.data()?.data || '').catch(() => { delete photoCache[id]; return ''; }));
-export function cachePhoto(id, data) { photoCache[id] = Promise.resolve(data); }
+// 🙈 Foto borrosa (1.55.0): photos/<id> (y su miniatura t-<id>) llevan blur: true. Se pinta una copia desenfocada con
+// un 🙈 encima (hecha en el teléfono, así sirve en cualquier <img> sin CSS especial) y en el visor sale «👁️ Ver».
+const photoBlur = {}, blurCache = {};
+const setBlurFlag = (id, on) => { if (on) photoBlur[id] = true; else delete photoBlur[id]; delete blurCache[id + '|t']; delete blurCache[id + '|f']; };
+export const getPhoto = id => (photoCache[id] ??= getDoc(ref('photos', id)).then(s => { const d = s.data(); setBlurFlag(id, !!d?.blur); return d?.data || ''; }).catch(() => { delete photoCache[id]; return ''; }));
+export function cachePhoto(id, data, blur = false) { photoCache[id] = Promise.resolve(data); setBlurFlag(id, blur); }
 export function forgetPhoto(id) { delete photoCache[id]; }
+// id = el de la foto completa (no el de la miniatura). Vale después de getPhoto (o cachePhoto) de ella o de su miniatura.
+export const isBlurred = id => !!id && !!(photoBlur[id] || photoBlur[thumbId(id)]);
+// Marca para los batch de subida: foto y miniatura (merge, para no tocar la foto)
+export function setPhotoBlur(batch, id, on, thumb = true) {
+  batch.set(ref('photos', id), { blur: !!on }, { merge: true }); setBlurFlag(id, on);
+  if (thumb) { batch.set(ref('photos', thumbId(id)), { blur: !!on }, { merge: true }); setBlurFlag(thumbId(id), on); }
+}
+// Copia desenfocada: se reduce a ~16 px y se vuelve a agrandar en dos pasos (suave), con un 🙈 en el centro
+export async function blurredSrc(id, src, kind = 'f') {
+  const k = id + '|' + kind;
+  return blurCache[k] ??= (async () => {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+    const w0 = img.naturalWidth || 1, h0 = img.naturalHeight || 1, r = w0 / h0;
+    const step = (from, w) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(w / r));
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(from, 0, 0, c.width, c.height); return c; };
+    const W = Math.min(kind === 't' ? 360 : 720, w0);
+    const out = step(step(step(step(img, 8), 24), 96), W), g = out.getContext('2d'), s = Math.min(out.width, out.height);
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, out.width, out.height);
+    g.beginPath(); g.arc(out.width / 2, out.height / 2, s * .17, 0, Math.PI * 2); g.fillStyle = 'rgba(0,0,0,.35)'; g.fill();
+    g.globalAlpha = 1; g.fillStyle = '#fff';
+    g.font = `${Math.round(s * .18)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('🙈', out.width / 2, out.height / 2 + s * .01);
+    return out.toDataURL('image/jpeg', .72);
+  })().catch(() => { delete blurCache[k]; return src; });
+}
 // Cada foto de un momento tiene una miniatura liviana (~30 KB) con id "t-<id>" para listas y galería.
 export const thumbId = id => `t-${id}`;
 export async function makeThumb(dataUrl, max = 480) {
@@ -724,10 +753,12 @@ async function fillPhoto(img) {
     src = await getPhoto(thumbId(id));
     if (!src) { // fotos de antes: se crea la miniatura una sola vez y se guarda
       const full = await getPhoto(id);
-      if (full) { src = await makeThumb(full).catch(() => full); cachePhoto(thumbId(id), src); write(setDoc(ref('photos', thumbId(id)), { data: src })); }
+      if (full) { const b = isBlurred(id); src = await makeThumb(full).catch(() => full); cachePhoto(thumbId(id), src, b); write(setDoc(ref('photos', thumbId(id)), { data: src, ...(b ? { blur: true } : {}) })); }
     }
   } else src = await getPhoto(img.dataset.photo);
   logHooks.photo?.(performance.now() - t0, !!src);
+  const pid = img.dataset.thumb || img.dataset.photo;
+  if (src && isBlurred(pid)) { src = await blurredSrc(pid, src, img.dataset.thumb ? 't' : 'f'); img.dataset.blur = '1'; } else delete img.dataset.blur;
   if (src) img.src = src; else img.remove();
 }
 // Las fotos se cargan solo cuando están por aparecer en pantalla.
@@ -777,10 +808,41 @@ export async function compressImage(file, maxSide = 1280) {
 // Mensaje claro cuando una foto no se puede abrir.
 export const photoError = e => (logHooks.error?.(e?.message || 'foto', 'abrir foto', { kind: 'foto', stack: e?.stack }), toast(e?.message === 'heic' ? 'Esa foto está en formato HEIF. Elige otra o cambia la cámara a JPG' : 'No se pudo abrir esa foto. Prueba con otra'));
 // Abre la foto en grande: muestra la miniatura al instante y la cambia por la completa al cargar.
+// Con foto borrosa: sale desenfocada y «👁️ Ver» la muestra hasta cerrar el visor. «🙈 Poner borrosa / Quitar borroso»
+// cambia la marca para los dos (foto y miniatura, si existe).
+let viewerFull = '', viewerShown = false;
+export const viewerSrc = () => viewerFull || (isBlurred($('viewer').dataset.id) ? '' : $('viewerImg').src); // photo-save.js
+function viewerButtons() {
+  const id = $('viewer').dataset.id, b = isBlurred(id);
+  $('viewerReveal').hidden = !(b && !viewerShown);
+  $('viewerBlur').hidden = !id; $('viewerBlur').textContent = b ? '👁️ Quitar borroso' : '🙈 Poner borrosa';
+}
 export async function viewPhoto(img) {
-  $('viewerImg').src = img.src || ''; $('viewer').dataset.name = img.alt || 'foto-futari'; $('viewer').classList.add('show'); syncBack();
-  const id = img.dataset?.thumb;
-  if (id) { const full = await getPhoto(id); if (full && $('viewer').classList.contains('show')) $('viewerImg').src = full; }
+  const v = $('viewer'), id = img.dataset?.thumb || img.dataset?.photo || '';
+  viewerFull = ''; viewerShown = false; v.dataset.id = id;
+  $('viewerImg').src = img.src || ''; v.dataset.name = img.alt || 'foto-futari'; v.classList.add('show'); syncBack();
+  viewerButtons();
+  if (!id) return;
+  const full = await getPhoto(id);
+  if (!full || !v.classList.contains('show') || v.dataset.id !== id) return;
+  viewerFull = full;
+  $('viewerImg').src = isBlurred(id) && !viewerShown ? await blurredSrc(id, full, 'f') : full;
+  viewerButtons();
+}
+function revealViewer() { viewerShown = true; if (viewerFull) $('viewerImg').src = viewerFull; viewerButtons(); }
+async function toggleViewerBlur() {
+  const id = $('viewer').dataset.id; if (!id) return;
+  const on = !isBlurred(id);
+  const hasThumb = await getDoc(ref('photos', thumbId(id))).then(s => s.exists()).catch(() => false);
+  write(setDoc(ref('photos', id), { blur: on }, { merge: true })); setBlurFlag(id, on);
+  if (hasThumb) write(setDoc(ref('photos', thumbId(id)), { blur: on }, { merge: true }));
+  setBlurFlag(thumbId(id), on && hasThumb);
+  // Volver a pintar esa foto donde ya está en pantalla
+  document.querySelectorAll(`img[data-photo="${CSS.escape(id)}"],img[data-thumb="${CSS.escape(id)}"]`).forEach(i => { i.removeAttribute('src'); fillPhoto(i); });
+  viewerShown = !on;
+  if (viewerFull) $('viewerImg').src = on ? await blurredSrc(id, viewerFull, 'f') : viewerFull;
+  viewerButtons();
+  toast(on ? '🙈 Foto borrosa para los dos' : 'Listo: la foto ya se ve normal');
 }
 
 /* ================= Celebraciones ================= */
@@ -816,4 +878,4 @@ export function animatePick(items, show, done) {
   tick();
 }
 
-expose({ closeSheet, go, viewPhoto, closeViewer });
+expose({ closeSheet, go, viewPhoto, closeViewer, revealViewer, toggleViewerBlur });

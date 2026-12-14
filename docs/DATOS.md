@@ -92,6 +92,12 @@ teléfono no lo ve hasta borrar esas claves.
 - **Bajarlas al teléfono** (`photo-save.js`): el visor tiene «⬇️ Guardar» (una foto; iPhone = menú compartir, Android =
   Descargas) y la Galería «⬇️ Bajar fotos» (las de Momentos en un .zip armado en el teléfono, todas o por año; lee cada
   `photos/<id>` una vez, sin guardarlas en la caché). Son las fotos reducidas de Futari, no el original.
+- **🙈 Borrosa** (1.60.0): `blur: true` en `photos/<id>` y en su miniatura `t-<id>`. `getPhoto()` guarda la marca e
+  `isBlurred(id)` la lee; `loadPhotos()` pinta una copia desenfocada con 🙈 (`blurredSrc`, hecha en el teléfono) y
+  `img.dataset.blur = '1'`. El visor y las historias muestran «👁️ Ver» (solo hasta cerrar); el visor tiene «🙈 Poner
+  borrosa / Quitar borroso» para cualquier foto (escribe con merge en la foto y en la miniatura si existe). Se marca al
+  subir en Momentos, Foto del día e Historias (`setPhotoBlur` al editar). Al bajar fotos se bajan normales. Si la pareja
+  cambia la marca, el otro teléfono la ve al volver a abrir la app (la foto queda en la caché de la sesión).
 - Espacio gratis: 1 GB. El panel de administración muestra una estimación del uso.
 
 ## Registro de uso y bitácoras (`visits`, `errors`, `actions`, `perf`, `notiflog`)
