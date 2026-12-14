@@ -6,7 +6,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 // Versión de la guía: si alguien ya vio una anterior, le sale una vez «Lo nuevo» (NEW_STEPS) en vez de la completa.
-const TOUR_VERSION = 40;
+const TOUR_VERSION = 41;
 const PET = { screen: 's-home', tab: 'home', emoji: '🐣', title: 'Su mascota',
   text: 'Adopten un huevo en Inicio. Come cada día que <b>los dos</b> hacen algo en Futari:', list: ['Nace a los 3 días y crece hasta leyenda 👑', 'Si un día no come se pone triste, pero no pierde lo que creció', 'Ganan monedas 🪙 para comprarle ropa y detalles', '4 juegos para competir por el récord'] };
 const SNAPS = { screen: 's-home', tab: 'home', emoji: '📸', title: 'Historias',
@@ -73,6 +73,8 @@ const CARRO = { screen: 's-car', emoji: '🚗', title: 'Su carro en Futari',
   text: 'En Más → <b>Carro</b>:', list: ['⛽ Anoten cada tanqueada (monto y, si quieren, litros y kilometraje)', '🏦 La cuota del préstamo: avisa antes del día de pago y cuenta cuántas faltan', '📅 Marchamo, revisión técnica, seguro y licencia: salen en el calendario y avisan antes de vencer', '💸 Todo queda también en Gastos, pagado por el dueño del carro y sin dividir (se puede cambiar en cada uno)'] };
 const TALLER = { screen: 's-car', emoji: '🔧', title: 'Mantenimiento del carro',
   text: 'En Carro → <b>🔧 Mantenimiento</b>:', list: ['🛢️ Les dice cuándo toca el aceite, los filtros, las llantas, los frenos y la batería (por kilómetros o por tiempo, lo que llegue primero)', '📅 Agenden la cita al taller: sale en el calendario y avisa antes', '📋 Después de la cita anotan qué se hizo, el taller y el costo, y queda en el historial (y el costo en Gastos)', '✏️ Toquen cada cosa para ajustar cada cuánto se hace según el manual'] };
+const CARREP = { screen: 's-car', emoji: '📊', title: 'Reportes del carro',
+  text: 'En Carro → <b>📊 Ver reportes</b>:', list: ['🚗 Cuánto les cuesta el carro al mes de verdad (marchamo, RTV y seguro repartidos en el año)', '⛽ Cuánto rinde (km por litro) y cuánto les cuesta cada kilómetro', '⏳ Más o menos cuándo toca la próxima tanqueada', '🏦 Cuánto llevan pagado del préstamo y cuánto falta', '📖 Y en el Resumen del año sale lo que costó el carro'] };
 const REGALITOS4 = { screen: 's-advent', emoji: '🧺', title: 'Regalitos atrasados',
   text: 'En <b>🎁 Regalitos</b>, si te quedó alguno sin dar:', list: ['⏳ Arriba salen los que te quedaron pendientes', '🔗 Con un toque se los das hoy, junto con el de hoy: los marcas todos de una vez', '🤝 Si alguno ya se lo diste en la mano, lo marcas ahí mismo'] };
 const REGALITOS3 = { screen: 's-advent', emoji: '🔗', title: 'Regalitos: cambiar y juntar días',
@@ -146,7 +148,7 @@ const STEPS = () => [
 ];
 // Solo lo nuevo, para quien ya conocía la app
 // Lo nuevo de cada versión de la guía; a quien se saltó varias le salen todas las que no vio
-const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS], 38: [PELIS2], 39: [CARRO], 40: [TALLER] };
+const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS], 38: [PELIS2], 39: [CARRO], 40: [TALLER], 41: [CARREP] };
 // Pasos con gate (secciones que no todos ven todavía): salen cuando la persona ya ve la sección y no lo ha visto
 // (prefs.tourGates.<gate>), sin importar la versión. Los demás, por versión.
 const gateSeen = g => !!profile(uid()).prefs?.tourGates?.[g];

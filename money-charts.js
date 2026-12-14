@@ -15,7 +15,7 @@ const shift = (k, n) => { const d = parseDate(k); d.setDate(d.getDate() + n); re
 const monthKey = (k, n = 0) => { const d = parseDate(k.slice(0, 7) + '-01'); d.setMonth(d.getMonth() + n); return dayKey(d).slice(0, 7); };
 const sum = (list) => list.reduce((s, e) => s + (Number(e.amount) || 0), 0);
 const short = n => { const a = Math.abs(n); return a >= 1e6 ? (n / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace('.0', '') + ' M' : a >= 1e3 ? Math.round(n / 1e3) + ' mil' : String(Math.round(n)); };
-const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+export const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const DIAS_L = ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'];
 const fmtDay = k => { const d = parseDate(k); return `${d.getDate()} ${MES[d.getMonth()]}`; };
@@ -78,7 +78,7 @@ function axis(max) {
   return ticks.map(t => { const y = PT + ih - t / max * ih; return `<line x1="${PL}" x2="${W - PR}" y1="${y}" y2="${y}" class="vz-grid"/><text x="${PL - 5}" y="${y + 3.5}" class="vz-ax" text-anchor="end">${short(t)}</text>`; }).join('');
 }
 // Columnas: data [{label, segs:[valor, valor2?], tip, cur}] · ref: línea de referencia (presupuesto)
-function columns(id, data, { ref = 0, stacked = false } = {}) {
+export function columns(id, data, { ref = 0, stacked = false } = {}) { // también lo usan los reportes del carro (car-report.js)
   const n = data.length, iw = W - PL - PR, ih = H - PT - PB, slot = iw / n, bw = Math.min(26, slot * 0.56);
   const max = niceMax(Math.max(ref * 1.1, ...data.map(d => d.segs.reduce((a, b) => a + b, 0))));
   const y = v => PT + ih - v / max * ih;
@@ -98,7 +98,7 @@ function columns(id, data, { ref = 0, stacked = false } = {}) {
   const refLine = ref ? `<line x1="${PL}" x2="${W - PR}" y1="${y(ref)}" y2="${y(ref)}" class="vz-ref"/>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" class="vz-svg" id="${id}" role="img">${axis(max)}${marks}${refLine}<line x1="${PL}" x2="${W - PR}" y1="${PT + ih}" y2="${PT + ih}" class="vz-base"/>${labels}${hits}</svg>`;
 }
-const table = (head, rows) => `<details class="vz-table"><summary>Ver como tabla</summary><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+export const table = (head, rows) => `<details class="vz-table"><summary>Ver como tabla</summary><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
 
 // Alcancías: lo que se metió cada mes (últimos 6, sacar resta) y a qué ritmo se llenan
 function goalsData() {
@@ -121,7 +121,7 @@ function render() {
   TIPS.w = ws.map(w => `<b>Semana del ${fmtDay(w.from)}${w.cur ? ' (esta)' : ''}</b>: ${fmtMoney(w.v)} en gustos${b ? ` · ${w.v <= b ? `les sobró ${fmtMoney(b - w.v)}` : `se pasaron ${fmtMoney(w.v - b)}`}` : ''}`);
   TIPS.m = ms.map(m => { const [y, mo] = m.mk.split('-'); return `<b>${MES[mo - 1]} ${y}${m.cur ? ' (va)' : ''}</b>: ${fmtMoney(m.a + m.b)} en total · gustos ${fmtMoney(m.a)} · lo demás ${fmtMoney(m.b)}`; });
   TIPS.d = dd.map((v, i) => `<b>${DIAS_L[i][0].toUpperCase() + DIAS_L[i].slice(1)}</b>: ${fmtMoney(v)} en gustos en las últimas 8 semanas (≈ ${fmtMoney(v / 9)} por semana)`);
-  view.innerHTML = `<div class="mt-top"><b>📈 Gráficos de gastos</b><button class="link" onclick="closeMoneyCharts()">Cerrar</button></div>
+  view.innerHTML = `<div class="mt-top"><b>📈 Gráficos de gastos</b><button class="link" data-v="0" onclick="closeMoneyCharts()">Cerrar</button></div>
     <div class="mt-body vz-body">
     ${!any ? '<p class="empty">Cuando anoten gastos, aquí verán sus gráficos 📈</p>' : `
     ${ins.length ? `<div class="vz-ins">${ins.map(t => `<p>${t}</p>`).join('')}</div>` : ''}

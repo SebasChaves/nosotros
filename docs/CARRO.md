@@ -41,6 +41,30 @@ se paga es un gasto normal en Gastos, los vencimientos salen en el calendario si
 - **Avisos** (campana, solo el dueño): lo que ya toca (si no hay una cita futura para eso) y las citas pasadas sin anotar.
   No van al teléfono (el Worker no lo calcula): si hace falta, sería otra tanda.
 
+## Reportes y rendimiento (tanda 3, 1.57.0)
+
+- **📊 Reportes** (`car-report.js`, `carReport()`, botón «Ver reportes» en «El carro este mes»): vista a pantalla
+  completa como los gráficos de Gastos (usa `columns`, `table` y `MES` exportados de money-charts.js, colores `--viz-1`
+  gasolina / `--viz-2` lo demás). No guarda nada.
+  - Frases arriba: costo promedio al mes (costo real), rendimiento de las últimas 3 llenas y la próxima tanqueada.
+  - **Mes a mes** (12 meses): «Costo real» reparte marchamo, RTV, seguro y licencia (`repKind` = `anual`) en los 12 meses
+    desde que se pagan; «Lo que pagaron» los deja en su mes. Tocar una barra da el detalle por tipo.
+  - **¿En qué se va?**: este mes / este año (con el costo por día) / desde el inicio, por tipo (gasolina, cuota, taller,
+    anual, otros).
+  - **Rendimiento**: km/L de cada tramo de tanque lleno a tanque lleno (`efficiency()`: km entre dos llenas ÷ litros
+    echados después de la primera, las parciales cuentan; si a una del medio le faltan los litros, ese tramo se salta) y
+    ₡ por km de los últimos 12 meses (`kmBetween`: lecturas del tablero de tanqueadas, servicios y ficha).
+  - Tanqueadas del año (litros, precio promedio del litro) y préstamo (cuotas × monto: lo pagado y lo que falta; no es
+    el saldo del banco).
+- **Ojo:** una tanqueada sin litros ni km (por ejemplo la de «Anotar rápido» en Gastos) corta la cadena: el tramo
+  siguiente no se calcula, porque no se sabe cuánta gasolina entró. Para el rendimiento, anotar desde Carro.
+- **En Carro**: «Rinde X km/L · próxima aprox. el …» en Tanqueadas (`nextFuel()`: promedio de días entre las últimas 7
+  fechas; hacen falta 3).
+- **Aviso** (campana, dueño): si la última llena rindió 15 % menos que el promedio de las 5 anteriores (hacen falta 4
+  tramos). Se quita solo con la siguiente llena.
+- **Resumen del año** (summary.js): tarjeta «🚗 lo que les costó el carro · tanqueadas · km recorridos».
+- Android: el botón atrás cierra los reportes (y desde ahora también los gráficos de Gastos: les faltaba `data-v="0"`).
+
 ## Conexiones
 
 | Con | Cómo |
@@ -64,9 +88,6 @@ en el Worker: si se cambia, cambiarla en los dos lados.
 
 ## Pendientes (tandas que vienen)
 
-- **Tanda 3:** pantalla «📊 Reportes» propia (mes, año, costo real por mes con marchamo/RTV repartidos entre 12, ₡/km,
-  préstamo), rendimiento km/L, fecha aproximada de la próxima tanqueada (promedio de días entre tanqueadas), línea en el
-  resumen del año y aviso si el rendimiento baja.
 - **Carga inicial:** el dueño tiene su historial en otra app sin exportar. Plan acordado: «📥 Importar historial» (pegar
   texto que Claude arma desde capturas, vista previa editable, cada registro marcado como importado y «deshacer toda la
   importación»). Lo guarda la sesión del dueño, nunca Claude. Hacerlo después de la tanda 2.
@@ -83,6 +104,11 @@ por km y por fecha bien calculado), cita futura (plan de Ana, aviso 1 día antes
 cómo fue» con lo de la cita; la cita queda cerrada), costo a 0 borra el gasto, borrar servicio + Deshacer restaura los dos,
 apagar una cosa del plan, campana sin aviso de lo que ya tiene cita, Beto ve todo sin avisos. Diseño de siempre oscuro y
 Scrapbook claro en 390×844.
+
+Tanda 3 (1.57.0, emulador, 14 dic 2026): con 8 tanqueadas de prueba (sep–dic) el rendimiento de cada tramo coincide con
+la cuenta a mano (480 km / 33 L = 14,55), próxima tanqueada (cada 17 días → 31 dic), km del año (5.320), seguro de 600
+repartido en 50/mes en «Costo real» y completo en octubre en «Lo que pagaron», aviso de rendimiento bajo (y se quita),
+detalle al tocar barras, atrás de Android cierra los reportes, Resumen del año, Scrapbook claro y el de siempre oscuro.
 
 ## Falta probar en el teléfono
 

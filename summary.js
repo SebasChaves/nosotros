@@ -4,6 +4,7 @@ import { $, S, esc, icon, paint, on, onShow, expose, loadPhotos, parseDate, toda
 import { backBar } from './lists.js';
 import { spMoments } from './sorpresa.js';
 import { avgRating } from './shows.js';
+import { carSpends, fuelings, kmBetween, carCfg } from './car.js';
 
 let year = new Date().getFullYear();
 const inYear = (ms, y) => ms && new Date(ms).getFullYear() === y;
@@ -40,6 +41,8 @@ function stats(y) {
       return { bestMovie: best('movie'), bestTv: best('tv'), movieMin: seen.filter(s => s.type === 'movie').reduce((a, s) => a + (Number(s.runtime) || 0), 0) };
     })(),
     pins: D.pins.filter(x => dIn(x.date, y)),
+    // 1.57.0: el carro en el año (lo que costó, tanqueadas y km recorridos)
+    car: carCfg() ? { cost: carSpends().filter(e => dIn(e.date, y)).reduce((s, e) => s + e.amount, 0), fills: fuelings().filter(f => dIn(f.date, y)).length, km: kmBetween(`${y}-01-01`, `${y}-12-31`) } : null,
     cravings: D.cravings.filter(c => c.done && !c.fav && inYear(c.doneAt, y)).length,
     gustos: D.expenses.filter(e => e.type !== 'settle' && dIn(e.date, y) && ['🍽️', '🎬', '🎉'].includes(e.cat)).reduce((s, e) => s + e.amount, 0),
     saved: D.money.filter(g => g.kind === 'goal').reduce((s, g) => s + (g.log || []).filter(l => inYear(l.at, y)).reduce((a, l) => a + (Number(l.amount) || 0), 0), 0),
@@ -113,6 +116,7 @@ function render() {
   if (s.moodMe || s.moodThem) parts.push(`<div class="glass story"><span class="label" style="justify-content:center">Su ánimo más frecuente</span>
     <div class="grid2" style="margin-top:12px"><div><div style="font-size:46px">${s.moodMe || '·'}</div><div class="small muted">${mn}</div></div>
     <div><div style="font-size:46px">${s.moodThem || '·'}</div><div class="small muted">${pn}</div></div></div></div>`);
+  if (s.car?.cost) parts.push(card(`🚗 ${fmtMoney(s.car.cost)}`, `lo que les costó el carro${s.car.fills ? ` · ${plural(s.car.fills, 'tanqueada', 'tanqueadas')}` : ''}${s.car.km ? ` · ${Math.round(s.car.km).toLocaleString('es')} km recorridos` : ''}`));
   if (s.spent) parts.push(card(fmtMoney(s.spent), `gastados juntos (según Gastos)${s.gustos ? `, ${fmtMoney(s.gustos)} en comida, salidas y fiestas` : ''}`));
   paint('s-summary', `${backBar(`Su ${year}`)}
     <div class="chips scroll">${[...years].sort((a, b) => b - a).map(y => `<button class="chip ${y === year ? 'on' : ''}" onclick="setYear(${y})">${y}</button>`).join('')}</div>
@@ -122,6 +126,6 @@ function render() {
 }
 function setYear(y) { year = y; render(); }
 
-on('moments notes coupons answers challenges bucket places trips expenses moods quiz shows pins cravings money guess diary sorpresa thinks daily liga mejengas fruta arrows pet songs', () => { if ($('s-summary').classList.contains('active')) render(); });
+on('moments notes coupons answers challenges bucket places trips expenses moods quiz shows pins cravings money guess diary sorpresa thinks daily liga mejengas fruta arrows pet songs car', () => { if ($('s-summary').classList.contains('active')) render(); });
 onShow('s-summary', render);
 expose({ setYear });

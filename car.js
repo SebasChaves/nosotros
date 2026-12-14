@@ -55,6 +55,41 @@ const daysTo = k => daysBetween(today(), parseDate(k));
 const inDays = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : n < 0 ? `hace ${plural(-n, 'día', 'días')}` : `en ${plural(n, 'día', 'días')}`;
 const dueTxt = n => `${n < 0 ? 'venció' : 'vence'} ${inDays(n)}`;
 
+/* ---------- Rendimiento, kilometraje y costos (tanda 3, 1.57.0; los usa car-report.js) ---------- */
+export const fuelings = () => carSpends().filter(e => kindOf(e) === 'gas' && e.date).sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+// Rendimiento de tanque lleno a tanque lleno: km entre dos llenas ÷ litros echados después de la primera (las parciales
+// del medio cuentan). Si una del medio no tiene litros, ese tramo no se puede calcular y se salta.
+export function efficiency() {
+  const out = []; let prev = null, liters = 0, cost = 0, ok = true;
+  for (const f of fuelings()) {
+    const l = Number(f.car?.l) || 0, km = Number(f.car?.km) || 0, full = f.car?.full !== false;
+    liters += l; cost += f.amount || 0; if (!l) ok = false;
+    if (!full) continue;
+    if (prev && km > prev.km && ok && liters > 0) { const d = km - prev.km; out.push({ id: f.id, date: f.date, kmpl: d / liters, km: d, l: liters, cost }); }
+    prev = km ? { km } : null; liters = 0; cost = 0; ok = true;
+  }
+  return out;
+}
+// Más o menos cuándo toca tanquear: el promedio de días entre las últimas tanqueadas (hacen falta 3)
+export function nextFuel() {
+  const ds = [...new Set(fuelings().map(f => f.date))].slice(-7); if (ds.length < 3) return null;
+  const gaps = ds.slice(1).map((d, i) => daysBetween(parseDate(ds[i]), parseDate(d))), avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  if (!(avg >= 1)) return null;
+  const d = parseDate(ds[ds.length - 1]); d.setDate(d.getDate() + Math.round(avg));
+  return { date: dayKey(d), every: Math.round(avg) };
+}
+// Lecturas del tablero (tanqueadas, servicios y la ficha) y km recorridos entre dos fechas (null si no hay 2 lecturas)
+const kmReadings = () => [...fuelings().filter(f => f.car?.km).map(f => [f.date, Number(f.car.km)]), ...services().filter(s => s.km).map(s => [s.date, Number(s.km)]),
+  ...(carCfg()?.km ? [[carCfg().kmAt || todayKey(), Number(carCfg().km)]] : [])];
+export function kmBetween(from, to) {
+  const r = kmReadings().filter(([d]) => d >= from && d <= to).map(([, k]) => k); if (r.length < 2) return null;
+  const d = Math.max(...r) - Math.min(...r); return d > 0 ? d : null;
+}
+// Tipo de cada gasto del carro para los reportes: gas | cuota | taller | anual (marchamo, RTV, seguro, licencia) | otro
+export const repKind = e => { const k = kindOf(e); return ['gas', 'cuota', 'taller'].includes(k) ? k : DUES.some(d => d[0] === k) ? 'anual' : 'otro'; };
+export { carSpends, services, carName };
+export const loanInfo = () => { const L = loan(); return L?.cuota ? { ...L, next: loanNext() } : null; };
+
 /* ---------- Mantenimiento ---------- */
 const planOf = k => { const [, , , km, mo] = maintOf(k); return { km, mo, off: false, ...(carCfg()?.plan?.[k] || {}) }; };
 // Cómo va cada cosa del plan: { level: due (ya toca) | soon (≤ 1000 km o ≤ 30 días) | ok | unknown (sin registro) }
@@ -104,6 +139,10 @@ export function carAlerts() {
   // Mantenimiento que ya toca (si no hay una cita agendada para eso) y citas que pasaron sin anotar cómo fueron
   const booked = new Set(appts().filter(a => a.date >= todayKey()).flatMap(a => a.car.items || []));
   for (const m of maintList()) if (m.level === 'due' && !booked.has(m.k)) out.push({ key: 'car-m-' + m.k, e: m.e, text: `<b>${esc(m.name)}</b>: ${esc(m.txt.toLowerCase())}`, short: `Toca: ${m.name}`, run: () => carMaint(m.k) });
+  // Rinde mucho menos de lo normal (≥ 15 % menos que el promedio de los 5 tramos anteriores): puede ser algo del carro
+  const eff = efficiency();
+  if (eff.length >= 4) { const last = eff[eff.length - 1], prev = eff.slice(-6, -1), normal = prev.reduce((s, x) => s + x.km, 0) / prev.reduce((s, x) => s + x.l, 0);
+    if (last.kmpl < normal * 0.85) out.push({ key: 'car-eff-' + last.id, e: '⛽', text: `El carro rindió <b>${last.kmpl.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L</b> en la última llena (lo normal: ${normal.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}). Si sigue así, conviene revisarlo`, short: 'Rinde menos de lo normal', run: () => { go('s-car'); setTimeout(() => window.carReport?.(), 350); } }); }
   for (const a of appts().filter(a => a.date < todayKey())) out.push({ key: 'car-cita-' + a.id, e: '🔧', text: `Cita del taller del ${esc(fmtShort(parseDate(a.date)))}: anota cómo les fue`, short: 'Anotar la cita del taller', run: () => carService(null, null, a.id) });
   return out;
 }
@@ -137,7 +176,8 @@ function monthCard() {
   const sum = f => list.filter(f).reduce((s, e) => s + e.amount, 0), total = sum(() => true);
   const parts = [['⛽ Gasolina', sum(e => kindOf(e) === 'gas')], ['🏦 Cuota', sum(e => kindOf(e) === 'cuota')], ['🔧 Taller', sum(e => kindOf(e) === 'taller')], ['🧾 Lo demás', sum(e => !['gas', 'cuota', 'taller'].includes(kindOf(e)))]].filter(p => p[1] > 0);
   return `<div class="glass stack" style="gap:6px"><div class="row"><span class="label">📊 El carro este mes</span><b class="num">${fmtMoney(total)}</b></div>
-    ${parts.length ? parts.map(([l, v]) => `<div class="row small"><span>${l}</span><span class="num">${fmtMoney(v)}</span></div>`).join('') : '<p class="small muted" style="margin:0">Nada anotado este mes.</p>'}</div>`;
+    ${parts.length ? parts.map(([l, v]) => `<div class="row small"><span>${l}</span><span class="num">${fmtMoney(v)}</span></div>`).join('') : '<p class="small muted" style="margin:0">Nada anotado este mes.</p>'}
+    <button class="btn ghost small" onclick="carReport()">📊 Ver reportes</button></div>`;
 }
 function loanCard() {
   const L = loan();
@@ -177,7 +217,11 @@ function fuelCard() {
   const row = e => { const l = e.car?.l, km = e.car?.km;
     return `<li><span style="font-size:22px">⛽</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="openExpense({id:'${e.id}'})">${esc(fmtShort(parseDate(e.date)))}${e.car?.full === false ? ' · no lleno' : ''}
       <span class="sub">${[l && lTxt(l), l && `${fmtMoney(e.amount / l)}/L`, km && kmTxt(km)].filter(Boolean).join(' · ') || 'Sin litros ni km'}</span></div><b class="num">${fmtMoney(e.amount)}</b></li>`; };
+  // Rendimiento (últimos 3 tramos de tanque lleno a tanque lleno) y cuándo tocaría la próxima
+  const eff = efficiency().slice(-3), kmpl = eff.length ? eff.reduce((s, x) => s + x.km, 0) / eff.reduce((s, x) => s + x.l, 0) : 0, nf = nextFuel();
+  const facts = [kmpl && `Rinde <b>${kmpl.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L</b>`, nf && `próxima aprox. ${daysTo(nf.date) <= 0 ? '<b>ya</b>' : `el <b>${esc(fmtShort(parseDate(nf.date)))}</b>`} (cada ${plural(nf.every, 'día', 'días')})`].filter(Boolean);
   return `<div class="glass"><div class="row"><span class="label">⛽ Tanqueadas</span>${list.length > 5 ? `<button class="link" onclick="carAllFuel()">Ver todas (${list.length})</button>` : ''}</div>
+    ${facts.length ? `<p class="small" style="margin:6px 0 0">${facts.join(' · ')}</p>` : ''}
     <ul class="list">${list.length ? list.slice(0, 5).map(row).join('') : '<li class="empty">Anoten la primera con «⛽ Tanqueada»</li>'}</ul>
     <button class="btn ghost" style="margin-top:8px" onclick="carFuel()">⛽ Anotar tanqueada</button></div>`;
 }
