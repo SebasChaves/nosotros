@@ -20,6 +20,27 @@ se paga es un gasto normal en Gastos, los vencimientos salen en el calendario si
   próximo vencimiento (+1 año, menos la licencia, que se pone a mano). No calculamos el mes de la RTV por la placa: se pone a mano.
 - **El carro este mes:** total del mes partido en gasolina, cuota y lo demás (los reportes completos son la tanda 3).
 
+## Mantenimiento (tanda 2, 1.56.0)
+
+- **Plan** (`MAINT` en car.js): aceite y filtro (5.000 km / 6 meses), filtro de aire (15.000 / 12), rotación de llantas
+  (10.000 / 6), alineamiento y balanceo (10.000 / 12), frenos (20.000 / 12), refrigerante (40.000 / 24), batería (36 meses)
+  y cambio de llantas (50.000 / 60). Son valores típicos: tocar cada uno (`carMaint`) deja cambiar km y meses (0 = no se usa)
+  o marcarlo «no aplica» (`cfg.plan.<clave> = { km, mo, off }`). Las claves están guardadas en los servicios: no cambiarlas.
+- **Cuándo toca** (`maintState`): desde el último servicio que incluye esa cosa, lo que llegue primero entre km
+  (`último km + intervalo − cfg.km`) y fecha (`fecha + meses`). `due` = ya toca, `soon` = ≤ 1.000 km o ≤ 30 días, `unknown`
+  = sin registro (para que cuente, hay que anotar la última vez, aunque sea sin costo). Depende del km de la ficha: si no
+  lo actualizan, el cálculo por km se atrasa.
+- **Servicios** (`car/s-<ms>`, `carService`): qué se hizo (varias cosas del plan + «otra cosa»), fecha, km, taller (con
+  los usados antes), costo, quién pagó y nota. El costo crea, cambia o borra su gasto (🚗, `car: { k: 'taller', sid }`,
+  sin dividir); borrar el servicio borra el gasto, con Deshacer para los dos. El costo que se muestra es el del gasto
+  (si lo editan en Gastos, se ve aquí).
+- **Citas al taller** (`carAppt`): un plan de `events` para el dueño (`who`), título «🔧 Taller: <taller>», aviso 1 día
+  antes por defecto, con `car: { items, other, shop, done }`. El Worker lo avisa como cualquier plan (no hubo que cambiar
+  el Worker). Se edita desde el calendario. Cuando pasa la fecha, la tarjeta y la campana piden «anotar cómo fue» y el
+  servicio sale con lo de la cita; al guardarlo, la cita queda con `car.done = <id del servicio>`.
+- **Avisos** (campana, solo el dueño): lo que ya toca (si no hay una cita futura para eso) y las citas pasadas sin anotar.
+  No van al teléfono (el Worker no lo calcula): si hace falta, sería otra tanda.
+
 ## Conexiones
 
 | Con | Cómo |
@@ -35,14 +56,14 @@ se paga es un gasto normal en Gastos, los vencimientos salen en el calendario si
 Colección `car`:
 - `cfg` `{ brand, model, year, plate, color, fuel (super|regular|diesel|hibrido|electrico), tank, owner, km, kmAt, due: { marchamo, rtv, seguro, licencia }, by, at }`
 - `loan` `{ cuota, day, total, paid, lastPaid ('AAAA-MM' de la última pagada), bank, ins, saldo, saldoAt?, by, at }`
+- `s-<ms>` `{ kind: 'service', date, km, items[], other, shop, note, cost, expId, apptId, by, at }` (historial del taller)
+- En `cfg`: `plan.<clave> { km, mo, off }`. En `events`: `car { items, other, shop, done }` (citas al taller).
 
 La cuota que sigue = el mes después de `lastPaid` (`loanNext`), en el día `day` (o el último del mes). La misma cuenta está
 en el Worker: si se cambia, cambiarla en los dos lados.
 
 ## Pendientes (tandas que vienen)
 
-- **Tanda 2:** plan de mantenimiento por km o tiempo (aceite, filtros, llantas, alineamiento, frenos, batería), citas al
-  taller como planes del calendario (`events` con `carId`) e historial con taller, costo y nota.
 - **Tanda 3:** pantalla «📊 Reportes» propia (mes, año, costo real por mes con marchamo/RTV repartidos entre 12, ₡/km,
   préstamo), rendimiento km/L, fecha aproximada de la próxima tanqueada (promedio de días entre tanqueadas), línea en el
   resumen del año y aviso si el rendimiento baja.
@@ -56,6 +77,12 @@ Ficha, tanqueada (km de la ficha se actualiza), «Ya pagué» con Deshacer, «Pa
 siguiente), avisos en la campana solo para el dueño, calendario (mes, día y semana), ⛽ rápido desde Gastos con la
 pareja (queda pagado por el dueño, nadie debe), diseño de siempre y Scrapbook claro/oscuro en 390×844. Worker v25 con
 `runSchedule(..., { dryRun: true })` del 11 dic al 22 ene: avisa los días esperados y solo al dueño.
+
+Tanda 2 (1.56.0, emulador, 14 dic 2026): servicio con dos cosas, taller, costo y nota (gasto 🚗 sin dividir; «ya toca»
+por km y por fecha bien calculado), cita futura (plan de Ana, aviso 1 día antes, sale en el calendario) y pasada («anotar
+cómo fue» con lo de la cita; la cita queda cerrada), costo a 0 borra el gasto, borrar servicio + Deshacer restaura los dos,
+apagar una cosa del plan, campana sin aviso de lo que ya tiene cita, Beto ve todo sin avisos. Diseño de siempre oscuro y
+Scrapbook claro en 390×844.
 
 ## Falta probar en el teléfono
 

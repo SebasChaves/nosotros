@@ -8,11 +8,15 @@
 //          due: { marchamo, rtv, seguro, licencia: 'AAAA-MM-DD' }, by, at }
 //   loan { cuota, day (1–31), total, paid (cuotas pagadas), lastPaid ('AAAA-MM' de la última pagada), bank, ins (la cuota
 //          trae el seguro), saldo?, saldoAt?, by, at }
+//   s-<ms> (tanda 2, 1.56.0) { kind: 'service', date, km, items[claves de MAINT], other, shop, note, cost, expId (su gasto),
+//          apptId (la cita de donde salió), by, at } — historial del taller. cfg.plan.<clave> = { km, mo, off } cambia el plan.
 // - Los vencimientos y la cuota salen en el calendario (carItemsFor, calendar.js → itemsFor) y en los avisos del dueño
 //   (carAlerts, alerts.js). El Worker manda el aviso al teléfono (tipo `car`, 9:00).
+// - Citas al taller (1.56.0): planes normales de `events` con car: { items, other, shop, done (id del servicio) }; el
+//   calendario y el Worker las avisan como cualquier plan.
 import { setDoc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, esc, icon, paint, on, onShow, expose, toast, openSheet, closeSheet, write, ref, newRef, go, uid, partnerUid,
-         nameOf, today, todayKey, parseDate, dayKey, fmtShort, fmtMoney, plural, daysBetween, undoBar, markActive, celebrate, warn } from './core.js';
+         nameOf, today, todayKey, parseDate, dayKey, fmtShort, fmtMoney, plural, daysBetween, undoBar, markActive, celebrate, warn, addMonths } from './core.js';
 import { backBar } from './lists.js';
 import { parseAmount } from './money.js';
 
@@ -27,6 +31,17 @@ const FUELS = [['super', 'Súper'], ['regular', 'Regular'], ['diesel', 'Diésel'
 // Vencimientos: [clave, emoji, nombre, se renueva cada N años (0 = se pone a mano)]
 const DUES = [['marchamo', '🧾', 'Marchamo', 1], ['rtv', '🔧', 'Revisión técnica (RTV)', 1], ['seguro', '🛡️', 'Seguro', 1], ['licencia', '🪪', 'Licencia de conducir', 0]];
 const dueOf = k => DUES.find(d => d[0] === k);
+// Plan de mantenimiento: [clave, emoji, nombre, cada cuántos km (0 = solo por tiempo), cada cuántos meses (0 = solo por km)].
+// Son valores típicos: cada uno se cambia (o se apaga) en cfg.plan.<clave>. Las claves viven en los servicios: no cambiarlas.
+const MAINT = [['aceite', '🛢️', 'Cambio de aceite y filtro', 5000, 6], ['aire', '🌬️', 'Filtro de aire', 15000, 12],
+  ['rotacion', '🔄', 'Rotación de llantas', 10000, 6], ['alineamiento', '📐', 'Alineamiento y balanceo', 10000, 12],
+  ['frenos', '🛑', 'Revisión de frenos', 20000, 12], ['refrigerante', '💧', 'Refrigerante', 40000, 24],
+  ['bateria', '🔋', 'Batería', 0, 36], ['llantas', '🛞', 'Cambio de llantas', 50000, 60]];
+const maintOf = k => MAINT.find(m => m[0] === k);
+const services = () => (S.data.car || []).filter(d => d.kind === 'service').sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.at || 0) - (a.at || 0));
+const appts = () => S.data.events.filter(e => e.car && !e.car.done).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+const svcNames = s => [...(s.items || []).map(k => maintOf(k)?.[2]).filter(Boolean), s.other].filter(Boolean).join(', ') || 'Servicio';
+const svcCost = s => S.data.expenses.find(e => e.id === s.expId)?.amount ?? (s.cost || 0);
 const carSpends = () => S.data.expenses.filter(e => e.type !== 'settle' && (e.car || e.cat === '⛽'));
 const kindOf = e => e.car?.k || (e.cat === '⛽' ? 'gas' : 'otro');
 
@@ -39,6 +54,25 @@ const addYears = (k, n) => { const d = parseDate(k); return dayKey(new Date(d.ge
 const daysTo = k => daysBetween(today(), parseDate(k));
 const inDays = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : n < 0 ? `hace ${plural(-n, 'día', 'días')}` : `en ${plural(n, 'día', 'días')}`;
 const dueTxt = n => `${n < 0 ? 'venció' : 'vence'} ${inDays(n)}`;
+
+/* ---------- Mantenimiento ---------- */
+const planOf = k => { const [, , , km, mo] = maintOf(k); return { km, mo, off: false, ...(carCfg()?.plan?.[k] || {}) }; };
+// Cómo va cada cosa del plan: { level: due (ya toca) | soon (≤ 1000 km o ≤ 30 días) | ok | unknown (sin registro) }
+function maintState(k) {
+  const [, e, name] = maintOf(k), p = planOf(k); if (p.off) return null;
+  const last = services().find(s => (s.items || []).includes(k)), nowKm = carCfg()?.km || 0;
+  if (!last) return { k, e, name, p, last: null, level: 'unknown', txt: 'Sin registro: anoten cuándo fue la última vez' };
+  const kmLeft = p.km && last.km && nowKm ? last.km + p.km - nowKm : null;
+  const due = p.mo ? dayKey(addMonths(parseDate(last.date), p.mo)) : null, dLeft = due ? daysTo(due) : null;
+  const isDue = (kmLeft !== null && kmLeft <= 0) || (dLeft !== null && dLeft <= 0);
+  const level = isDue ? 'due' : (kmLeft !== null && kmLeft <= 1000) || (dLeft !== null && dLeft <= 30) ? 'soon' : 'ok';
+  const when = [kmLeft !== null && (kmLeft > 0 ? `en ${kmTxt(kmLeft)}` : `pasó por ${kmTxt(-kmLeft)}`), due && (dLeft > 0 ? `el ${fmtShort(parseDate(due))}${parseDate(due).getFullYear() !== today().getFullYear() ? ' ' + parseDate(due).getFullYear() : ''}` : `desde el ${fmtShort(parseDate(due))}`)].filter(Boolean);
+  // Si ya toca, solo se dice lo que se cumplió (los km pasados o la fecha)
+  const why = [kmLeft !== null && kmLeft <= 0 && `pasó por ${kmTxt(-kmLeft)}`, dLeft !== null && dLeft <= 0 && `desde el ${fmtShort(parseDate(due))}`].filter(Boolean);
+  const txt = isDue ? `Ya toca (${why.join(' · ')})` : when.length ? `Toca ${when.join(' o ')}` : 'Sin kilometraje para calcular';
+  return { k, e, name, p, last, level, txt, kmLeft, due };
+}
+const maintList = () => MAINT.map(m => maintState(m[0])).filter(Boolean);
 
 /* ---------- Préstamo ---------- */
 // La cuota que sigue: el mes después de la última pagada. Null si no hay préstamo o ya se pagó todo.
@@ -67,6 +101,10 @@ export function carAlerts() {
   }
   const nx = loanNext();
   if (nx) { const n = daysTo(nx.date); if (n <= 3) out.push({ key: 'car-cuota', e: '🚗', text: `<b>Cuota del carro</b> ${n < 0 ? `atrasada: tocaba ${inDays(n)}` : `toca ${inDays(n)}`} · ${esc(fmtMoney(loan().cuota))}`, short: 'Cuota del carro', run: () => go('s-car') }); }
+  // Mantenimiento que ya toca (si no hay una cita agendada para eso) y citas que pasaron sin anotar cómo fueron
+  const booked = new Set(appts().filter(a => a.date >= todayKey()).flatMap(a => a.car.items || []));
+  for (const m of maintList()) if (m.level === 'due' && !booked.has(m.k)) out.push({ key: 'car-m-' + m.k, e: m.e, text: `<b>${esc(m.name)}</b>: ${esc(m.txt.toLowerCase())}`, short: `Toca: ${m.name}`, run: () => carMaint(m.k) });
+  for (const a of appts().filter(a => a.date < todayKey())) out.push({ key: 'car-cita-' + a.id, e: '🔧', text: `Cita del taller del ${esc(fmtShort(parseDate(a.date)))}: anota cómo les fue`, short: 'Anotar la cita del taller', run: () => carService(null, null, a.id) });
   return out;
 }
 
@@ -82,7 +120,7 @@ function render() {
       <button class="btn" onclick="carSetup()">Configurar el carro</button></div>`);
     return;
   }
-  paint('s-car', `${top}${fichaCard(c)}${monthCard()}${loanCard()}${duesCard(c)}${fuelCard()}
+  paint('s-car', `${top}${fichaCard(c)}${monthCard()}${maintCard()}${loanCard()}${duesCard(c)}${fuelCard()}${historyCard()}
     <p class="tiny muted center" style="margin:4px 0 0">Lo que anoten aquí también sale en Gastos: por defecto ${payerTxt()} y no se divide.</p>`);
 }
 function fichaCard(c) {
@@ -97,7 +135,7 @@ function fichaCard(c) {
 function monthCard() {
   const m = ymOf(todayKey()), list = carSpends().filter(e => e.date?.startsWith(m));
   const sum = f => list.filter(f).reduce((s, e) => s + e.amount, 0), total = sum(() => true);
-  const parts = [['⛽ Gasolina', sum(e => kindOf(e) === 'gas')], ['🏦 Cuota', sum(e => kindOf(e) === 'cuota')], ['🧾 Lo demás', sum(e => !['gas', 'cuota'].includes(kindOf(e)))]].filter(p => p[1] > 0);
+  const parts = [['⛽ Gasolina', sum(e => kindOf(e) === 'gas')], ['🏦 Cuota', sum(e => kindOf(e) === 'cuota')], ['🔧 Taller', sum(e => kindOf(e) === 'taller')], ['🧾 Lo demás', sum(e => !['gas', 'cuota', 'taller'].includes(kindOf(e)))]].filter(p => p[1] > 0);
   return `<div class="glass stack" style="gap:6px"><div class="row"><span class="label">📊 El carro este mes</span><b class="num">${fmtMoney(total)}</b></div>
     ${parts.length ? parts.map(([l, v]) => `<div class="row small"><span>${l}</span><span class="num">${fmtMoney(v)}</span></div>`).join('') : '<p class="small muted" style="margin:0">Nada anotado este mes.</p>'}</div>`;
 }
@@ -143,6 +181,36 @@ function fuelCard() {
     <ul class="list">${list.length ? list.slice(0, 5).map(row).join('') : '<li class="empty">Anoten la primera con «⛽ Tanqueada»</li>'}</ul>
     <button class="btn ghost" style="margin-top:8px" onclick="carFuel()">⛽ Anotar tanqueada</button></div>`;
 }
+// Mantenimiento: lo que toca primero arriba, y las citas al taller agendadas
+const LEVEL = { due: 0, soon: 1, unknown: 2, ok: 3 };
+function maintCard() {
+  const list = maintList().sort((a, b) => LEVEL[a.level] - LEVEL[b.level]), cls = { due: 'bad', soon: 'warn-txt', unknown: 'muted', ok: 'muted' };
+  const nowAppts = appts(), tk = todayKey();
+  const apptRow = a => a.date < tk
+    ? `<li><span style="font-size:22px">🔧</span><div class="txt">${esc(fmtShort(parseDate(a.date)))}${a.car.shop ? ' · ' + esc(a.car.shop) : ''}<span class="sub">¿Cómo les fue? Anoten el servicio</span></div><button class="chip" onclick="carService(null, null, '${a.id}')">Anotar</button></li>`
+    : `<li><span style="font-size:22px">📅</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="openEvent(null,'${a.id}')">${esc(fmtShort(parseDate(a.date)))}${a.time ? ' · ' + esc(a.time) : ''}${a.car.shop ? ' · ' + esc(a.car.shop) : ''}
+      <span class="sub">${esc(svcNames(a.car))} · ${a.date === tk ? 'hoy' : inDays(daysTo(a.date))}</span></div></li>`;
+  return `<div class="glass"><div class="row"><span class="label">🔧 Mantenimiento</span><button class="link" onclick="carAppt()">📅 Agendar cita</button></div>
+    ${nowAppts.length ? `<ul class="list">${nowAppts.map(apptRow).join('')}</ul>` : ''}
+    <ul class="list">${list.slice(0, maintOpen ? 99 : 4).map(m => `<li><span style="font-size:22px">${m.e}</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="carMaint('${m.k}')">${esc(m.name)}
+      <span class="sub"><span class="${cls[m.level]}">${esc(m.txt)}</span>${m.last ? ` · última: ${esc(fmtShort(parseDate(m.last.date)))}${m.last.km ? ' · ' + kmTxt(m.last.km) : ''}` : ''}</span></div></li>`).join('')}</ul>
+    ${list.length > 4 ? `<button class="link" style="margin-top:4px" onclick="carMaintAll()">${maintOpen ? 'Ver menos' : `Ver todo el plan (${list.length})`}</button>` : ''}
+    <button class="btn ghost" style="margin-top:8px" onclick="carService()">🔧 Anotar un servicio</button>
+    <p class="tiny muted" style="margin:6px 0 0">Lo que toque sale según el último kilometraje anotado y la fecha. Los intervalos son los típicos: revísenlos con el manual del carro (toquen cada uno).</p></div>`;
+}
+let maintOpen = false;
+function carMaintAll() { maintOpen = !maintOpen; render(); }
+// Historial del taller (los servicios anotados)
+let histOpen = false;
+function historyCard() {
+  const list = services(); if (!list.length) return '';
+  return `<div class="glass"><div class="row"><span class="label">📋 Historial del taller</span>${list.length > 5 ? `<button class="link" onclick="carHistAll()">${histOpen ? 'Ver menos' : `Ver todo (${list.length})`}</button>` : ''}</div>
+    <ul class="list">${list.slice(0, histOpen ? 999 : 5).map(s => `<li><span style="font-size:22px">🔧</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="carService('${s.id}')">${esc(svcNames(s))}
+      <span class="sub">${esc(fmtShort(parseDate(s.date)))} ${parseDate(s.date).getFullYear()}${s.km ? ' · ' + kmTxt(s.km) : ''}${s.shop ? ' · ' + esc(s.shop) : ''}${s.note ? ' · ' + esc(s.note) : ''}</span></div>
+      ${svcCost(s) ? `<b class="num">${fmtMoney(svcCost(s))}</b>` : ''}</li>`).join('')}</ul></div>`;
+}
+function carHistAll() { histOpen = !histOpen; render(); }
+
 // Todas las tanqueadas: en Gastos, filtradas por la categoría
 function carAllFuel() { go('s-money'); setTimeout(() => window.mvFilter?.('cat', '⛽'), 350); }
 
@@ -295,9 +363,114 @@ function saveCarDuePaid(k) {
   undoBar(`${name}: listo hasta el ${fmtShort(parseDate(next))} ${parseDate(next).getFullYear()}`, () => { if (r) write(deleteDoc(r)); write(setDoc(ref('car', 'cfg'), { due: { [k]: prev || null } }, { merge: true })); });
 }
 
+/* ---------- Mantenimiento: plan, servicios y citas ---------- */
+const itemChips = (sel = [], cls = 'svItem') => `<div class="qs-chips">${MAINT.filter(([k]) => !planOf(k).off || sel.includes(k)).map(([k, e, name]) => `<label class="chip ${sel.includes(k) ? 'on' : ''}"><input type="checkbox" class="${cls}" value="${k}" ${sel.includes(k) ? 'checked' : ''} hidden onchange="this.parentNode.classList.toggle('on', this.checked)">${e} ${esc(name)}</label>`).join('')}</div>`;
+const pickedItems = cls => [...document.querySelectorAll(`.${cls}:checked`)].map(x => x.value);
+const shopList = () => [...new Set([...services().map(s => s.shop), ...S.data.events.filter(e => e.car).map(e => e.car.shop)].filter(Boolean))].slice(0, 20);
+const shopField = (v = '') => `<input id="svShop" maxlength="40" list="svShops" placeholder="Taller (opcional)" aria-label="Taller" value="${esc(v)}"><datalist id="svShops">${shopList().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
+
+// Una cosa del plan: cuándo toca, cada cuánto (se puede cambiar o apagar) y atajos para anotarla o agendarla
+function carMaint(k) {
+  const m = maintOf(k); if (!m) return warn('Mantenimiento desconocido', 'carMaint');
+  if (!$('s-car')?.classList.contains('active')) go('s-car');
+  const [, e, name, dkm, dmo] = m, p = planOf(k), st = maintState(k);
+  openSheet(`<div class="stack"><h2>${e} ${esc(name)}</h2>
+    ${st ? `<p class="small" style="margin:0">${esc(st.txt)}${st.last ? `<br><span class="muted">Última vez: ${esc(fmtShort(parseDate(st.last.date)))} ${parseDate(st.last.date).getFullYear()}${st.last.km ? ' · ' + kmTxt(st.last.km) : ''}${st.last.shop ? ' · ' + esc(st.last.shop) : ''}</span>` : ''}</p>` : ''}
+    <div class="grid2"><button class="btn" onclick="carService(null, '${k}')">✅ Se hizo</button><button class="btn ghost" onclick="carAppt('${k}')">📅 Agendar</button></div>
+    <span class="label">Cada cuánto</span>
+    <div class="grid2"><div><label class="f" for="mpKm">Kilómetros (0 = no)</label><input id="mpKm" inputmode="numeric" value="${p.km || 0}"></div>
+      <div><label class="f" for="mpMo">Meses (0 = no)</label><input id="mpMo" inputmode="numeric" value="${p.mo || 0}"></div></div>
+    <p class="tiny muted" style="margin:0">Lo típico: ${dkm ? kmTxt(dkm) : ''}${dkm && dmo ? ' o ' : ''}${dmo ? plural(dmo, 'mes', 'meses') : ''}, lo que llegue primero.</p>
+    <label class="check"><input type="checkbox" id="mpOff" ${p.off ? 'checked' : ''}> No aplica a este carro (no se muestra)</label>
+    <button class="btn ghost" onclick="saveCarPlan('${k}')">Guardar</button></div>`);
+}
+function saveCarPlan(k) {
+  const km = Math.round(parseAmount($('mpKm').value) || 0), mo = Math.round(parseAmount($('mpMo').value) || 0), off = $('mpOff').checked;
+  if (!off && !km && !mo) return toast('Pon cada cuántos km o meses (o márcalo como que no aplica)');
+  write(setDoc(ref('car', 'cfg'), { plan: { [k]: { km, mo, off } } }, { merge: true })); closeSheet(); toast(off ? 'Listo, ya no se muestra' : 'Plan guardado');
+}
+function maintPlanOffList() { return MAINT.filter(([k]) => planOf(k).off); }
+
+// Anotar (o editar) un servicio. presetKey: la cosa del plan que se hizo; apptId: la cita del taller de donde sale.
+let editingSvc = null, svcAppt = null;
+function carService(id, presetKey, apptId) {
+  const c = carCfg(); if (!c) return carSetup();
+  if (!$('s-car')?.classList.contains('active')) go('s-car');
+  const s = id ? services().find(x => x.id === id) : null, a = apptId ? S.data.events.find(e => e.id === apptId) : null;
+  editingSvc = s ? s.id : null; svcAppt = a ? a.id : null;
+  const sel = s?.items || a?.car?.items || (presetKey ? [presetKey] : []), p = partnerUid(), payer = S.data.expenses.find(e => e.id === s?.expId)?.paidBy || carOwner();
+  const off = maintPlanOffList();
+  openSheet(`<div class="stack"><h2>🔧 ${s ? 'Editar servicio' : 'Servicio del carro'}</h2>
+    <span class="label">¿Qué se hizo?</span>${itemChips(sel)}
+    ${off.length ? `<p class="tiny muted" style="margin:-4px 0 0">No salen: ${off.map(m => esc(m[2])).join(', ')} (no aplican).</p>` : ''}
+    <input id="svOther" maxlength="60" placeholder="Otra cosa (ej. cambio de bujías)" aria-label="Otra cosa" value="${esc(s?.other ?? a?.car?.other ?? '')}">
+    <div class="grid2"><div><label class="f" for="svDate">Fecha</label><input type="date" id="svDate" value="${esc(s?.date || (a && a.date <= todayKey() ? a.date : todayKey()))}"></div>
+      <div><label class="f" for="svKm">Kilometraje</label><input id="svKm" inputmode="numeric" placeholder="${c.km ? `último ${kmTxt(c.km)}` : 'Km del tablero'}" value="${esc(s?.km || '')}"></div></div>
+    ${shopField(s?.shop ?? a?.car?.shop ?? '')}
+    <div class="grid2"><input id="svCost" inputmode="decimal" placeholder="Costo (opcional)" aria-label="Costo" value="${esc(s ? svcCost(s) || '' : '')}">
+      <select id="svPaid" aria-label="Pagó"><option value="${uid()}" ${payer === uid() ? 'selected' : ''}>Pagué yo</option>${p ? `<option value="${p}" ${payer === p ? 'selected' : ''}>Pagó ${esc(nameOf(p))}</option>` : ''}</select></div>
+    <textarea id="svNote" rows="2" maxlength="300" placeholder="Nota (opcional): qué aceite, garantía, lo que dijo el mecánico…">${esc(s?.note || '')}</textarea>
+    <p class="tiny muted" style="margin:0">Si no se acuerdan del costo, déjenlo vacío: igual sirve para saber cuándo toca lo próximo. El costo se anota en Gastos (🚗, no se divide).</p>
+    <button class="btn" onclick="saveCarService()">${s ? 'Guardar cambios' : 'Anotar'}</button>
+    ${s ? `<button class="btn ghost danger" onclick="delCarService('${s.id}')">${icon('trash')} Borrar servicio</button>` : ''}</div>`);
+}
+function saveCarService() {
+  const items = pickedItems('svItem'), other = $('svOther').value.trim(), date = $('svDate').value || todayKey();
+  if (!items.length && !other) return toast('Elige qué se hizo o escríbelo');
+  const km = Math.round(parseAmount($('svKm').value) || 0), cost = Math.round(parseAmount($('svCost').value) * 100) / 100 || 0, paidBy = $('svPaid').value;
+  const shop = $('svShop').value.trim(), note = $('svNote').value.trim(), old = editingSvc && services().find(x => x.id === editingSvc);
+  const id = old ? old.id : 's-' + Date.now(), names = svcNames({ items, other });
+  // Su gasto: se crea, se cambia o se borra según el costo
+  const oldExp = old?.expId && S.data.expenses.find(e => e.id === old.expId);
+  let expId = oldExp ? oldExp.id : null;
+  const exp = { desc: `Taller: ${names}`.slice(0, 60), amount: cost, paidBy, date };
+  if (cost > 0 && oldExp) write(updateDoc(ref('expenses', oldExp.id), exp));
+  else if (cost > 0) { const r = newRef('expenses'); expId = r.id; write(setDoc(r, { ...exp, split: 'none', cat: '🚗', tripId: null, createdAt: Date.now(), by: uid(), car: { k: 'taller', sid: id } })); }
+  else if (oldExp) { write(deleteDoc(ref('expenses', oldExp.id))); expId = null; }
+  const data = { kind: 'service', date, km, items, other, shop, note, cost, expId, ...(old ? { editedBy: uid(), editedAt: Date.now() } : { apptId: svcAppt || null, by: uid(), at: Date.now() }) };
+  write(setDoc(ref('car', id), data, { merge: true }));
+  if (km > (carCfg()?.km || 0)) write(setDoc(ref('car', 'cfg'), { km, kmAt: date }, { merge: true }));
+  if (svcAppt && S.data.events.some(e => e.id === svcAppt)) write(updateDoc(ref('events', svcAppt), { 'car.done': id }));
+  markActive(); closeSheet(); toast(old ? 'Servicio actualizado' : `🔧 Anotado: ${names}`);
+  editingSvc = null; svcAppt = null;
+}
+// Borrar un servicio borra también su gasto (con Deshacer para los dos)
+function delCarService(id) {
+  const s = services().find(x => x.id === id); if (!s) return warn('Servicio no encontrado', 'delCarService');
+  const { id: _s, ...sData } = s, e = s.expId && S.data.expenses.find(x => x.id === s.expId), eData = e ? (({ id: _e, ...d }) => d)(e) : null;
+  write(deleteDoc(ref('car', id))); if (e) write(deleteDoc(ref('expenses', e.id)));
+  closeSheet(); editingSvc = null;
+  undoBar('Se borró el servicio', () => { write(setDoc(ref('car', id), sData)); if (eData) write(setDoc(ref('expenses', e.id), eData)); });
+}
+
+// Agendar una cita al taller: es un plan del calendario (avisa como cualquier plan) para el dueño del carro
+const APPT_REMINDS = [['1440', '1 día antes'], ['60', '1 hora antes'], ['15', '15 minutos antes'], ['0', 'A la hora'], ['none', 'Sin aviso']];
+function carAppt(presetKey) {
+  if (!carCfg()) return carSetup();
+  openSheet(`<div class="stack"><h2>📅 Cita al taller</h2>
+    <div class="grid2"><div><label class="f" for="apDate">Día</label><input type="date" id="apDate" min="${todayKey()}"></div>
+      <div><label class="f" for="apTime">Hora (opcional)</label><input type="time" id="apTime"></div></div>
+    <span class="label">¿Para qué?</span>${itemChips(presetKey ? [presetKey] : [], 'apItem')}
+    <input id="svOther" maxlength="60" placeholder="Otra cosa (opcional)" aria-label="Otra cosa">
+    ${shopField()}
+    <input id="apNote" maxlength="120" placeholder="Nota (opcional)" aria-label="Nota">
+    <div><label class="f" for="apRemind">Aviso</label><select id="apRemind">${APPT_REMINDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+    <p class="tiny muted" style="margin:0">Sale en el calendario como un plan${carOwner() === uid() ? ' tuyo' : ` de ${esc(nameOf(carOwner()))}`}. Cuando pase, Futari les pregunta cómo les fue para anotarlo en el historial.</p>
+    <button class="btn" onclick="saveCarAppt()">Agendar</button></div>`);
+}
+function saveCarAppt() {
+  const date = $('apDate').value, items = pickedItems('apItem'), other = $('svOther').value.trim(), shop = $('svShop').value.trim();
+  if (!date) return toast('Elige el día de la cita');
+  if (!items.length && !other) return toast('Elige para qué es la cita');
+  const note = [svcNames({ items, other }), $('apNote').value.trim()].filter(Boolean).join(' · ');
+  write(setDoc(newRef('events'), { title: `🔧 Taller${shop ? ': ' + shop : ''}`, date, time: $('apTime').value || '', who: carOwner(), note, repeat: 'none', until: '',
+    remind: $('apRemind').value, car: { items, other, shop }, by: uid(), createdAt: Date.now() }));
+  markActive(); closeSheet(); toast(`📅 Cita agendada: ${fmtShort(parseDate(date))}`);
+}
+
 // Subtítulo del mosaico de Más
 window.carSub = () => { const c = carCfg(); if (!c) return 'Tanqueadas, préstamo y fechas'; const a = carAlerts()[0]; return a ? a.short : carName(c); };
 
 onShow('s-car', render);
-on('car expenses', () => { if ($('s-car')?.classList.contains('active')) render(); });
-expose({ carSetup, saveCarSetup, carKm, saveCarKm, carFuel, saveCarFuel, carLoan, saveCarLoan, delCarLoan, carPay, carDue, saveCarDue, carDuePaid, saveCarDuePaid, carAllFuel });
+on('car expenses events', () => { if ($('s-car')?.classList.contains('active')) render(); });
+expose({ carMaint, saveCarPlan, carMaintAll, carHistAll, carService, saveCarService, delCarService, carAppt, saveCarAppt, carSetup, saveCarSetup, carKm, saveCarKm, carFuel, saveCarFuel, carLoan, saveCarLoan, delCarLoan, carPay, carDue, saveCarDue, carDuePaid, saveCarDuePaid, carAllFuel });
