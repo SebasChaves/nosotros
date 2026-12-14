@@ -82,6 +82,40 @@ se paga es un gasto normal en Gastos, los vencimientos salen en el calendario si
   las que comparten tramo; las chicas que repiten el valor de la anterior son parciales. Con eso, el km/gal recalculado
   coincide con el de la app en todas las llenas, y los totales de cada mes cuadran.
 
+## Tanda 1.59.0 (lo que pidió el dueño al usarlo)
+
+- **Lo que ve la pareja** (decisión del dueño): fechas y citas, anotar tanqueadas, mantenimiento (solo ver), km y
+  rendimiento, y la cuota mensual con su día. **No ve:** montos del carro, cuántas cuotas van ni cuánto falta, historial
+  del taller, «El carro este mes», reportes, importar, ni la ficha para editar. `carMine()` decide la vista y `notMine()`
+  frena las hojas del dueño si se abren desde otro lado. En **Gastos** los gastos del carro sí se ven (decidió que no se
+  escondan). Es solo en la app: la base la comparten los dos. En el Resumen del año la pareja ve km y tanqueadas, sin monto.
+- **«Registrar pago»** (antes «Pagado», que parecía un estado: el dueño creyó que el marchamo salía como pagado). La fila
+  dice «sin pagar» desde 60 días antes.
+- **Monto de cada vencimiento** (`cfg.dueAmt.<clave>`): se pone al tocar la fila, se ve en la fila, se propone al
+  registrar el pago (y el pagado queda como el del año que viene) y entra al costo mensual.
+- **Tanqueada:** monto, precio por litro y litros; con dos se calcula el tercero (`fuCalc`: el que no se tocó de último;
+  el campo calculado se pinta distinto, `input.calc`). El precio arranca con el último (`cfg.ppl`). Gasolinera opcional
+  (`car.st`, con las de antes como sugerencia). Se guarda `car.p` (precio por litro).
+- **Logo o foto** (`photos/car-logo-<ms>`, `cfg.logo`): la suben ellos desde la ficha; no hay logos de marcas en el código.
+- **Comparación** (ficha): tipo de carro (`cfg.seg`, `SEGMENTS`: rangos **aproximados** de uso mixto, dichos así en la
+  pantalla) y consumo oficial del manual (`cfg.official`, en km/L). Unidad para mostrar: km/L o km/gal (`cfg.unit`;
+  todo se guarda en km/L, `effTxt`).
+- **Recomendaciones** (`carTips`, `lowEff`): si la llena que se acaba de anotar rindió ≥ 15 % menos que el promedio de las
+  5 anteriores, se abre la hoja «¿Por qué rindió menos?» (y el aviso de la campana lleva ahí): revisar datos si el cambio
+  es enorme, mantenimiento pendiente del plan, llantas, presas, aire, peso, manejo y «si se repite, al taller». Ideas
+  generales, no diagnóstico.
+- **Reportes** (solo el dueño): «Cuánto cuesta tener el carro al mes» (`costModel`: gasolina de 90 días, cuota, marchamo
+  + RTV + seguro con su monto ÷ 12 —el seguro no si viene en la cuota—, taller y otros de 12 meses), combustible por
+  periodo (costo, volumen, precio, rendimiento y costo por km con mínimo y máximo), rutina (km y días entre tanqueadas,
+  autonomía = tanque × rendimiento, gasolina al mes, % llenas), «¿Qué tal rinde?», líneas del rendimiento y del precio del
+  litro (`lineChart`), gasolineras, «¿En qué se va?» y préstamo.
+
+Probado (emulador, 14 dic 2026): monto, precio y litros en los 4 sentidos (₡27.399 ÷ 776,99 = 35,263 L, etc.), gasolinera
+y último precio, foto de prueba en la ficha y en los reportes, km/gal, consumo oficial y tipo de carro en «¿Qué tal
+rinde?», monto del marchamo en la fila y en el costo mensual (el seguro fuera cuando la cuota lo trae), recomendaciones
+que se abren solas con una llena 38 % peor (y no con una 11 % peor), vista de la pareja (sin montos ni reportes; las
+hojas del dueño no se le abren; Resumen del año sin monto). Capturas en 390×844 con el diseño de siempre.
+
 ## Conexiones
 
 | Con | Cómo |

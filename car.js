@@ -14,9 +14,13 @@
 //   (carAlerts, alerts.js). El Worker manda el aviso al teléfono (tipo `car`, 9:00).
 // - Citas al taller (1.56.0): planes normales de `events` con car: { items, other, shop, done (id del servicio) }; el
 //   calendario y el Worker las avisan como cualquier plan.
-import { setDoc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import { $, S, esc, icon, paint, on, onShow, expose, toast, openSheet, closeSheet, write, ref, newRef, go, uid, partnerUid,
-         nameOf, today, todayKey, parseDate, dayKey, fmtShort, fmtMoney, plural, daysBetween, undoBar, markActive, celebrate, warn, addMonths } from './core.js';
+// - 1.59.0: lo ve la pareja pero con menos detalle (decisión del dueño): fechas y citas, anotar tanqueadas, mantenimiento,
+//   km y rendimiento, y la cuota mensual; NO ve montos, cuántas cuotas van ni cuánto falta, historial, reportes ni la
+//   ficha para editar. Es solo en la app (la base la comparten los dos). En Gastos los gastos del carro sí se ven.
+import { setDoc, updateDoc, deleteDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { $, S, db, esc, icon, paint, on, onShow, expose, toast, openSheet, closeSheet, write, ref, newRef, go, uid, partnerUid,
+         nameOf, today, todayKey, parseDate, dayKey, fmtShort, fmtMoney, plural, daysBetween, undoBar, markActive, celebrate, warn, addMonths,
+         compressImage, cachePhoto, loadPhotos, photoError } from './core.js';
 import { backBar } from './lists.js';
 import { parseAmount } from './money.js';
 
@@ -26,6 +30,18 @@ const loan = () => S.data.car?.find(d => d.id === 'loan') || null;
 // Quien paga el carro: el que se eligió en la ficha (si no, quien la creó)
 export const carOwner = () => { const c = carCfg(); return c?.owner || c?.by || uid(); };
 const payerTxt = () => carOwner() === uid() ? 'lo pagas tú' : `lo paga ${esc(nameOf(carOwner()))}`;
+// ¿Es el dueño quien mira? (si no, la vista de la pareja: sin montos ni detalle del préstamo)
+export const carMine = () => !carCfg() || carOwner() === uid();
+// Para las hojas que solo usa el dueño (ficha, préstamo, montos, importar, taller): si las abre la pareja, no pasa nada
+const notMine = where => { if (carMine()) return false; warn('Solo el dueño del carro', where); toast(`Eso lo lleva ${nameOf(carOwner())}`); return true; };
+// Rendimiento en la unidad que eligió el dueño (cfg.unit: 'kml' o 'kmgal'); se guarda siempre en km/L
+export const GAL = 3.785411784;
+export const effUnit = () => carCfg()?.unit === 'kmgal' ? 'km/gal' : 'km/L';
+export const effVal = kmpl => carCfg()?.unit === 'kmgal' ? kmpl * GAL : kmpl;
+export const effTxt = (kmpl, unit = true) => `${effVal(kmpl).toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${unit ? ' ' + effUnit() : ''}`;
+// Segmentos para comparar (rangos APROXIMADOS de uso mixto a gasolina, en km/L; no son datos oficiales de ningún modelo)
+export const SEGMENTS = [['peq', 'Carro pequeño (hatchback o sedán compacto)', 13, 17], ['sedan', 'Sedán mediano', 11, 14], ['suvc', 'SUV pequeña o compacta', 9, 13],
+  ['suvm', 'SUV mediana', 8, 11], ['grande', 'Pickup o SUV grande', 6, 9], ['hib', 'Híbrido', 17, 25]];
 const carName = (c = carCfg()) => [c?.brand, c?.model, c?.year].filter(Boolean).join(' ') || 'El carro';
 const FUELS = [['super', 'Súper'], ['regular', 'Regular'], ['diesel', 'Diésel'], ['hibrido', 'Híbrido'], ['electrico', 'Eléctrico']];
 // Vencimientos: [clave, emoji, nombre, se renueva cada N años (0 = se pone a mano)]
@@ -144,9 +160,8 @@ export function carAlerts() {
   const booked = new Set(appts().filter(a => a.date >= todayKey()).flatMap(a => a.car.items || []));
   for (const m of maintList()) if (m.level === 'due' && !booked.has(m.k)) out.push({ key: 'car-m-' + m.k, e: m.e, text: `<b>${esc(m.name)}</b>: ${esc(m.txt.toLowerCase())}`, short: `Toca: ${m.name}`, run: () => carMaint(m.k) });
   // Rinde mucho menos de lo normal (≥ 15 % menos que el promedio de los 5 tramos anteriores): puede ser algo del carro
-  const eff = efficiency();
-  if (eff.length >= 4) { const last = eff[eff.length - 1], prev = eff.slice(-6, -1), normal = prev.reduce((s, x) => s + x.km, 0) / prev.reduce((s, x) => s + x.l, 0);
-    if (last.kmpl < normal * 0.85) out.push({ key: 'car-eff-' + last.id, e: '⛽', text: `El carro rindió <b>${last.kmpl.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L</b> en la última llena (lo normal: ${normal.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}). Si sigue así, conviene revisarlo`, short: 'Rinde menos de lo normal', run: () => { go('s-car'); setTimeout(() => window.carReport?.(), 350); } }); }
+  const low = lowEff();
+  if (low) out.push({ key: 'car-eff-' + low.last.id, e: '⛽', text: `El carro rindió <b>${effTxt(low.last.kmpl)}</b> en la última llena (lo normal: ${effTxt(low.normal)}). Toca para ver qué puede ser`, short: 'Rinde menos de lo normal', run: () => { go('s-car'); setTimeout(() => carTips(), 350); } });
   for (const a of appts().filter(a => a.date < todayKey())) out.push({ key: 'car-cita-' + a.id, e: '🔧', text: `Cita del taller del ${esc(fmtShort(parseDate(a.date)))}: anota cómo les fue`, short: 'Anotar la cita del taller', run: () => carService(null, null, a.id) });
   return out;
 }
@@ -163,14 +178,20 @@ function render() {
       <button class="btn" onclick="carSetup()">Configurar el carro</button></div>`);
     return;
   }
-  paint('s-car', `${top}${fichaCard(c)}${monthCard()}${maintCard()}${loanCard()}${duesCard(c)}${fuelCard()}${historyCard()}
-    <p class="tiny muted center" style="margin:4px 0 0">Lo que anoten aquí también sale en Gastos: por defecto ${payerTxt()} y no se divide.</p>`);
+  // La pareja ve una versión corta: sin montos, sin el detalle del préstamo ni el historial con costos
+  paint('s-car', carMine() ? `${top}${fichaCard(c)}${monthCard()}${maintCard()}${loanCard()}${duesCard(c)}${fuelCard()}${historyCard()}
+    <p class="tiny muted center" style="margin:4px 0 0">Lo que anoten aquí también sale en Gastos: por defecto ${payerTxt()} y no se divide.</p>`
+    : `${top}${fichaCard(c)}${fuelCard()}${maintCard()}${duesCard(c)}${loanCard()}
+    <p class="tiny muted center" style="margin:4px 0 0">${esc(nameOf(carOwner()))} lleva las cuentas del carro. Lo que anotes aquí también sale en Gastos.</p>`);
+  loadPhotos($('s-car'));
 }
 function fichaCard(c) {
-  const fuel = FUELS.find(f => f[0] === c.fuel)?.[1];
-  const bits = [c.plate && `Placa ${esc(c.plate)}`, c.color && esc(c.color), fuel, c.tank && `tanque de ${lTxt(c.tank)}`].filter(Boolean);
-  return `<div class="glass stack" style="gap:6px"><div class="row"><span class="label">🚗 ${esc(carName(c))}</span><button class="link" onclick="carSetup()">Editar</button></div>
-    ${bits.length ? `<p class="small muted" style="margin:0">${bits.join(' · ')}</p>` : ''}
+  const fuel = FUELS.find(f => f[0] === c.fuel)?.[1], seg = SEGMENTS.find(s => s[0] === c.seg);
+  const bits = [c.plate && `Placa ${esc(c.plate)}`, c.color && esc(c.color), fuel, c.tank && `tanque de ${lTxt(c.tank)}`, seg && esc(seg[1])].filter(Boolean);
+  const logo = c.logo ? `<img data-photo="${esc(c.logo)}" alt="" class="car-logo">` : `<span class="car-logo car-logo-e">🚗</span>`;
+  return `<div class="glass stack" style="gap:6px"><div class="row" style="gap:12px;justify-content:flex-start">${logo}
+      <div style="flex:1;min-width:0"><div class="row"><b style="font-size:17px">${esc(carName(c))}</b>${carMine() ? '<button class="link" onclick="carSetup()">Editar</button>' : ''}</div>
+      ${bits.length ? `<p class="tiny muted" style="margin:2px 0 0">${bits.join(' · ')}</p>` : ''}</div></div>
     <div class="row small"><span>${c.km ? `<b class="num">${kmTxt(c.km)}</b> <span class="muted">· al ${esc(fmtShort(parseDate(c.kmAt || todayKey())))}</span>` : '<span class="muted">Sin kilometraje todavía</span>'}</span>
       <button class="link" onclick="carKm()">Actualizar km</button></div></div>`;
 }
@@ -185,6 +206,8 @@ function monthCard() {
 }
 function loanCard() {
   const L = loan();
+  // La pareja solo ve cuánto se paga y cuándo (no cuántas van ni cuánto falta)
+  if (!carMine()) return L?.cuota && loanNext() ? `<div class="glass row small"><span>🏦 Cuota del préstamo</span><span><b class="num">${fmtMoney(L.cuota)}</b> <span class="muted">· el ${Number(L.day)} de cada mes</span></span></div>` : '';
   if (!L?.cuota) return `<div class="glass stack" style="gap:6px"><div class="row"><span class="label">🏦 Préstamo</span></div>
     <p class="small muted" style="margin:0">Si el carro tiene préstamo, anoten la cuota: Futari avisa antes del día de pago y cuenta cuántas faltan.</p>
     <button class="btn ghost small" onclick="carLoan()">Agregar el préstamo</button></div>`;
@@ -204,27 +227,33 @@ function loanCard() {
     ${next}${L.ins ? '<p class="tiny muted" style="margin:0">La cuota ya trae el seguro.</p>' : ''}</div>`;
 }
 function duesCard(c) {
+  const mine = carMine();
   const rows = DUES.map(([k, e, name, every]) => {
-    const d = c.due?.[k];
-    if (!d) return `<li><span style="font-size:22px">${e}</span><div class="txt">${esc(name)}<span class="sub">Sin fecha</span></div><button class="chip" onclick="carDue('${k}')">Poner fecha</button></li>`;
+    const d = c.due?.[k], amt = Number(c.dueAmt?.[k]) || 0;
+    if (!d) return mine ? `<li><span style="font-size:22px">${e}</span><div class="txt">${esc(name)}<span class="sub">Sin fecha</span></div><button class="chip" onclick="carDue('${k}')">Poner fecha</button></li>` : '';
     const n = daysTo(d), cls = n < 0 ? 'bad' : n <= 30 ? 'warn-txt' : 'muted';
-    return `<li><span style="font-size:22px">${e}</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="carDue('${k}')">${esc(name)}
-      <span class="sub"><span class="${cls}">${esc(fmtShort(parseDate(d)))} ${parseDate(d).getFullYear()} · ${dueTxt(n)}</span></span></div>
-      ${n <= 60 ? `<button class="chip" onclick="carDuePaid('${k}')">${every ? 'Pagado' : 'Renovada'}</button>` : ''}</li>`;
+    // «sin pagar» explícito cuando se acerca: el botón dice lo que hace («Registrar pago»), no parece un estado
+    return `<li><span style="font-size:22px">${e}</span><div class="txt" ${mine ? `role="button" tabindex="0" style="cursor:pointer" onclick="carDue('${k}')"` : ''}>${esc(k === 'licencia' && !mine ? `Licencia de ${nameOf(carOwner())}` : name)}
+      <span class="sub"><span class="${cls}">${esc(fmtShort(parseDate(d)))} ${parseDate(d).getFullYear()} · ${dueTxt(n)}${n <= 60 ? (every ? ' · sin pagar' : ' · sin renovar') : ''}</span>${mine && amt ? ` · ${fmtMoney(amt)}` : ''}</span></div>
+      ${mine && n <= 60 ? `<button class="chip" onclick="carDuePaid('${k}')">${every ? 'Registrar pago' : 'Ya la renové'}</button>` : ''}</li>`;
   }).join('');
+  if (!rows) return '';
   return `<div class="glass"><div class="row"><span class="label">📅 Fechas que no se pueden olvidar</span></div>
     <ul class="list">${rows}</ul>
-    <p class="tiny muted" style="margin:6px 0 0">Salen en el calendario y avisan desde 30 días antes${carOwner() === uid() ? '' : ` a ${esc(nameOf(carOwner()))}`}. Toca una para cambiar la fecha.</p></div>`;
+    <p class="tiny muted" style="margin:6px 0 0">Salen en el calendario y avisan desde 30 días antes${carOwner() === uid() ? '' : ` a ${esc(nameOf(carOwner()))}`}.${mine ? ' Toca una para cambiar la fecha o el monto.' : ''}</p></div>`;
 }
 function fuelCard() {
   const list = carSpends().filter(e => kindOf(e) === 'gas').sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
   const row = e => { const l = e.car?.l, km = e.car?.km, d = parseDate(e.date);
     return `<li><span style="font-size:22px">⛽</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="${e.imported ? `carHistEdit(${e.hist})` : `openExpense({id:'${e.id}'})`}">${esc(fmtShort(d))}${d.getFullYear() !== today().getFullYear() ? ' ' + d.getFullYear() : ''}${e.car?.full === false ? ' · no lleno' : ''}${e.imported ? ' <span class="pill tiny">importada</span>' : ''}
-      <span class="sub">${[l && lTxt(l), l && `${fmtMoney(e.amount / l)}/L`, km && kmTxt(km)].filter(Boolean).join(' · ') || 'Sin litros ni km'}</span></div><b class="num">${fmtMoney(e.amount)}</b></li>`; };
+      <span class="sub">${[l && lTxt(l), l && `${fmtMoney(e.amount / l)}/L`, km && kmTxt(km), e.car?.st && esc(e.car.st)].filter(Boolean).join(' · ') || 'Sin litros ni km'}</span></div><b class="num">${fmtMoney(e.amount)}</b></li>`; };
   const nHist = histDoc()?.rows?.length || 0;
   // Rendimiento (últimos 3 tramos de tanque lleno a tanque lleno) y cuándo tocaría la próxima
   const eff = efficiency().slice(-3), kmpl = eff.length ? eff.reduce((s, x) => s + x.km, 0) / eff.reduce((s, x) => s + x.l, 0) : 0, nf = nextFuel();
-  const facts = [kmpl && `Rinde <b>${kmpl.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L</b>`, nf && `próxima aprox. ${daysTo(nf.date) <= 0 ? '<b>ya</b>' : `el <b>${esc(fmtShort(parseDate(nf.date)))}</b>`} (cada ${plural(nf.every, 'día', 'días')})`].filter(Boolean);
+  const facts = [kmpl && `Rinde <b>${effTxt(kmpl)}</b>`, nf && `próxima aprox. ${daysTo(nf.date) <= 0 ? '<b>ya</b>' : `el <b>${esc(fmtShort(parseDate(nf.date)))}</b>`} (cada ${plural(nf.every, 'día', 'días')})`].filter(Boolean);
+  // La pareja: cuánto rinde y anotar; sin la lista con montos
+  if (!carMine()) return `<div class="glass stack" style="gap:8px"><span class="label">⛽ Tanqueadas</span>${facts.length ? `<p class="small" style="margin:0">${facts.join(' · ')}</p>` : ''}
+    <button class="btn ghost" onclick="carFuel()">⛽ Anotar tanqueada</button></div>`;
   return `<div class="glass"><div class="row"><span class="label">⛽ Tanqueadas</span>${list.length > 5 ? `<button class="link" onclick="carAllFuel()">${fuelAll ? 'Ver menos' : `Ver todas (${list.length})`}</button>` : ''}</div>
     ${facts.length ? `<p class="small" style="margin:6px 0 0">${facts.join(' · ')}</p>` : ''}
     <ul class="list">${list.length ? list.slice(0, fuelAll ? 999 : 5).map(row).join('') : '<li class="empty">Anoten la primera con «⛽ Tanqueada»</li>'}</ul>
@@ -237,6 +266,10 @@ const LEVEL = { due: 0, soon: 1, unknown: 2, ok: 3 };
 function maintCard() {
   const list = maintList().sort((a, b) => LEVEL[a.level] - LEVEL[b.level]), cls = { due: 'bad', soon: 'warn-txt', unknown: 'muted', ok: 'muted' };
   const nowAppts = appts(), tk = todayKey();
+  // La pareja: qué toca y las citas, solo para ver (sin anotar servicios ni cambiar el plan)
+  if (!carMine()) return `<div class="glass"><span class="label">🔧 Mantenimiento</span>
+    ${nowAppts.filter(a => a.date >= tk).length ? `<ul class="list">${nowAppts.filter(a => a.date >= tk).map(a => `<li><span style="font-size:22px">📅</span><div class="txt">${esc(fmtShort(parseDate(a.date)))}${a.time ? ' · ' + esc(a.time) : ''}${a.car.shop ? ' · ' + esc(a.car.shop) : ''}<span class="sub">${esc(svcNames(a.car))} · ${a.date === tk ? 'hoy' : inDays(daysTo(a.date))}</span></div></li>`).join('')}</ul>` : ''}
+    <ul class="list">${list.filter(m => m.level !== 'unknown').map(m => `<li><span style="font-size:22px">${m.e}</span><div class="txt">${esc(m.name)}<span class="sub"><span class="${cls[m.level]}">${esc(m.txt)}</span></span></div></li>`).join('') || '<li class="empty">Todavía no hay mantenimientos anotados</li>'}</ul></div>`;
   const apptRow = a => a.date < tk
     ? `<li><span style="font-size:22px">🔧</span><div class="txt">${esc(fmtShort(parseDate(a.date)))}${a.car.shop ? ' · ' + esc(a.car.shop) : ''}<span class="sub">¿Cómo les fue? Anoten el servicio</span></div><button class="chip" onclick="carService(null, null, '${a.id}')">Anotar</button></li>`
     : `<li><span style="font-size:22px">📅</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="openEvent(null,'${a.id}')">${esc(fmtShort(parseDate(a.date)))}${a.time ? ' · ' + esc(a.time) : ''}${a.car.shop ? ' · ' + esc(a.car.shop) : ''}
@@ -287,6 +320,7 @@ function parseImport(txt) {
 }
 let impRows = [];
 function carImport() {
+  if (notMine('carImport')) return;
   if (!carCfg()) return carSetup();
   impRows = [];
   openSheet(`<div class="stack"><h2>📥 Importar historial</h2>
@@ -336,6 +370,7 @@ function carHistDrop() {
 }
 // Editar o quitar una importada
 function carHistEdit(i) {
+  if (notMine('carHistEdit')) return;
   const r = histDoc()?.rows?.[i]; if (!r) return warn('Importada no encontrada', 'carHistEdit');
   openSheet(`<div class="stack"><h2>⛽ Tanqueada importada</h2>
     <div class="grid2"><div><label class="f" for="hiD">Fecha</label><input type="date" id="hiD" value="${esc(r.d)}"></div>
@@ -360,6 +395,7 @@ function carHistSave(i, del) {
 
 /* ---------- Ficha ---------- */
 function carSetup() {
+  if (notMine('carSetup')) return;
   const c = carCfg() || {}, p = partnerUid(), owner = carOwner();
   openSheet(`<div class="stack"><h2>🚗 El carro</h2>
     <div class="grid2"><input id="carBrand" maxlength="30" placeholder="Marca (ej. Toyota)" aria-label="Marca" value="${esc(c.brand || '')}">
@@ -370,14 +406,45 @@ function carSetup() {
       <select id="carFuelT" aria-label="Combustible"><option value="">Combustible…</option>${FUELS.map(([k, l]) => `<option value="${k}" ${c.fuel === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <input id="carTank" inputmode="decimal" placeholder="Tanque (litros)" aria-label="Litros del tanque" value="${esc(c.tank || '')}">
       <input id="carKmIn" inputmode="numeric" placeholder="Kilometraje actual" aria-label="Kilometraje actual" value="${esc(c.km || '')}"></div>
+    <div class="row" style="gap:12px;justify-content:flex-start">${c.logo ? `<img data-photo="${esc(c.logo)}" alt="" class="car-logo">` : '<span class="car-logo car-logo-e">🚗</span>'}
+      <label class="btn ghost small" style="cursor:pointer">📷 ${c.logo ? 'Cambiar' : 'Poner'} logo o foto<input type="file" accept="image/*" hidden onchange="carPickLogo(this)"></label>
+      ${c.logo ? '<button class="link" onclick="carDropLogo()">Quitar</button>' : ''}</div>
+    <span class="label">Para comparar el rendimiento</span>
+    <div><label class="f" for="carSeg">Tipo de carro</label><select id="carSeg"><option value="">Elegir…</option>${SEGMENTS.map(([k, l]) => `<option value="${k}" ${c.seg === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+    <div class="grid2"><div><label class="f" for="carUnit">Mostrar el rendimiento en</label><select id="carUnit"><option value="kml">km por litro</option><option value="kmgal" ${c.unit === 'kmgal' ? 'selected' : ''}>km por galón</option></select></div>
+      <div><label class="f" for="carOff">Consumo oficial (${effUnit()})</label><input id="carOff" inputmode="decimal" placeholder="del manual" value="${c.official ? String(Math.round(effVal(c.official) * 10) / 10).replace('.', ',') : ''}"></div></div>
+    <p class="tiny muted" style="margin:-4px 0 0">El consumo oficial sale en el manual o la ficha técnica (uso combinado). Si no lo tienen, se compara solo con el rango aproximado del tipo de carro.</p>
     <div><label class="f" for="carOwnerIn">¿Quién paga el carro?</label><select id="carOwnerIn"><option value="${uid()}">Yo</option>${p ? `<option value="${p}" ${owner === p ? 'selected' : ''}>${esc(nameOf(p))}</option>` : ''}</select>
-      <p class="tiny muted" style="margin:4px 0 0">Sale como quien pagó en cada gasto del carro (se puede cambiar en cada uno) y le llegan los avisos de las fechas y la cuota.</p></div>
+      <p class="tiny muted" style="margin:4px 0 0">Sale como quien pagó en cada gasto del carro (se puede cambiar en cada uno), le llegan los avisos y es quien ve las cuentas completas del carro.</p></div>
     <button class="btn" onclick="saveCarSetup()">Guardar</button></div>`);
+  loadPhotos($('sheet'));
+}
+// Logo o foto del carro: la suben ellos (no se publica nada de la marca en el código). photos/car-logo-<ms>, cfg.logo
+async function carPickLogo(input) {
+  const f = input.files[0]; input.value = ''; if (!f) return;
+  try {
+    const data = await compressImage(f, 360), id = `car-logo-${Date.now()}`, old = carCfg()?.logo;
+    const batch = writeBatch(db);
+    batch.set(ref('photos', id), { data });
+    if (old) batch.delete(ref('photos', old));
+    batch.set(ref('car', 'cfg'), { logo: id }, { merge: true });
+    cachePhoto(id, data); write(batch.commit());
+    closeSheet(); toast('Listo, ya tiene su foto 🚗');
+  } catch (e) { photoError(e); }
+}
+function carDropLogo() {
+  const old = carCfg()?.logo; if (!old) return;
+  const batch = writeBatch(db); batch.delete(ref('photos', old)); batch.set(ref('car', 'cfg'), { logo: null }, { merge: true });
+  write(batch.commit()); closeSheet(); toast('Foto quitada');
 }
 function saveCarSetup() {
   const v = id => $(id).value.trim(), km = Math.round(parseAmount(v('carKmIn')) || 0), old = carCfg();
   const data = { brand: v('carBrand'), model: v('carModel'), year: v('carYear'), plate: v('carPlate').toUpperCase(), color: v('carColor'),
-    fuel: $('carFuelT').value, tank: litersOf(v('carTank')), owner: $('carOwnerIn').value, ...(km && km !== old?.km ? { km, kmAt: todayKey() } : {}) };
+    fuel: $('carFuelT').value, tank: litersOf(v('carTank')), owner: $('carOwnerIn').value, ...(km && km !== old?.km ? { km, kmAt: todayKey() } : {}),
+    seg: $('carSeg').value, unit: $('carUnit').value };
+  // Consumo oficial: se escribe en la unidad que se ve en la hoja y se guarda en km/L
+  const off = Number(v('carOff').replace(',', '.')) || 0;
+  data.official = off > 0 ? Math.round((effUnit() === 'km/gal' ? off / GAL : off) * 100) / 100 : 0;
   if (!data.brand && !data.model && !data.plate) return toast('Pon al menos la marca, el modelo o la placa');
   // Primera vez: el marchamo vence el 31 de diciembre (se puede cambiar)
   write(setDoc(ref('car', 'cfg'), old ? data : { ...data, due: { marchamo: `${today().getFullYear()}-12-31` }, by: uid(), at: Date.now() }, { merge: true }));
@@ -396,18 +463,38 @@ function saveCarKm() {
 }
 
 /* ---------- Tanqueada ---------- */
+// Monto, litros y precio por litro: con dos se calcula el tercero (el que no se tocó de último). El precio arranca con
+// el de la última tanqueada (cfg.ppl), así lo normal es escribir solo el monto y salen los litros.
+let fuOrder = [];
+const lastPpl = () => { const c = carCfg(); if (c?.ppl) return c.ppl; const f = [...fuelings()].reverse().find(x => Number(x.car?.l) > 0); return f ? Math.round(f.amount / f.car.l * 100) / 100 : 0; };
+const stations = () => [...new Set([...fuelings()].reverse().map(f => f.car?.st).filter(Boolean))].slice(0, 15);
+function fuCalc(k) {
+  fuOrder = [k, ...fuOrder.filter(x => x !== k)];
+  const v = { a: parseAmount($('fuAmt').value) || 0, l: litersOf($('fuL').value), p: parseAmount($('fuP').value) || 0 };
+  const missing = ['a', 'l', 'p'].find(x => !fuOrder.slice(0, 2).includes(x));
+  const [x, y] = ['a', 'l', 'p'].filter(z => z !== missing);
+  if (!(v[x] > 0 && v[y] > 0)) return;
+  const out = missing === 'a' ? v.l * v.p : missing === 'l' ? v.a / v.p : v.a / v.l;
+  const id = { a: 'fuAmt', l: 'fuL', p: 'fuP' }[missing], el = $(id);
+  el.value = missing === 'l' ? (Math.round(out * 1000) / 1000).toLocaleString('es', { maximumFractionDigits: 3, useGrouping: false }) : (Math.round(out * 100) / 100).toLocaleString('es', { maximumFractionDigits: 2, useGrouping: false });
+  el.classList.add('calc'); ['fuAmt', 'fuL', 'fuP'].filter(z => z !== id).forEach(z => $(z).classList.remove('calc'));
+}
 function carFuel() {
   const c = carCfg(); if (!c) return carSetup();
-  const p = partnerUid(), owner = carOwner();
+  const p = partnerUid(), owner = carOwner(), ppl = lastPpl();
+  fuOrder = ppl ? ['p'] : [];
   openSheet(`<div class="stack"><h2>⛽ Tanqueada</h2>
-    <input id="fuAmt" inputmode="decimal" placeholder="Monto" aria-label="Monto" style="font-size:22px;font-weight:700">
-    <div class="grid2"><input id="fuL" inputmode="decimal" placeholder="Litros (opcional)" aria-label="Litros">
-      <input id="fuKm" inputmode="numeric" placeholder="${c.km ? `Km (último ${kmTxt(c.km)})` : 'Km del tablero (opcional)'}" aria-label="Kilometraje"></div>
+    <input id="fuAmt" inputmode="decimal" placeholder="Monto" aria-label="Monto" style="font-size:22px;font-weight:700" oninput="fuCalc('a')">
+    <div class="grid2"><div><label class="f" for="fuP">Precio por litro</label><input id="fuP" inputmode="decimal" placeholder="ej. 777" value="${ppl ? String(ppl).replace('.', ',') : ''}" oninput="fuCalc('p')"></div>
+      <div><label class="f" for="fuL">Litros</label><input id="fuL" inputmode="decimal" placeholder="se calcula" oninput="fuCalc('l')"></div></div>
+    <p class="tiny muted" style="margin:-4px 0 0">Con dos de los tres (monto, precio o litros) se calcula el otro.${ppl ? ' El precio es el de la última vez: cámbialo si subió o bajó.' : ''}</p>
+    <div class="grid2"><input id="fuKm" inputmode="numeric" placeholder="${c.km ? `Km (último ${kmTxt(c.km)})` : 'Km del tablero'}" aria-label="Kilometraje">
+      <input id="fuSt" maxlength="30" list="fuSts" placeholder="Gasolinera (opcional)" aria-label="Gasolinera"><datalist id="fuSts">${stations().map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
     <label class="check"><input type="checkbox" id="fuFull" checked> Llené el tanque</label>
     <div class="grid2"><div><label class="f" for="fuPaid">Pagó</label><select id="fuPaid"><option value="${uid()}" ${owner === uid() ? 'selected' : ''}>Yo</option>${p ? `<option value="${p}" ${owner === p ? 'selected' : ''}>${esc(nameOf(p))}</option>` : ''}</select></div>
       <div><label class="f" for="fuSplit">Se divide</label><select id="fuSplit"><option value="none">No (solo de quien pagó)</option><option value="half">A medias</option><option value="full">El otro debe todo</option></select></div></div>
     <div><label class="f" for="fuDate">Fecha</label><input type="date" id="fuDate" value="${todayKey()}"></div>
-    <p class="tiny muted" style="margin:0">Con los litros y el kilometraje, más adelante Futari calcula cuánto rinde el carro.</p>
+    <p class="tiny muted" style="margin:0">Con los litros, el kilometraje y «Llené el tanque», Futari calcula cuánto rinde el carro.</p>
     <button class="btn" onclick="saveCarFuel()">Anotar</button></div>`);
   setTimeout(() => $('fuAmt')?.focus(), 250);
 }
@@ -415,20 +502,53 @@ function saveCarFuel() {
   const amount = Math.round(parseAmount($('fuAmt').value) * 100) / 100, l = litersOf($('fuL').value), km = Math.round(parseAmount($('fuKm').value) || 0);
   if ($('fuL').value.trim() && !l) return toast('Revisa los litros');
   if (!(amount > 0)) return toast('Escribe el monto');
-  const c = carCfg(), r = newRef('expenses'), date = $('fuDate').value || todayKey();
-  const car = { k: 'gas', full: $('fuFull').checked, ...(l > 0 ? { l } : {}), ...(km > 0 ? { km } : {}) };
-  write(setDoc(r, { desc: 'Gasolina', amount, paidBy: $('fuPaid').value, split: $('fuSplit').value, cat: '⛽', date, tripId: null, createdAt: Date.now(), by: uid(), car }));
+  const c = carCfg(), r = newRef('expenses'), date = $('fuDate').value || todayKey(), st = $('fuSt').value.trim(), ppl = l > 0 ? Math.round(amount / l * 100) / 100 : 0;
+  const car = { k: 'gas', full: $('fuFull').checked, ...(l > 0 ? { l, p: ppl } : {}), ...(km > 0 ? { km } : {}), ...(st ? { st } : {}) };
+  write(setDoc(r, { desc: st ? `Gasolina · ${st}` : 'Gasolina', amount, paidBy: $('fuPaid').value, split: $('fuSplit').value, cat: '⛽', date, tripId: null, createdAt: Date.now(), by: uid(), car }));
   const prevKm = c?.km, prevAt = c?.kmAt;
-  if (km > (c?.km || 0)) write(setDoc(ref('car', 'cfg'), { km, kmAt: date }, { merge: true }));
+  // El km de la ficha y el último precio por litro (para la próxima)
+  write(setDoc(ref('car', 'cfg'), { ...(km > (c?.km || 0) ? { km, kmAt: date } : {}), ...(ppl ? { ppl } : {}) }, { merge: true }));
   markActive(); closeSheet();
   undoBar(`⛽ Anotado ${fmtMoney(amount)}${l > 0 ? ` · ${lTxt(l)}` : ''}`, () => {
     write(deleteDoc(r));
     if (km > (prevKm || 0)) write(setDoc(ref('car', 'cfg'), { km: prevKm || 0, kmAt: prevAt || null }, { merge: true }));
   }, { undoneMsg: 'Listo, no se anotó' });
+  // Si esta llena cerró un tramo que rindió mucho menos de lo normal, de una vez las recomendaciones
+  setTimeout(() => { const e = efficiency(), last = e[e.length - 1]; if (last?.id === r.id && lowEff(e)) carTips(); }, 900);
+}
+
+/* ---------- Recomendaciones cuando una llena rinde mucho menos ---------- */
+// ¿La última llena rindió ≥ 15 % menos que el promedio de las 5 anteriores? (hacen falta 4 tramos)
+function lowEff(eff = efficiency()) {
+  if (eff.length < 4) return null;
+  const last = eff[eff.length - 1], prev = eff.slice(-6, -1), normal = prev.reduce((s, x) => s + x.km, 0) / prev.reduce((s, x) => s + x.l, 0);
+  return last.kmpl < normal * 0.85 ? { last, normal, drop: 1 - last.kmpl / normal } : null;
+}
+function carTips() {
+  const eff = efficiency(), low = lowEff(eff), last = eff[eff.length - 1];
+  if (!last) return toast('Todavía no hay cómo calcular el rendimiento');
+  const normal = low?.normal || (eff.length > 1 ? eff.slice(0, -1).reduce((s, x) => s + x.km, 0) / eff.slice(0, -1).reduce((s, x) => s + x.l, 0) : last.kmpl);
+  const ratio = last.kmpl / normal, tips = [];
+  // 1. Que no sea un dato mal anotado (lo más común cuando el cambio es enorme)
+  if (ratio < 0.6 || ratio > 1.5) tips.push(['✏️', 'Revisen los datos', 'Un cambio tan grande casi siempre es un km o unos litros mal anotados, o que la tanqueada anterior no fue con el tanque lleno. Revísenlas en la lista.']);
+  // 2. Lo que el plan dice que está pendiente y sube el consumo
+  const pend = maintList().filter(m => ['aire', 'aceite', 'alineamiento', 'rotacion', 'frenos'].includes(m.k) && m.level === 'due');
+  if (pend.length) tips.push(['🔧', 'Hay mantenimiento pendiente', `${pend.map(m => m.name).join(', ')}: un filtro de aire sucio, el aceite vencido, las llantas desalineadas o un freno que roza hacen que gaste más.`]);
+  tips.push(['🛞', 'Presión de las llantas', 'Llantas bajas son la causa más común. Revísenlas en frío con la presión que dice la calcomanía de la puerta del chofer.']);
+  tips.push(['🚦', 'Presas y viajes cortos', 'Mucho tráfico o muchos viajes cortos (el motor no llega a calentar) suben el consumo aunque el carro esté bien.']);
+  tips.push(['❄️', 'Aire acondicionado y peso', 'El aire al máximo, ventanas abiertas en carretera, un rack o peso extra en la cajuela también se notan.']);
+  tips.push(['🦶', 'Forma de manejar', 'Arrancar y frenar fuerte o ir a más de 100 km/h gasta bastante más. Ir parejo y anticipar los altos ayuda.']);
+  tips.push(['🩺', 'Si se repite', 'Si 2 o 3 llenas seguidas rinden poco sin razón, conviene que lo revise el taller (bujías, sensores, inyectores o frenos pegados).']);
+  openSheet(`<div class="stack"><h2>⛽ ¿Por qué rindió menos?</h2>
+    <p class="small" style="margin:0">La última llena rindió <b>${effTxt(last.kmpl)}</b>${normal ? `; lo normal en este carro es ${effTxt(normal)}` : ''}${ratio < 1 ? ` (${Math.round((1 - ratio) * 100)} % menos)` : ''}. Lo más probable:</p>
+    <ul class="list">${tips.map(([e, t, d]) => `<li><span style="font-size:22px">${e}</span><div class="txt">${esc(t)}<span class="sub">${esc(d)}</span></div></li>`).join('')}</ul>
+    <p class="tiny muted" style="margin:0">Son ideas generales, no un diagnóstico: el taller es quien puede confirmar si algo anda mal.</p>
+    <button class="btn ghost" onclick="closeSheet()">Entendido</button></div>`);
 }
 
 /* ---------- Préstamo ---------- */
 function carLoan() {
+  if (notMine('carLoan')) return;
   const L = loan() || {}, nx = loanNext(), thisM = ymOf(todayKey()), paidNow = !!L.cuota && (!nx || nx.m > thisM);
   openSheet(`<div class="stack"><h2>🏦 Préstamo del carro</h2>
     <div class="grid2"><div><label class="f" for="lnCuota">Cuota mensual</label><input id="lnCuota" inputmode="decimal" value="${esc(L.cuota || '')}"></div>
@@ -462,6 +582,7 @@ function delCarLoan() {
 }
 // «Ya la pagué»: anota el gasto en Gastos y cuenta la cuota (con Deshacer)
 function carPay() {
+  if (notMine('carPay')) return;
   const L = loan(), nx = loanNext(); if (!L || !nx) return warn('Sin cuota pendiente', 'carPay');
   const r = newRef('expenses'), before = { paid: L.paid || 0, lastPaid: L.lastPaid || null };
   write(setDoc(r, { desc: `Cuota del carro (${nx.n} de ${L.total})`, amount: L.cuota, paidBy: carOwner(), split: 'none', cat: '🚗', date: todayKey(), tripId: null,
@@ -474,25 +595,29 @@ function carPay() {
 
 /* ---------- Vencimientos ---------- */
 function carDue(k) {
+  if (notMine('carDue')) return;
   const [, e, name] = dueOf(k) || [], c = carCfg(); if (!name || !c) return warn('Vencimiento desconocido', 'carDue');
   const d = c.due?.[k] || (k === 'marchamo' ? `${today().getFullYear()}-12-31` : '');
   const hint = { marchamo: 'En Costa Rica vence el 31 de diciembre.', rtv: 'Pongan la fecha límite de su próxima revisión (la que sale en la última calcomanía o en la cita).', seguro: 'La fecha en que se renueva la póliza.', licencia: 'La fecha de vencimiento que sale en la licencia.' }[k];
   openSheet(`<div class="stack"><h2>${e} ${esc(name)}</h2><p class="small muted" style="margin:0">${hint}</p>
-    <input type="date" id="dueDate" value="${esc(d)}" aria-label="Fecha de vencimiento">
+    <div class="grid2"><div><label class="f" for="dueDate">Vence el</label><input type="date" id="dueDate" value="${esc(d)}"></div>
+      <div><label class="f" for="dueAmt">Monto (aprox.)</label><input id="dueAmt" inputmode="decimal" placeholder="opcional" value="${esc(c.dueAmt?.[k] || '')}"></div></div>
+    <p class="tiny muted" style="margin:-4px 0 0">Con el monto, Futari lo cuenta en lo que cuesta el carro al mes (repartido en el año) y lo pone solo cuando lo paguen.</p>
     <button class="btn" onclick="saveCarDue('${k}')">Guardar</button>
     ${c.due?.[k] ? `<button class="link" onclick="saveCarDue('${k}', true)">Quitar la fecha</button>` : ''}</div>`);
 }
 function saveCarDue(k, clear) {
-  const d = clear === true ? null : $('dueDate').value;
+  const d = clear === true ? null : $('dueDate').value, amt = clear === true ? 0 : Math.round((parseAmount($('dueAmt').value) || 0) * 100) / 100;
   if (clear !== true && !d) return toast('Elige la fecha');
-  write(setDoc(ref('car', 'cfg'), { due: { [k]: d } }, { merge: true })); closeSheet(); toast(d ? 'Fecha guardada' : 'Fecha quitada');
+  write(setDoc(ref('car', 'cfg'), { due: { [k]: d }, dueAmt: { [k]: amt } }, { merge: true })); closeSheet(); toast(d ? 'Guardado' : 'Fecha quitada');
 }
 // Pagado / renovada: anota el gasto (si tiene monto) y pasa la fecha a la próxima
 function carDuePaid(k) {
+  if (notMine('carDuePaid')) return;
   const [, e, name, every] = dueOf(k) || [], c = carCfg(); if (!name || !c?.due?.[k]) return warn('Vencimiento sin fecha', 'carDuePaid');
   const next = every ? addYears(c.due[k], every) : '';
   openSheet(`<div class="stack"><h2>${e} ${esc(name)}</h2>
-    <input id="dpAmt" inputmode="decimal" placeholder="¿Cuánto costó? (opcional)" aria-label="Monto">
+    <div><label class="f" for="dpAmt">¿Cuánto se pagó?</label><input id="dpAmt" inputmode="decimal" placeholder="opcional" value="${esc(c.dueAmt?.[k] || '')}"></div>
     <div class="grid2"><div><label class="f" for="dpDate">Se pagó el</label><input type="date" id="dpDate" value="${todayKey()}"></div>
       <div><label class="f" for="dpNext">Próximo vencimiento</label><input type="date" id="dpNext" value="${next}"></div></div>
     <p class="tiny muted" style="margin:0">El monto se anota en Gastos (🚗, ${payerTxt()}).</p>
@@ -503,9 +628,11 @@ function saveCarDuePaid(k) {
   if (!next) return toast('Pon la fecha del próximo vencimiento');
   const r = amount > 0 ? newRef('expenses') : null;
   if (r) write(setDoc(r, { desc: k === 'marchamo' ? `Marchamo ${parseDate(next).getFullYear()}` : name, amount, paidBy: carOwner(), split: 'none', cat: '🚗', date: $('dpDate').value || todayKey(), tripId: null, createdAt: Date.now(), by: uid(), car: { k } }));
-  write(setDoc(ref('car', 'cfg'), { due: { [k]: next } }, { merge: true }));
+  // El monto pagado queda como el aproximado del año que viene
+  const prevAmt = c?.dueAmt?.[k] || 0;
+  write(setDoc(ref('car', 'cfg'), { due: { [k]: next }, ...(amount > 0 ? { dueAmt: { [k]: amount } } : {}) }, { merge: true }));
   markActive(); closeSheet();
-  undoBar(`${name}: listo hasta el ${fmtShort(parseDate(next))} ${parseDate(next).getFullYear()}`, () => { if (r) write(deleteDoc(r)); write(setDoc(ref('car', 'cfg'), { due: { [k]: prev || null } }, { merge: true })); });
+  undoBar(`${name}: pagado, el próximo vence el ${fmtShort(parseDate(next))} ${parseDate(next).getFullYear()}`, () => { if (r) write(deleteDoc(r)); write(setDoc(ref('car', 'cfg'), { due: { [k]: prev || null }, dueAmt: { [k]: prevAmt } }, { merge: true })); });
 }
 
 /* ---------- Mantenimiento: plan, servicios y citas ---------- */
@@ -516,6 +643,7 @@ const shopField = (v = '') => `<input id="svShop" maxlength="40" list="svShops" 
 
 // Una cosa del plan: cuándo toca, cada cuánto (se puede cambiar o apagar) y atajos para anotarla o agendarla
 function carMaint(k) {
+  if (notMine('carMaint')) return;
   const m = maintOf(k); if (!m) return warn('Mantenimiento desconocido', 'carMaint');
   if (!$('s-car')?.classList.contains('active')) go('s-car');
   const [, e, name, dkm, dmo] = m, p = planOf(k), st = maintState(k);
@@ -539,6 +667,7 @@ function maintPlanOffList() { return MAINT.filter(([k]) => planOf(k).off); }
 // Anotar (o editar) un servicio. presetKey: la cosa del plan que se hizo; apptId: la cita del taller de donde sale.
 let editingSvc = null, svcAppt = null;
 function carService(id, presetKey, apptId) {
+  if (notMine('carService')) return;
   const c = carCfg(); if (!c) return carSetup();
   if (!$('s-car')?.classList.contains('active')) go('s-car');
   const s = id ? services().find(x => x.id === id) : null, a = apptId ? S.data.events.find(e => e.id === apptId) : null;
@@ -591,6 +720,7 @@ function delCarService(id) {
 // Agendar una cita al taller: es un plan del calendario (avisa como cualquier plan) para el dueño del carro
 const APPT_REMINDS = [['1440', '1 día antes'], ['60', '1 hora antes'], ['15', '15 minutos antes'], ['0', 'A la hora'], ['none', 'Sin aviso']];
 function carAppt(presetKey) {
+  if (notMine('carAppt')) return;
   if (!carCfg()) return carSetup();
   openSheet(`<div class="stack"><h2>📅 Cita al taller</h2>
     <div class="grid2"><div><label class="f" for="apDate">Día</label><input type="date" id="apDate" min="${todayKey()}"></div>
@@ -618,4 +748,4 @@ window.carSub = () => { const c = carCfg(); if (!c) return 'Tanqueadas, préstam
 
 onShow('s-car', render);
 on('car expenses events', () => { if ($('s-car')?.classList.contains('active')) render(); });
-expose({ carImport, carImportCheck, carImpFull, carImpDrop, carImportSave, carHistDrop, carHistEdit, carHistSave, carMaint, saveCarPlan, carMaintAll, carHistAll, carService, saveCarService, delCarService, carAppt, saveCarAppt, carSetup, saveCarSetup, carKm, saveCarKm, carFuel, saveCarFuel, carLoan, saveCarLoan, delCarLoan, carPay, carDue, saveCarDue, carDuePaid, saveCarDuePaid, carAllFuel });
+expose({ fuCalc, carTips, carPickLogo, carDropLogo, carImport, carImportCheck, carImpFull, carImpDrop, carImportSave, carHistDrop, carHistEdit, carHistSave, carMaint, saveCarPlan, carMaintAll, carHistAll, carService, saveCarService, delCarService, carAppt, saveCarAppt, carSetup, saveCarSetup, carKm, saveCarKm, carFuel, saveCarFuel, carLoan, saveCarLoan, delCarLoan, carPay, carDue, saveCarDue, carDuePaid, saveCarDuePaid, carAllFuel });

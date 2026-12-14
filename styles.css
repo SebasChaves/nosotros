@@ -216,6 +216,20 @@ li.done .check-btn, .check-btn.on { background: var(--grad); border-color: trans
 .cal .dots i.trip { background: var(--c-trip); }
 .cal .dots i.car { background: var(--c-car); }
 .warn-txt { color: var(--c-date); font-weight: 600; }
+/* Reportes del carro (car-report.js): cuadritos de datos y gráficos de línea (mismos colores que los de Gastos) */
+.cr-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cr-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--soft); min-width: 0; }
+.cr-t { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.cr-b { font-size: 18px; font-variant-numeric: tabular-nums; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-r { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cr-r .good, .cr-r .bad { font-weight: 600; }
+.vz-line { fill: none; stroke: var(--viz-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vz-area { fill: color-mix(in srgb, var(--viz-1) 13%, transparent); }
+.vz-dot { fill: var(--viz-1); }
+/* Carro (car.js): logo o foto del carro y el campo que se calculó solo en la tanqueada */
+.car-logo { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; flex: 0 0 48px; background: var(--glass-2); display: inline-flex; align-items: center; justify-content: center; font-size: 24px; }
+.car-logo.sm { width: 30px; height: 30px; flex-basis: 30px; border-radius: 9px; font-size: 16px; vertical-align: middle; }
+input.calc { background: color-mix(in srgb, var(--g1) 10%, var(--field)); }
 /* Vista previa de «Importar historial» (car.js) */
 .imp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .imp-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; padding: 4px 4px; position: sticky; top: 0; background: var(--panel); }

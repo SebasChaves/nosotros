@@ -4,7 +4,7 @@ import { $, S, esc, icon, paint, on, onShow, expose, loadPhotos, parseDate, toda
 import { backBar } from './lists.js';
 import { spMoments } from './sorpresa.js';
 import { avgRating } from './shows.js';
-import { carSpends, fuelings, kmBetween, carCfg } from './car.js';
+import { carSpends, fuelings, kmBetween, carCfg, carMine } from './car.js';
 
 let year = new Date().getFullYear();
 const inYear = (ms, y) => ms && new Date(ms).getFullYear() === y;
@@ -116,7 +116,9 @@ function render() {
   if (s.moodMe || s.moodThem) parts.push(`<div class="glass story"><span class="label" style="justify-content:center">Su ánimo más frecuente</span>
     <div class="grid2" style="margin-top:12px"><div><div style="font-size:46px">${s.moodMe || '·'}</div><div class="small muted">${mn}</div></div>
     <div><div style="font-size:46px">${s.moodThem || '·'}</div><div class="small muted">${pn}</div></div></div></div>`);
-  if (s.car?.cost) parts.push(card(`🚗 ${fmtMoney(s.car.cost)}`, `lo que les costó el carro${s.car.fills ? ` · ${plural(s.car.fills, 'tanqueada', 'tanqueadas')}` : ''}${s.car.km ? ` · ${Math.round(s.car.km).toLocaleString('es')} km recorridos` : ''}`));
+  // El monto solo lo ve el dueño del carro (1.59.0); la pareja ve los km y las tanqueadas
+  if (s.car?.cost && carMine()) parts.push(card(`🚗 ${fmtMoney(s.car.cost)}`, `lo que les costó el carro${s.car.fills ? ` · ${plural(s.car.fills, 'tanqueada', 'tanqueadas')}` : ''}${s.car.km ? ` · ${Math.round(s.car.km).toLocaleString('es')} km recorridos` : ''}`));
+  else if (s.car?.km) parts.push(card(`🚗 ${Math.round(s.car.km).toLocaleString('es')} km`, `recorridos en el carro${s.car.fills ? ` · ${plural(s.car.fills, 'tanqueada', 'tanqueadas')}` : ''}`));
   if (s.spent) parts.push(card(fmtMoney(s.spent), `gastados juntos (según Gastos)${s.gustos ? `, ${fmtMoney(s.gustos)} en comida, salidas y fiestas` : ''}`));
   paint('s-summary', `${backBar(`Su ${year}`)}
     <div class="chips scroll">${[...years].sort((a, b) => b - a).map(y => `<button class="chip ${y === year ? 'on' : ''}" onclick="setYear(${y})">${y}</button>`).join('')}</div>
