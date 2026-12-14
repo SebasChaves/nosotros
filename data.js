@@ -325,7 +325,7 @@ export const QUIZ = [
 
 export const EXPENSE_CATS = [
   ['🍽️', 'Comida'], ['🛒', 'Súper'], ['🎬', 'Salidas'], ['✈️', 'Viajes'],
-  ['🏠', 'Casa'], ['🎁', 'Regalos'], ['🚗', 'Transporte'], ['🎉', 'Fiestas'], ['📦', 'Otro'],
+  ['🏠', 'Casa'], ['🎁', 'Regalos'], ['🚗', 'Transporte'], ['⛽', 'Gasolina'], ['🎉', 'Fiestas'], ['📦', 'Otro'],
 ];
 
 export const CURRENCIES = [

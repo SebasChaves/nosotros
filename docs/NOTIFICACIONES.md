@@ -141,6 +141,15 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
 - Probado con `runSchedule(..., { dryRun: true })` contra el emulador (Ana con horas aprendidas, Beto con las de siempre).
   **Hay que pegarlo en Cloudflare**; mientras tanto, todo sigue a las horas de siempre.
 
+### Carro (v25, app 1.55.0)
+
+- A las 9:00 lee `car/cfg` y `car/loan` (2 lecturas al día) y le avisa **solo al dueño del carro** (`cfg.owner`), tipo `car`,
+  `?open=car`: vencimientos (marchamo, RTV, seguro, licencia) 30, 15, 7, 3 y 1 días antes, el día y el día después
+  (etiqueta `car-<clave>-<fecha>`), y la cuota del préstamo 3 y 1 días antes, el día y hasta 5 días atrasada (`car-cuota-<mes>`).
+- La cuota que toca se calcula igual que `loanNext()` de car.js (el mes después de `lastPaid`). Si cambias una, cambia la otra.
+- `BACKUP_COLS` suma `car`. **Hay que pegarlo en Cloudflare**; mientras tanto el módulo funciona y avisa dentro de la app
+  (campana), pero no llega el aviso al teléfono y el carro no entra al respaldo de cada noche. Ver docs/CARRO.md.
+
 ### Capítulo nuevo de una serie (v24, app 1.53.0)
 
 - A las 18:00 consulta `shows` con `nextEp == hoy` (1 consulta al día) y a los dos les manda «📺 Hoy sale capítulo de «X»»

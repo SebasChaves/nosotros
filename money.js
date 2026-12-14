@@ -211,8 +211,8 @@ function qsKey(k) {
 function qsAdd(n) { if (!Q) return; Q.amt = String(Math.round((Number(Q.amt || 0) + n) * 100) / 100); $('qsAmt').textContent = shown(); navigator.vibrate?.(5); }
 function qsToggle(what) {
   const p = partnerUid();
-  if (what === 'paid' && p) Q.paidBy = Q.paidBy === uid() ? p : uid();
-  if (what === 'split') { Q.split = { half: 'full', full: 'none', none: 'half' }[Q.split]; keepSplit(Q.split); }
+  if (what === 'paid' && p) { Q.paidBy = Q.paidBy === uid() ? p : uid(); Q.setPaid = true; }
+  if (what === 'split') { Q.split = { half: 'full', full: 'none', none: 'half' }[Q.split]; keepSplit(Q.split); Q.setSplit = true; }
   if (what === 'date') Q.date = Q.date === todayKey() ? shiftKey(todayKey(), -1) : Q.date === shiftKey(todayKey(), -1) ? shiftKey(todayKey(), -2) : todayKey();
   paintQuick();
 }
@@ -227,11 +227,14 @@ function qsSave(cat) {
   const amount = Math.round(Number(Q?.amt || 0) * 100) / 100;
   if (!(amount > 0)) { toast('Escribe el monto primero'); $('qsAmt')?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 220 }); return; }
   const o = outing(), r = newRef('expenses'), before = weekState();
+  // ⛽ con el carro configurado (car.js): por defecto lo paga el dueño del carro y no se divide, salvo que lo cambiaran aquí
+  const car = cat === '⛽' && S.data.car?.find(d => d.id === 'cfg');
+  if (car) { if (!Q.setPaid) Q.paidBy = car.owner || car.by || Q.paidBy; if (!Q.setSplit) Q.split = 'none'; }
   const data = { desc: (Q.desc || '').trim() || catOf(cat)[1], amount, paidBy: Q.paidBy, split: Q.split, cat, date: Q.date, tripId: null, createdAt: Date.now(), by: uid(), quick: true, ...(Q.items?.length ? { items: Q.items } : {}),
-    ...(o ? { outing: o.oid, outName: o.name } : {}) };
+    ...(o ? { outing: o.oid, outName: o.name } : {}), ...(car ? { car: { k: 'gas' } } : {}) };
   write(setDoc(r, data)); markActive();
   closeSheet(); Q = null; navigator.vibrate?.(12);
-  undoBar(`Anotado ${fmtMoney(amount)} en ${catOf(cat)[1]}${o ? ' · ' + o.name : ''} · ${debtTxt(data.split, data.paidBy, amount)}`, () => write(deleteDoc(r)), { undoneMsg: 'Listo, no se anotó' });
+  undoBar(`Anotado ${fmtMoney(amount)} en ${catOf(cat)[1]}${o ? ' · ' + o.name : ''}${car ? ` · pagó ${data.paidBy === uid() ? 'tú' : nameOf(data.paidBy)}` : ''} · ${debtTxt(data.split, data.paidBy, amount)}`, () => write(deleteDoc(r)), { undoneMsg: 'Listo, no se anotó' });
   setTimeout(() => afterSpend(data, before), 600);
 }
 // Avisos suaves: salida que pasó su límite y presupuesto de la semana al 80 % o pasado

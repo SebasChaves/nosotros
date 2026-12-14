@@ -71,6 +71,12 @@ Tutorial paso a paso dentro de la app (Gastos → «⚡ Que se anote desde el av
   web» con el texto de la notificación. Con Futari instalado desde Chrome, el enlace abre la app.
 - Tiene un cuadro para pegar un mensaje real y ver qué monto y lugar saca.
 
+## Carro (1.55.0)
+
+Categoría **⛽ Gasolina** (`EXPENSE_CATS`, no está en el presupuesto de gustos). Los gastos del carro llevan `car: {...}`
+y por defecto los paga el dueño del carro sin dividir (también al tocar ⛽ en «Anotar rápido», si nadie cambió «Pagó» o
+«➗» en esa hoja). Ver docs/CARRO.md.
+
 ## Falta probar en el teléfono
 
 Los dos atajos del banco con mensajes reales de su banco (el formato de cada banco cambia: si `parseBank` no saca el

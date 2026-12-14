@@ -214,9 +214,11 @@ li.done .check-btn, .check-btn.on { background: var(--grad); border-color: trans
 .cal .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c-date); }
 .cal .dots i.plan { background: var(--c-plan); }
 .cal .dots i.trip { background: var(--c-trip); }
+.cal .dots i.car { background: var(--c-car); }
+.warn-txt { color: var(--c-date); font-weight: 600; }
 .cal button.sel .dots i { box-shadow: 0 0 0 1.5px var(--on-grad); }
-:root { --c-plan: #FF5C8A; --c-date: #FFC23D; --c-trip: #7C8CFF; }
-body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5FE0; }
+:root { --c-plan: #FF5C8A; --c-date: #FFC23D; --c-trip: #7C8CFF; --c-car: #2EC4B6; }
+body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5FE0; --c-car: #138A80; }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }

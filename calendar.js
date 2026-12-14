@@ -5,6 +5,7 @@ import { $, S, esc, icon, paint, on, onShow, expose, toast, openSheet, closeShee
 import { notify, meForPartner } from './push.js';
 import { backBar } from './lists.js';
 import { DATE_KINDS, YEARLY_KINDS } from './data.js';
+import { carItemsFor } from './car.js';
 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 let vy = today().getFullYear(), vm = today().getMonth(), sel = todayKey();
@@ -183,6 +184,7 @@ export function itemsFor(key) {
     if (key === S.settings.start) out.push({ kind: 'love', label: '💞 El día que empezaron' });
   }
   for (const t of S.data.trips) if (t.start && key >= t.start && key <= (t.end || t.start)) out.push({ kind: 'trip', label: `✈️ ${t.name}` });
+  out.push(...carItemsFor(key)); // 🚗 vencimientos y cuota del carro (car.js)
   return out.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 }
 
@@ -204,7 +206,7 @@ function renderWeek() {
           <button class="wk-date" onclick="openAdd('${k}')" aria-label="Agregar el ${esc(fmtDay(d))}"><b>${cap(d.toLocaleDateString('es', { weekday: 'short' }).replace('.', ''))}</b><span>${d.getDate()}</span></button>
           <div class="wk-items">${vacsOn(k).map(v => `<button class="wk-vac" style="--vc:${esc(v.color || '#3ECF8E')}" onclick="openVac(null,'${v.id}')">${esc(v.emoji || '🏖️')} ${esc(vacTitle(v))}${v.who && v.who !== 'ambos' ? ` · ${esc(v.who === uid() ? 'Tú' : nameOf(v.who).split(' ')[0])}` : ''}</button>`).join('')}${its.length ? its.map(i => i.kind === 'plan'
             ? `<button class="wk-plan" data-ev="${i.ev.id}" onclick="wkTap(this)">${i.time ? `<small>${esc(i.time)}</small> ` : ''}${esc(i.label)}${i.ev.who && i.ev.who !== 'ambos' ? ` · ${esc(nameOf(i.ev.who).split(' ')[0])}` : ''}${i.ev.repeat && i.ev.repeat !== 'none' ? ' ↻' : ''}</button>`
-            : i.kind === 'date' ? `<button class="wk-chip" onclick="openFecha(null,'${i.f.id}')">${esc(i.label)}</button>` : `<span class="wk-chip">${esc(i.label)}</span>`).join('')
+            : i.kind === 'date' ? `<button class="wk-chip" onclick="openFecha(null,'${i.f.id}')">${esc(i.label)}</button>` : i.kind === 'car' ? `<button class="wk-chip" onclick="go('s-car')">${esc(i.label)}</button>` : `<span class="wk-chip">${esc(i.label)}</span>`).join('')
             : vacsOn(k).length ? '' : '<span class="wk-none">—</span>'}</div></div>`;
       }).join('')}</div>
       <p class="tiny muted center" style="margin:0">Mantén y arrastra un plan a otro día para moverlo · toca un día para agregar</p>
@@ -298,7 +300,7 @@ function render() {
           return `<button class="${c.getMonth() !== vm ? 'out' : ''} ${k === tk ? 'today' : ''} ${k === sel ? 'sel' : ''}" onclick="calPick('${k}')" aria-label="${fmtDay(c)}${its.length ? ', ' + its.length + ' cosas' : ''}${vs.length ? ', ' + vs.map(v => v.title).join(', ') : ''}">
             ${c.getDate()}<span class="dots">${marks.join('')}</span>${vs.length ? `<span class="vbars">${vs.map(v => `<i class="${k === v.start || c.getDay() === 1 ? 's' : ''} ${k === v.end || c.getDay() === 0 ? 'e' : ''} ${pend(v) ? 'p' : ''}" style="background:${esc(v.color || '#3ECF8E')}"></i>`).join('')}</span>` : ''}</button>`;
         }).join('')}</div>
-      <div class="legend"><span><i style="background:#3ECF8E;border-radius:2px;height:4px;width:12px"></i>Vacaciones</span><span><i style="background:var(--c-plan)"></i>Planes</span><span>🎂 Fechas especiales</span><span><i style="background:var(--c-date)"></i>Aniversarios</span><span><i style="background:var(--c-trip)"></i>Viajes</span></div>
+      <div class="legend"><span><i style="background:#3ECF8E;border-radius:2px;height:4px;width:12px"></i>Vacaciones</span><span><i style="background:var(--c-plan)"></i>Planes</span><span>🎂 Fechas especiales</span><span><i style="background:var(--c-date)"></i>Aniversarios</span><span><i style="background:var(--c-trip)"></i>Viajes</span>${S.data.car?.length ? '<span><i style="background:var(--c-car)"></i>Carro</span>' : ''}</div>
       ${vy !== today().getFullYear() || vm !== today().getMonth() ? `<button class="link" onclick="calToday()">Ir a hoy</button>` : ''}
     </div>
     ${togetherBanner()}
@@ -315,6 +317,7 @@ function render() {
         <div class="txt" role="button" tabindex="0" style="cursor:pointer" aria-label="Editar ${esc(i.label)}" onclick="openFecha(null,'${i.f.id}')">${esc(i.label)}<span class="sub">Fecha especial${i.f.yearly ? ' · cada año' : ''}</span></div>
         <button class="del" aria-label="Agregar a mi calendario" onclick="exportEvent('${i.f.id}')">${icon('cal')}</button>
         <button class="del" aria-label="Borrar fecha" onclick="delFecha('${i.f.id}')">${icon('trash')}</button></li>`
+        : i.kind === 'car' ? `<li><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="go('s-car')">${esc(i.label)}<span class="sub">Carro · toca para verlo</span></div></li>`
         : `<li><div class="txt">${esc(i.label)}</div></li>`).join('')
         : vacsOn(sel).length ? '' : '<li class="empty">Nada este día</li>'}</ul></div>`);
   loadPhotos($('s-cal'));
@@ -486,6 +489,6 @@ async function downloadIcs(id) {
   closeSheet();
 }
 
-on('events dates trips profiles vacations', () => { if ($('s-cal').classList.contains('active')) render(); });
+on('events dates trips profiles vacations car', () => { if ($('s-cal').classList.contains('active')) render(); });
 onShow('s-cal', render);
 expose({ openVac, vacKind, vacPick, vacCount, saveVac, delVac, vacTrip, vacDreams, calMode, calWeek, wkTap, calMove, calToday, calPick, openAdd, openEvent, saveEvent, delEvent, openFecha, fechaKindChanged, saveFecha, delFecha, exportEvent, downloadIcs });

@@ -38,7 +38,8 @@ Casi todos los docs llevan `by: uid` (quién lo creó) y `createdAt: ms`. Fechas
 | `lists` | listas de Decidir: `name, emoji, options[], votes: { <uid>: { opción: true/false } }, match?{by, at}, history[]`. `match` = invitación a votar (al empezar a votar primero o con «Elegir juntos» de Pelis): a la pareja le aparece por 7 días aunque quien invitó no termine. Avisos tipo `decide` (te toca votar / en qué coincidieron) |
 | `ideas` | ideas de cita propias: `t, place: 'casa'|'afuera', cost: 0-3, e` |
 | `bucket`, `groceries` | `text, done, doneAt` |
-| `expenses` | gastos (`desc, amount, paidBy, split: half/full/none, cat, date, tripId?, outing?, outName?, quick?, items?[{t, a?}]` — lo que se compró; desde el Súper se llena con el carrito) y pagos de saldo (`type: 'settle'`) |
+| `expenses` | gastos (`desc, amount, paidBy, split: half/full/none, cat, date, tripId?, outing?, outName?, quick?, items?[{t, a?}]` — lo que se compró; desde el Súper se llena con el carrito; `car?{k: gas|cuota|marchamo|rtv|seguro|licencia|otro, l?, km?, full?, n?, m?}` = gasto del carro, 1.55.0) y pagos de saldo (`type: 'settle'`) |
+| `car` | 🚗 Carro (1.55.0, `car.js`): `cfg` `{brand, model, year, plate, color, fuel, tank, owner, km, kmAt, due{marchamo, rtv, seguro, licencia}, by, at}` y `loan` `{cuota, day, total, paid, lastPaid 'AAAA-MM', bank, ins, saldo, saldoAt?, by, at}`. Ver docs/CARRO.md |
 | `notes` | notas del frasco `{ text, fromUid, fromName, createdAt, readAt, showAt?, showDay?, showTime? }` (programadas: no se ven antes de `showAt`) |
 | `money` | `cfg` `{ week, weekCats[], goal, lastRoll }` (presupuesto semanal y alcancía donde cae lo que sobra), `out` `{ active, oid, name, limit, startAt, by, warned }` (salida en curso), `g-<ts>` `{ kind: 'goal', name, emoji, target, saved, log[], done? }` (alcancías). Ver docs/GASTOS.md |
 | `places` | restaurantes: `name, kind, price 0-4, loc?{name,lat,lng}, status 'want'|'been', ratings{uid:1-5}, visits[{date,note,by}]` |

@@ -27,6 +27,7 @@ import { sorpresaAlerts } from './sorpresa.js';
 import { diaryAlerts } from './diary.js';
 import { mejengaAlerts } from './mejengas.js';
 import { petAlerts } from './pet.js';
+import { carAlerts } from './car.js';
 
 const later = f => setTimeout(f, 320); // después de cambiar de pantalla
 
@@ -107,6 +108,9 @@ export function alertItems() {
 
   // Vacaciones (solo si ya la ve: gates['s-vac'])
   for (const a of vacAlerts()) add(a.key, 's-vac', a.e, a.text, a.short, a.run);
+
+  // Carro: vencimientos y cuota del préstamo (solo al dueño del carro)
+  for (const a of carAlerts()) add(a.key, 's-car', a.e, a.text, a.short, a.run);
   return out;
 }
 

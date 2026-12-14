@@ -19,6 +19,7 @@ Lee estos documentos antes de cambiar algo:
 | [docs/RESPALDO.md](docs/RESPALDO.md) | Respaldos (deshacer, automático de cada noche, a mano), cómo recuperar algo borrado y qué hacer si algo falla |
 | [docs/NOTIFICACIONES.md](docs/NOTIFICACIONES.md) | Avisos al teléfono y respaldo automático de cada noche: Worker de Cloudflare, cómo agregar un aviso, configuración |
 | [docs/GASTOS.md](docs/GASTOS.md) | Gastos: anotar rápido, salidas, presupuesto, alcancías, aviso del banco y su tutorial |
+| [docs/CARRO.md](docs/CARRO.md) | Carro: ficha, tanqueadas, préstamo, vencimientos (marchamo, RTV, seguro, licencia), conexión con Gastos y calendario, tandas pendientes |
 | [docs/FLECHAS.md](docs/FLECHAS.md) | Juego Flechas (sorpresa del dueño): modos, regalo, generador, figuras 3D |
 | [docs/FRUTA.md](docs/FRUTA.md) | Juego Pura fruta (combinar 3): motor, niveles, especiales, datos y calibración |
 | [docs/PARADA.md](docs/PARADA.md) | Juego La parada (sorpresa del dueño, todavía sin regalar) |

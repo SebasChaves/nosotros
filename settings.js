@@ -48,6 +48,7 @@ function renderMore() {
     's-advent': () => window.adventSub?.() ||'Una casilla por día hasta Nochebuena', 's-vac': () => window.vacSub?.() || 'Saldo y solicitudes',
     's-cravings': () => crav ? `${pn} tiene ${plural(crav, 'antojo', 'antojos')}` : 'Pide lo que se te antoje',
     's-grocery': () => groceryPending() ? plural(groceryPending(), 'cosa por comprar', 'cosas por comprar') : 'Nada pendiente',
+    's-car': () => window.carSub?.() || 'Tanqueadas, préstamo y fechas',
     's-money': () => bal > 0 ? `${pn} te debe ${fmtMoney(bal)}` : bal < 0 ? `Debes ${fmtMoney(-bal)}` : 'Están a mano',
     's-trips': () => nextTrip ? esc(nextTrip.name) : 'Planear un viaje', 's-places': () => plural(S.data.places.length, 'lugar', 'lugares'),
     's-shows': () => plural(S.data.shows.filter(s => (s.status || 'want') === 'want').length, 'por ver', 'por ver'),
@@ -633,7 +634,7 @@ function importData(input) {
   input.value = '';
 }
 
-on('groceries expenses trips places bucket quiz shows events pins songs menu notes moments thinks answers daily cravings lists coupons snaps profiles reminders arrows bus fruta advent guess vacations diary sorpresa liga mejengas', renderMore);
+on('groceries expenses trips places bucket quiz shows events pins songs menu notes moments thinks answers daily cravings lists coupons snaps profiles reminders arrows bus fruta advent guess vacations diary sorpresa liga mejengas car', renderMore);
 on('ideas profiles push', () => { if ($('s-settings').classList.contains('active')) renderSettings(); });
 onShow('s-settings', () => { sec = nextSec; nextSec = ''; renderSettings(); });
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };

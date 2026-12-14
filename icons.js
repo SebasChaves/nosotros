@@ -77,6 +77,7 @@ export const PICONS = {
   pencil: [['m', 'M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 3L8 18.5Z'], ['a', 'M4 20l1-4.5 3.5 3.5Z'], ['d', 'M14 6.5l3 3']],
   sun: [['m', C(12, 12, 4.5)], ['d', 'M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6']],
   moon: [['m', 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z'], ['a', STAR(17, 6, .5)]],
+  car: [['m', 'M3.5 16.5v-3.3c0-.8.5-1.5 1.2-1.8l1.8-4a2 2 0 0 1 1.8-1.2h7.4a2 2 0 0 1 1.8 1.2l1.8 4c.7.3 1.2 1 1.2 1.8v3.3Z'], ['d', 'M7.3 11.2l1.1-2.8h7.2l1.1 2.8Z'], ['a', C(7.5, 17.4, 1.9) + C(16.5, 17.4, 1.9)]],
   swords: [['m', 'M3.5 3.5 6 3l8 8-1.5 1.5-8-8ZM20.5 3.5 18 3l-8 8 1.5 1.5 8-8Z'], ['d', 'M12.5 12.5 16 16M11.5 12.5 8 16M7 14.4l2.6 2.6M17 14.4 14.4 17'], ['a', C(5, 19, 1.5) + C(19, 19, 1.5)]],
 };
 
@@ -88,7 +89,7 @@ const COLOR = { heart: '#FF5C8A', dice: '#9B6BF2', photo: '#3CA3F5', gift: '#FF8
   chat: '#3CA3F5', star: '#F2A900', chart: '#3CA3F5', bag: '#FF8A3D', piggy: '#FF5C8A', crystal: '#9B6BF2', bulb: '#F2A900', food: '#FF8A3D', house: '#2EB872',
   party: '#E2559F', gamepad: '#9B6BF2', lock: '#7A869A', check: '#2EB872', ticket: '#E2559F', egg: '#F2A900', smile: '#F2A900', bolt: '#F2A900', swords: '#FF6F61',
   target: '#FF6F61', box: '#FF8A3D', phone: '#3CA3F5', clock: '#9B6BF2', cake: '#E2559F', shirt: '#E2559F', sprout: '#2EB872', crown: '#F2A900', flask: '#22B5A8', repeat: '#3CA3F5',
-  link: '#3CA3F5', eye: '#9B6BF2', pencil: '#FF8A3D', sun: '#F2A900', moon: '#9B6BF2' };
+  link: '#3CA3F5', car: '#22B5A8', eye: '#9B6BF2', pencil: '#FF8A3D', sun: '#F2A900', moon: '#9B6BF2' };
 export const picolor = n => COLOR[n] || '#FF5C8A';
 // Los símbolos son de línea (currentColor); los rellenos salen de variables CSS, así el mismo dibujo sirve en blanco
 // sobre el cuadrito de color (Más) y de color en la barra o dentro de un texto (ver «iconos propios» en styles.css).
@@ -113,7 +114,7 @@ export const EMOJI_ICON = { '📸': 'photo', '📷': 'photo', '🎁': 'gift', '�
   '🎟': 'ticket', '🔥': 'flame', '🐾': 'paw', '🍓': 'crave', '🎵': 'music', '🎶': 'music', '⚽': 'ball', '🥚': 'egg', '🐣': 'egg', '✈': 'plane', '🛫': 'plane', '🙂': 'smile',
   '⚡': 'bolt', '⚔': 'swords', '💓': 'toque', '🚏': 'bus', '🍍': 'fruit', '🍳': 'pot', '🎲': 'dice', '🎯': 'target', '📦': 'box', '🗂': 'box', '📱': 'phone', '⏱': 'clock',
   '⏳': 'clock', '⌛': 'clock', '⏰': 'clock', '🎂': 'cake', '👗': 'shirt', '👕': 'shirt', '🌱': 'sprout', '👑': 'crown', '🧪': 'flask', '🔁': 'repeat', '🔀': 'repeat', '🔄': 'repeat',
-  '📋': 'list', '🖼': 'photo', '🔗': 'link', '👀': 'eye', '✏': 'pencil', '🤲': 'paw', '🤔': 'bulb', '🌦': 'sun', '🌤': 'sun', '☀': 'sun', '⛅': 'sun', '🌙': 'moon', '🌛': 'moon' };
+  '📋': 'list', '🖼': 'photo', '🔗': 'link', '👀': 'eye', '✏': 'pencil', '🤲': 'paw', '🤔': 'bulb', '🌦': 'sun', '🌤': 'sun', '☀': 'sun', '⛅': 'sun', '🌙': 'moon', '🌛': 'moon', '🚗': 'car' };
 // Corazones y globo: solo cuando van al principio de un título o en las barras de la mascota (en una frase suelen ser cariño)
 const LEAD_ONLY = { '💕': 'heart', '💞': 'heart', '❤': 'heart', '🎈': 'party' };
 const SKIP = '[data-pi="no"], input, textarea, select, [contenteditable], svg, .moods, .toque-row, .rg-reacts, .reacts, .pet-pantry, .pet-album, .pf-e, .pet-loot, .pet-postcard, .pl-paper, .pet-diary p, ' +

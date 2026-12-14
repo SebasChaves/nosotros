@@ -20,7 +20,7 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 24; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 25; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -140,7 +140,7 @@ async function logRead(env, from) {
    No se respaldan: «push» (direcciones de los teléfonos), lo privado de cada uno ni las cartas «Solo nosotros». */
 const BACKUP_COLS = ['bucket', 'ideas', 'notes', 'coupons', 'dates', 'moments', 'lists', 'answers', 'moods', 'challenges', 'groceries', 'expenses', 'places',
   'trips', 'quiz', 'profiles', 'shows', 'events', 'cards', 'games', 'thinks', 'daily', 'pins', 'recipes', 'recipefav', 'menu', 'songs', 'reminders', 'snaps',
-  'activity', 'pet', 'guess', 'cravings', 'arrows', 'bus', 'money', 'cooked', 'dreams', 'vacations', 'fruta', 'advent', 'sorpresa', 'diary', 'liga', 'mejengas', 'myqs'];
+  'activity', 'pet', 'guess', 'cravings', 'arrows', 'bus', 'money', 'cooked', 'dreams', 'vacations', 'fruta', 'advent', 'sorpresa', 'diary', 'liga', 'mejengas', 'myqs', 'car'];
 // Momento sorpresa: la misma cuenta que surpriseMins en core.js (minutos del día entre las 10:00 y las 20:59; 1 a 3 al
 // día, v21) y spCount en sorpresa.js (couples/nosotros.features.sorpresa = { n, prev, from })
 function surpriseMins(day, n = 1) {
@@ -556,6 +556,32 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
       const back = s.status === 'seen';
       for (const u of members) add(u, 'shows', { title: back ? `📺 Volvió «${s.title}»` : `📺 Hoy sale capítulo de «${s.title}»`,
         body: back ? (s.newSeason ? `Empieza la temporada ${s.newSeason} 🍿` : 'Hoy sale un capítulo nuevo 🍿') : '¿Lo ven hoy? 🍿', url: './?open=shows', tag: `ep-${s.id}-${today}` });
+    }
+  }
+
+  // 2e. Carro (car.js, v25, app 1.55.0): a las 9:00, al dueño del carro (car/cfg.owner). Vencimientos (marchamo, RTV,
+  //     seguro, licencia) 30, 15, 7, 3 y 1 días antes, el mismo día y el día después; cuota del préstamo (car/loan) 3 y 1
+  //     días antes, el día y mientras siga atrasada (hasta 5 días). 2 lecturas al día. Misma cuenta que loanNext() de car.js.
+  if (onTheHour && hour === 9) {
+    const cfg = await db.get('car/cfg');
+    const owner = cfg && (cfg.owner || cfg.by);
+    if (owner && members.includes(owner)) {
+      const dist = k => { const [y, m, d] = k.split('-').map(Number), [ty, tm, td] = today.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 864e5); };
+      const when = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : n < 0 ? `hace ${-n} días` : `en ${n} días`;
+      const DUES = { marchamo: ['🧾', 'El marchamo'], rtv: ['🔧', 'La revisión técnica (RTV)'], seguro: ['🛡️', 'El seguro del carro'], licencia: ['🪪', 'Tu licencia de conducir'] };
+      for (const [k, [e, name]] of Object.entries(DUES)) {
+        const d = cfg.due?.[k]; if (!d) continue;
+        const n = dist(d); if (![30, 15, 7, 3, 1, 0, -1].includes(n)) continue;
+        add(owner, 'car', { title: `${e} ${name} ${n < 0 ? 'venció' : 'vence'} ${when(n)}`, body: n < 0 ? 'Si ya está al día, márcalo en Carro' : 'Cuando esté listo, márcalo en Carro: el pago queda en Gastos', url: './?open=car', tag: `car-${k}-${d}` });
+      }
+      const loan = await db.get('car/loan');
+      if (loan?.cuota && loan.total && (loan.paid || 0) < loan.total) {
+        const ym = (y, m) => { const x = new Date(Date.UTC(y, m - 1, 1)); return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
+        const [ty, tm] = today.split('-').map(Number), last = loan.lastPaid || ym(ty, tm - 1), [ly, lm] = last.split('-').map(Number), m = ym(ly, lm + 1);
+        const [my, mm] = m.split('-').map(Number), dim = new Date(Date.UTC(my, mm, 0)).getUTCDate(), date = `${m}-${String(Math.min(Number(loan.day) || 1, dim)).padStart(2, '0')}`;
+        const n = dist(date);
+        if ([3, 1, 0].includes(n) || (n < 0 && n >= -5)) add(owner, 'car', { title: n < 0 ? '🚗 La cuota del carro está atrasada' : `🚗 Cuota del carro ${when(n)}`, body: `Cuota ${(loan.paid || 0) + 1} de ${loan.total}. Cuando la pagues, toca «Ya pagué» en Carro`, url: './?open=car', tag: `car-cuota-${m}` });
+      }
     }
   }
 
