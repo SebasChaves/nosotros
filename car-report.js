@@ -62,7 +62,7 @@ function costModel() {
 function firstSpendMonths() { const d = carSpends().map(e => e.date).filter(Boolean).sort()[0]; return d ? Math.ceil((daysBetween(parseDate(d), today()) + 1) / 30.4) : 1; }
 // Resumen de combustible de un periodo
 function fuelStats(period) {
-  const tk = todayKey(), from = period === 'anio' ? tk.slice(0, 4) + '-01-01' : period === '12m' ? shift(tk, -365) : '0000';
+  const tk = todayKey(), from = period === 'mes' ? tk.slice(0, 7) + '-01' : period === 'anio' ? tk.slice(0, 4) + '-01-01' : period === '12m' ? shift(tk, -365) : '0000';
   const fl = fuelings().filter(f => f.date >= from), eff = efficiency().filter(x => x.date >= from), priced = fl.filter(f => Number(f.car?.l) > 0);
   const lit = sum(fl, f => f.car?.l), cost = sum(fl), days = fl.length ? daysBetween(parseDate(fl[0].date), today()) + 1 : 0, km = kmBetween(from === '0000' ? '0000-01-01' : from, tk);
   const ppl = priced.map(f => f.amount / f.car.l), cpk = eff.map(x => x.cost / x.km);
@@ -77,7 +77,8 @@ function routine() {
   const fl = fuelings(), withKm = fl.filter(f => f.car?.km).slice(-11), kmGaps = withKm.slice(1).map((f, i) => f.car.km - withKm[i].car.km).filter(x => x > 0);
   const nf = nextFuel(), eff = avgEff(efficiency().slice(-6)), tank = carCfg()?.tank || 0, d90 = shift(todayKey(), -90);
   const recent = fl.filter(f => f.date > d90), first = recent[0]?.date, days = first ? Math.max(1, daysBetween(parseDate(first), today()) + 1) : 0;
-  return { kmEvery: kmGaps.length ? sum(kmGaps, x => x) / kmGaps.length : 0, every: nf?.every || 0, next: nf?.date, range: tank && eff ? tank * eff : 0, month: days ? sum(recent) / days * 30.4 : 0 };
+  return { kmEvery: kmGaps.length ? sum(kmGaps, x => x) / kmGaps.length : 0, every: nf?.every || 0, next: nf?.date, range: tank && eff ? tank * eff : 0, month: days ? sum(recent) / days * 30.4 : 0,
+    full: fl.length ? fl.filter(f => f.car?.full !== false).length / fl.length : 0 }; // la rutina es de siempre, no del periodo de Combustible
 }
 const yearFrom = () => monthKey(todayKey(), -11) + '-01';
 
@@ -128,9 +129,9 @@ let view = null, real = true, period = 'anio', fper = 'anio';
 const TIPS = {};
 function render() {
   if (!view) return;
-  const any = carSpends().length, now = todayKey(), c = carCfg() || {};
+  const any = carSpends().length, now = todayKey(), c = carCfg() || {}, top = view.querySelector('.mt-body')?.scrollTop || 0; // al cambiar un periodo no se vuelve arriba
   const ms = Array.from({ length: 12 }, (_, i) => { const mk = monthKey(now, i - 11); return { mk, v: monthData(mk, real), cur: i === 11 }; });
-  const eff = efficiency(), bk = byKind(period), cm = costModel(), fs = fuelStats(fper), rt = routine();
+  const eff = efficiency(), bk = byKind(period), cm = costModel(), fs = fuelStats(fper), rt = routine(), fAll = fuelings().length;
   const L = loanInfo(), ins = insights(cm, eff), effShow = eff.slice(-40), unit = effUnit();
   const priced = fuelings().filter(f => Number(f.car?.l) > 0).slice(-60), pplAvg = priced.length ? sum(priced) / sum(priced, f => f.car.l) : 0;
   // Gasolineras (las que tienen nombre)
@@ -155,22 +156,22 @@ function render() {
       ${columns('crM', ms.map(m => ({ label: MES[Number(m.mk.slice(5)) - 1], segs: [m.v.gas, m.v.total - m.v.gas], cur: m.cur })), { stacked: true })}
       <p class="vz-tip" id="crM-tip">Toca una barra para ver el detalle</p>
       ${table(['Mes', 'Gasolina', 'Lo demás', 'Total'], ms.map(m => [mLabel(m.mk), fmtMoney(m.v.gas), fmtMoney(m.v.total - m.v.gas), fmtMoney(m.v.total)]))}</section>
-    ${fs.n ? `<section class="vz-card"><h3>Combustible</h3>
-      <div class="seg vz-seg">${[['anio', 'Este año'], ['12m', '12 meses'], ['todo', 'Todo']].map(([k, l]) => `<button class="${fper === k ? 'on' : ''}" onclick="carRepFuel('${k}')">${l}</button>`).join('')}</div>
-      <p class="vz-sub">${plural(fs.n, 'tanqueada', 'tanqueadas')}${fs.km ? ` · ${kmTxt(fs.km)} recorridos` : ''}</p>
+    ${fAll ? `<section class="vz-card"><h3>Combustible</h3>
+      <div class="seg vz-seg">${[['mes', 'Este mes'], ['anio', 'Este año'], ['12m', '12 meses'], ['todo', 'Todo']].map(([k, l]) => `<button class="${fper === k ? 'on' : ''}" onclick="carRepFuel('${k}')">${l}</button>`).join('')}</div>
+      ${!fs.n ? '<p class="small muted">Ninguna tanqueada en este periodo</p>' : `<p class="vz-sub">${plural(fs.n, 'tanqueada', 'tanqueadas')}${fs.km ? ` · ${kmTxt(fs.km)} recorridos` : ''}</p>
       <div class="cr-stats">
         ${stat('Costo', fmtMoney(fs.cost), [['Por día', fmtMoney(fs.perDay)], ['Por km', fs.perKm ? fmtMoney(fs.perKm) : '—']])}
         ${stat('Volumen', `${num1(fs.lit)} L`, [['Por tanqueada', `${num1(fs.litPer)} L`], ['Por día', `${num1(fs.litDay)} L`]])}
         ${fs.ppl ? stat('Precio del litro', fmtMoney(fs.ppl), [['Más barato', fmtMoney(fs.pplMin), 'good'], ['Más caro', fmtMoney(fs.pplMax), 'bad']]) : ''}
         ${fs.eff ? stat(`Rendimiento (${unit})`, effTxt(fs.eff, false), [['Peor', effTxt(fs.effMin, false), 'bad'], ['Mejor', effTxt(fs.effMax, false), 'good'], ['Última', effTxt(fs.effLast, false)]]) : ''}
         ${fs.cpk ? stat('Costo por km', fmtMoney(fs.cpk), [['Más bajo', fmtMoney(fs.cpkMin), 'good'], ['Más alto', fmtMoney(fs.cpkMax), 'bad'], ['Última', fmtMoney(fs.cpkLast)]]) : ''}
-      </div></section>` : ''}
-    ${fs.n ? `<section class="vz-card"><h3>Rutina de tanqueo</h3>
+      </div>`}</section>` : ''}
+    ${fAll ? `<section class="vz-card"><h3>Rutina de tanqueo</h3>
       <div class="cr-stats">
         ${rt.kmEvery ? stat('Entre tanqueadas', kmTxt(rt.kmEvery), [['Cada', rt.every ? plural(rt.every, 'día', 'días') : '—']]) : ''}
         ${stat('Autonomía estimada', rt.range ? kmTxt(rt.range) : '—', [[rt.range ? `con ${num1(c.tank)} L` : 'pongan el tanque en la ficha', '']])}
         ${stat('Gasolina al mes', rt.month ? fmtMoney(rt.month) : '—', [['según los últimos 90 días', '']])}
-        ${stat('Con tanque lleno', `${Math.round(fs.full * 100)} %`, [['de las tanqueadas', '']])}
+        ${stat('Con tanque lleno', `${Math.round(rt.full * 100)} %`, [['de las tanqueadas', '']])}
       </div>
       ${rt.next ? `<p class="small" style="margin:6px 0 0">⏳ La próxima, más o menos el <b>${fDay(rt.next)}</b>.</p>` : ''}
       <p class="tiny muted" style="margin:4px 0 0">El rendimiento se mide de un tanque lleno al siguiente: entre más llenas anoten, más exacto.</p></section>` : ''}
@@ -195,6 +196,7 @@ function render() {
       <p class="small" style="margin:8px 0 0">Han pagado unos <b>${fmtMoney(paid * L.cuota)}</b> y faltan unos <b>${fmtMoney(left * L.cuota)}</b> (cuotas × ${fmtMoney(L.cuota)}).${L.saldo ? ` El banco dice que el saldo es ${fmtMoney(L.saldo)}.` : ''}</p>
       <p class="tiny muted" style="margin:4px 0 0">Es la cuenta de las cuotas, no el saldo exacto: ese siempre es el del estado de cuenta.</p></section>`; })() : ''}`}
     </div>`;
+  if (top) view.querySelector('.mt-body').scrollTop = top;
   loadPhotos(view);
   [['crM', 'm'], ['crE', 'e'], ['crP', 'p']].forEach(([id, k]) => {
     const svg = $(id); if (!svg) return;

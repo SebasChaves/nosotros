@@ -106,9 +106,11 @@ se paga es un gasto normal en Gastos, los vencimientos salen en el calendario si
   generales, no diagnóstico.
 - **Reportes** (solo el dueño): «Cuánto cuesta tener el carro al mes» (`costModel`: gasolina de 90 días, cuota, marchamo
   + RTV + seguro con su monto ÷ 12 —el seguro no si viene en la cuota—, taller y otros de 12 meses), combustible por
-  periodo (costo, volumen, precio, rendimiento y costo por km con mínimo y máximo), rutina (km y días entre tanqueadas,
-  autonomía = tanque × rendimiento, gasolina al mes, % llenas), «¿Qué tal rinde?», líneas del rendimiento y del precio del
-  litro (`lineChart`), gasolineras, «¿En qué se va?» y préstamo.
+  periodo (este mes, este año, 12 meses o todo; la tarjeta queda aunque el periodo no tenga tanqueadas, para poder
+  cambiarlo) (costo, volumen, precio, rendimiento y costo por km con mínimo y máximo), rutina (km y días entre tanqueadas,
+  autonomía = tanque × rendimiento, gasolina al mes, % llenas de siempre), «¿Qué tal rinde?», líneas del rendimiento y del precio del
+  litro (`lineChart`), gasolineras, «¿En qué se va?» y préstamo. `render()` guarda y repone el `scrollTop` de `.mt-body`
+  para que cambiar un periodo no lleve la vista arriba.
 
 Probado (emulador, 14 dic 2026): monto, precio y litros en los 4 sentidos (₡27.399 ÷ 776,99 = 35,263 L, etc.), gasolinera
 y último precio, foto de prueba en la ficha y en los reportes, km/gal, consumo oficial y tipo de carro en «¿Qué tal
