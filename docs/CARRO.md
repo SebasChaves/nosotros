@@ -65,6 +65,23 @@ se paga es un gasto normal en Gastos, los vencimientos salen en el calendario si
 - **Resumen del año** (summary.js): tarjeta «🚗 lo que les costó el carro · tanqueadas · km recorridos».
 - Android: el botón atrás cierra los reportes (y desde ahora también los gráficos de Gastos: les faltaba `data-v="0"`).
 
+## Importar historial (1.58.0)
+
+- Para el historial que el dueño llevaba en otra app sin exportar. Claude pasó las
+  capturas a texto (fuera del repositorio: el repo es público) y el dueño lo pega desde su sesión. **Claude no lo guarda.**
+- Tanqueadas → «📥 Importar historial» (`carImport`): una línea por tanqueada, `AAAA-MM-DD; km; litros; monto; lleno|parcial`
+  (separador `;`, tabulador o `|`; decimales con coma). «Revisar» muestra la tabla con errores (fecha o monto: no se
+  importan), repetidas (misma fecha y monto que una que ya está en Futari: se saltan), km que bajan, sin litros o sin km.
+  «Lleno» se puede cambiar en la tabla y cada fila se puede quitar.
+- **Decisión del dueño (opción B):** lo importado **no va a Gastos** (en esa época no anotaban lo demás en Futari y los
+  gráficos de Gastos quedarían engañosos). Vive en `car/hist.rows[{ d, km, l, a, full }]` (un solo documento) y
+  `carSpends()` lo suma, así que cuenta en Carro, rendimiento, reportes, km recorridos y el Resumen del año.
+- En la lista sale con la pastilla «importada»; tocarla edita o quita esa fila (`carHistEdit`). «Quitar lo importado» borra
+  el documento entero, con Deshacer. Importar otra vez agrega filas (las repetidas se saltan).
+- Cómo se decidió cuáles eran parciales: la otra app pone el km/gal en la tanqueada de salida y repite el mismo valor en
+  las que comparten tramo; las chicas que repiten el valor de la anterior son parciales. Con eso, el km/gal recalculado
+  coincide con el de la app en todas las llenas, y los totales de cada mes cuadran.
+
 ## Conexiones
 
 | Con | Cómo |
@@ -88,9 +105,7 @@ en el Worker: si se cambia, cambiarla en los dos lados.
 
 ## Pendientes (tandas que vienen)
 
-- **Carga inicial:** el dueño tiene su historial en otra app sin exportar. Plan acordado: «📥 Importar historial» (pegar
-  texto que Claude arma desde capturas, vista previa editable, cada registro marcado como importado y «deshacer toda la
-  importación»). Lo guarda la sesión del dueño, nunca Claude. Hacerlo después de la tanda 2.
+- Avisos de mantenimiento al teléfono (hoy solo en la campana): el Worker tendría que calcularlos.
 
 ## Probado (emulador, 14 dic 2026)
 
@@ -109,6 +124,12 @@ Tanda 3 (1.57.0, emulador, 14 dic 2026): con 8 tanqueadas de prueba (sep–dic) 
 la cuenta a mano (480 km / 33 L = 14,55), próxima tanqueada (cada 17 días → 31 dic), km del año (5.320), seguro de 600
 repartido en 50/mes en «Costo real» y completo en octubre en «Lo que pagaron», aviso de rendimiento bajo (y se quita),
 detalle al tocar barras, atrás de Android cierra los reportes, Resumen del año, Scrapbook claro y el de siempre oscuro.
+
+Importación (1.58.0, emulador, 14 dic 2026) con el historial del dueño (solo en el emulador): vista previa sin avisos,
+Gastos sin cambios, la ficha toma el km de la última, el rendimiento y la próxima tanqueada coinciden con lo que mostraba
+la otra app, quitar todo + Deshacer, editar una fila, repetidas y fechas inválidas marcadas. **Arreglo:** los litros se
+leían con `parseAmount` («35,263» → 35.263 L) en la hoja de tanqueada, el tanque de la ficha y al editar; ahora usan
+`litersOf` (coma o punto siempre decimal; menos de 1000).
 
 ## Falta probar en el teléfono
 

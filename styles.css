@@ -216,6 +216,13 @@ li.done .check-btn, .check-btn.on { background: var(--grad); border-color: trans
 .cal .dots i.trip { background: var(--c-trip); }
 .cal .dots i.car { background: var(--c-car); }
 .warn-txt { color: var(--c-date); font-weight: 600; }
+/* Vista previa de «Importar historial» (car.js) */
+.imp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.imp-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; padding: 4px 4px; position: sticky; top: 0; background: var(--panel); }
+.imp-table td { padding: 5px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.imp-table td.num { text-align: right; white-space: nowrap; }
+.imp-table tr.bad td { color: #FF6B81; }
+.imp-table .del { width: 26px; height: 26px; }
 .cal button.sel .dots i { box-shadow: 0 0 0 1.5px var(--on-grad); }
 :root { --c-plan: #FF5C8A; --c-date: #FFC23D; --c-trip: #7C8CFF; --c-car: #2EC4B6; }
 body[data-theme="light"] { --c-plan: #E8336A; --c-date: #D98A00; --c-trip: #4F5FE0; --c-car: #138A80; }

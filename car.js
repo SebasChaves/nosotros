@@ -42,7 +42,11 @@ const services = () => (S.data.car || []).filter(d => d.kind === 'service').sort
 const appts = () => S.data.events.filter(e => e.car && !e.car.done).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 const svcNames = s => [...(s.items || []).map(k => maintOf(k)?.[2]).filter(Boolean), s.other].filter(Boolean).join(', ') || 'Servicio';
 const svcCost = s => S.data.expenses.find(e => e.id === s.expId)?.amount ?? (s.cost || 0);
-const carSpends = () => S.data.expenses.filter(e => e.type !== 'settle' && (e.car || e.cat === '⛽'));
+// Historial importado de otra app (1.58.0, car/hist.rows[{ d, km, l, a, full }]): cuenta en Carro, sus reportes y el
+// Resumen del año, pero NO en Gastos (lo decidió el dueño: en esa época no anotaban lo demás en Futari).
+const histDoc = () => S.data.car?.find(d => d.id === 'hist') || null;
+const histSpends = () => (histDoc()?.rows || []).map((r, i) => ({ id: 'hist-' + i, hist: i, imported: true, date: r.d, amount: Number(r.a) || 0, cat: '⛽', createdAt: i, car: { k: 'gas', l: r.l || 0, km: r.km || 0, full: r.full !== false } }));
+const carSpends = () => [...S.data.expenses.filter(e => e.type !== 'settle' && (e.car || e.cat === '⛽')), ...histSpends()];
 const kindOf = e => e.car?.k || (e.cat === '⛽' ? 'gas' : 'otro');
 
 /* ---------- Fechas ---------- */
@@ -214,16 +218,19 @@ function duesCard(c) {
 }
 function fuelCard() {
   const list = carSpends().filter(e => kindOf(e) === 'gas').sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
-  const row = e => { const l = e.car?.l, km = e.car?.km;
-    return `<li><span style="font-size:22px">⛽</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="openExpense({id:'${e.id}'})">${esc(fmtShort(parseDate(e.date)))}${e.car?.full === false ? ' · no lleno' : ''}
+  const row = e => { const l = e.car?.l, km = e.car?.km, d = parseDate(e.date);
+    return `<li><span style="font-size:22px">⛽</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="${e.imported ? `carHistEdit(${e.hist})` : `openExpense({id:'${e.id}'})`}">${esc(fmtShort(d))}${d.getFullYear() !== today().getFullYear() ? ' ' + d.getFullYear() : ''}${e.car?.full === false ? ' · no lleno' : ''}${e.imported ? ' <span class="pill tiny">importada</span>' : ''}
       <span class="sub">${[l && lTxt(l), l && `${fmtMoney(e.amount / l)}/L`, km && kmTxt(km)].filter(Boolean).join(' · ') || 'Sin litros ni km'}</span></div><b class="num">${fmtMoney(e.amount)}</b></li>`; };
+  const nHist = histDoc()?.rows?.length || 0;
   // Rendimiento (últimos 3 tramos de tanque lleno a tanque lleno) y cuándo tocaría la próxima
   const eff = efficiency().slice(-3), kmpl = eff.length ? eff.reduce((s, x) => s + x.km, 0) / eff.reduce((s, x) => s + x.l, 0) : 0, nf = nextFuel();
   const facts = [kmpl && `Rinde <b>${kmpl.toLocaleString('es', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L</b>`, nf && `próxima aprox. ${daysTo(nf.date) <= 0 ? '<b>ya</b>' : `el <b>${esc(fmtShort(parseDate(nf.date)))}</b>`} (cada ${plural(nf.every, 'día', 'días')})`].filter(Boolean);
-  return `<div class="glass"><div class="row"><span class="label">⛽ Tanqueadas</span>${list.length > 5 ? `<button class="link" onclick="carAllFuel()">Ver todas (${list.length})</button>` : ''}</div>
+  return `<div class="glass"><div class="row"><span class="label">⛽ Tanqueadas</span>${list.length > 5 ? `<button class="link" onclick="carAllFuel()">${fuelAll ? 'Ver menos' : `Ver todas (${list.length})`}</button>` : ''}</div>
     ${facts.length ? `<p class="small" style="margin:6px 0 0">${facts.join(' · ')}</p>` : ''}
-    <ul class="list">${list.length ? list.slice(0, 5).map(row).join('') : '<li class="empty">Anoten la primera con «⛽ Tanqueada»</li>'}</ul>
-    <button class="btn ghost" style="margin-top:8px" onclick="carFuel()">⛽ Anotar tanqueada</button></div>`;
+    <ul class="list">${list.length ? list.slice(0, fuelAll ? 999 : 5).map(row).join('') : '<li class="empty">Anoten la primera con «⛽ Tanqueada»</li>'}</ul>
+    <button class="btn ghost" style="margin-top:8px" onclick="carFuel()">⛽ Anotar tanqueada</button>
+    <p class="tiny muted center" style="margin:8px 0 0">${nHist ? `${plural(nHist, 'tanqueada importada', 'tanqueadas importadas')} de otra app (no salen en Gastos) · <button class="link tiny" onclick="carImport()">Importar más</button> · <button class="link tiny" onclick="carHistDrop()">Quitar lo importado</button>`
+      : `¿Llevaban el historial en otra app? <button class="link tiny" onclick="carImport()">📥 Importar historial</button>`}</p></div>`;
 }
 // Mantenimiento: lo que toca primero arriba, y las citas al taller agendadas
 const LEVEL = { due: 0, soon: 1, unknown: 2, ok: 3 };
@@ -256,7 +263,100 @@ function historyCard() {
 function carHistAll() { histOpen = !histOpen; render(); }
 
 // Todas las tanqueadas: en Gastos, filtradas por la categoría
-function carAllFuel() { go('s-money'); setTimeout(() => window.mvFilter?.('cat', '⛽'), 350); }
+let fuelAll = false;
+function carAllFuel() { fuelAll = !fuelAll; render(); }
+
+/* ---------- Importar historial de otra app (1.58.0) ----------
+   Se pega texto, una tanqueada por línea: «AAAA-MM-DD; km; litros; monto; lleno|parcial» (separador ; , o tabulador;
+   decimales con coma o punto). Vista previa con avisos antes de guardar; lo guarda la sesión de quien importa en
+   car/hist (un solo documento: «Quitar lo importado» lo borra todo de una vez, con Deshacer). No va a Gastos. */
+// Litros: nunca llegan a mil, así que la coma o el punto siempre es decimal («35,263» o «35.263» = 35,263 L).
+// (parseAmount de Gastos lee «35.263» como treinta y cinco mil: sirve para montos, no para litros.)
+const litersOf = s => { const v = Number(String(s ?? '').trim().replace(/[^\d.,]/g, '').replace(',', '.')); return v > 0 && v < 1000 ? Math.round(v * 1000) / 1000 : 0; };
+const validDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && dayKey(parseDate(d)) === d;
+const IMP_NUM = s => { s = String(s || '').trim().replace(/[^\d.,-]/g, ''); if (!s) return 0; if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(',', '.'); return Number(s) || 0; };
+function parseImport(txt) {
+  return String(txt || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map((line, i) => {
+    const p = line.split(/\s*[;\t]\s*|\s*\|\s*/).filter(x => x !== '');
+    const d = (p[0] || '').replace(/\//g, '-'), km = Math.round(IMP_NUM(p[1])), l = litersOf(p[2]), a = Math.round(IMP_NUM(p[3]) * 100) / 100;
+    const full = !/^(parcial|no|p)$/i.test((p[4] || 'lleno').trim()), errs = [];
+    if (!validDay(d)) errs.push('fecha');
+    if (!(a > 0)) errs.push('monto');
+    return { n: i + 1, line, d, km, l, a, full, errs };
+  });
+}
+let impRows = [];
+function carImport() {
+  if (!carCfg()) return carSetup();
+  impRows = [];
+  openSheet(`<div class="stack"><h2>📥 Importar historial</h2>
+    <p class="small muted" style="margin:0">Una tanqueada por línea: <b>fecha; km; litros; monto; lleno o parcial</b>. Ejemplo:<br><code>2025-05-05; 297; 33,923; 22796,26; lleno</code></p>
+    <textarea id="impTxt" rows="7" placeholder="Pega aquí el historial" style="font-family:ui-monospace,monospace;font-size:13px"></textarea>
+    <button class="btn ghost" onclick="carImportCheck()">Revisar</button>
+    <div id="impOut"></div>
+    <p class="tiny muted" style="margin:0">Lo importado sale en Carro, sus reportes y el Resumen del año, pero no en Gastos. Se puede quitar todo de una vez.</p></div>`);
+}
+function carImportCheck() {
+  const rows = parseImport($('impTxt').value), have = carSpends().filter(e => kindOf(e) === 'gas');
+  if (!rows.length) { $('impOut').innerHTML = ''; return toast('Pega el historial primero'); }
+  // Avisos: repetidas (ya están en Futari), km que bajan, sin litros o sin km (el rendimiento no se puede calcular ahí)
+  const sorted = [...rows].sort((a, b) => a.d.localeCompare(b.d) || a.km - b.km);
+  sorted.forEach((r, i) => { r.warn = [];
+    if (have.some(e => e.date === r.d && Math.abs(e.amount - r.a) < 1)) r.warn.push('ya está en Futari');
+    const prev = sorted.slice(0, i).reverse().find(x => x.km); if (r.km && prev && r.km < prev.km) r.warn.push('el km baja');
+    if (!r.l || !r.km) r.warn.push(!r.l ? 'sin litros' : 'sin km'); });
+  impRows = sorted;
+  const ok = sorted.filter(r => !r.errs.length), skip = ok.filter(r => r.warn.includes('ya está en Futari')), total = ok.reduce((s, r) => s + r.a, 0);
+  $('impOut').innerHTML = `<p class="small" style="margin:0"><b>${plural(ok.length, 'tanqueada', 'tanqueadas')}</b> · ${fmtMoney(total)}${ok.length ? ` · del ${esc(fmtShort(parseDate(ok[0].d)))} ${ok[0].d.slice(0, 4)} al ${esc(fmtShort(parseDate(ok[ok.length - 1].d)))} ${ok[ok.length - 1].d.slice(0, 4)}` : ''}${sorted.length - ok.length ? ` · <span class="bad">${sorted.length - ok.length} con error (no se importan)</span>` : ''}${skip.length ? ` · ${skip.length} repetidas (se saltan)` : ''}</p>
+    <div style="max-height:46vh;overflow:auto;margin-top:6px"><table class="imp-table"><thead><tr><th>Fecha</th><th>Km</th><th>Litros</th><th>Monto</th><th>Lleno</th><th></th></tr></thead><tbody>
+    ${sorted.map((r, i) => `<tr class="${r.errs.length ? 'bad' : ''}"><td>${r.errs.length ? `⚠️ línea ${r.n}: ${esc(r.errs.join(', '))}` : esc(r.d)}${r.warn.length && !r.errs.length ? `<br><small class="warn-txt">${esc(r.warn.join(', '))}</small>` : ''}</td>
+      <td class="num">${r.km ? r.km.toLocaleString('es') : '—'}</td><td class="num">${r.l ? r.l.toLocaleString('es') : '—'}</td><td class="num">${fmtMoney(r.a)}</td>
+      <td><input type="checkbox" ${r.full ? 'checked' : ''} aria-label="Tanque lleno" onchange="carImpFull(${i}, this.checked)"></td><td><button class="del" aria-label="Quitar fila" onclick="carImpDrop(${i})">✕</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="tiny muted" style="margin:6px 0 0">Si algo está mal, corrígelo en el texto y toca «Revisar» otra vez. «Lleno» importa para el rendimiento: las parciales se suman a la siguiente llena.</p>
+    ${ok.length - skip.length ? `<button class="btn" style="margin-top:8px" onclick="carImportSave()">Importar ${plural(ok.length - skip.length, 'tanqueada', 'tanqueadas')}</button>` : ''}`;
+}
+function carImpFull(i, v) { if (impRows[i]) impRows[i].full = v; }
+function carImpDrop(i) { const r = impRows[i]; if (!r) return; const t = $('impTxt'); t.value = t.value.split(/\r?\n/).filter(l => l.trim() !== r.line).join('\n'); carImportCheck(); }
+function carImportSave() {
+  const add = impRows.filter(r => !r.errs.length && !r.warn.includes('ya está en Futari')).map(r => ({ d: r.d, km: r.km || 0, l: r.l || 0, a: r.a, full: r.full }));
+  if (!add.length) return warn('Nada que importar', 'carImportSave');
+  const old = histDoc(), rows = [...(old?.rows || []), ...add].sort((a, b) => a.d.localeCompare(b.d) || a.km - b.km);
+  write(setDoc(ref('car', 'hist'), { rows, n: rows.length, at: Date.now(), by: uid() }));
+  const maxKm = Math.max(...add.map(r => r.km)), last = add.filter(r => r.km === maxKm).pop();
+  if (maxKm > (carCfg()?.km || 0)) write(setDoc(ref('car', 'cfg'), { km: maxKm, kmAt: last.d }, { merge: true }));
+  closeSheet(); impRows = []; celebrate();
+  toast(`📥 ${plural(add.length, 'tanqueada importada', 'tanqueadas importadas')}`);
+}
+// Quitar todo lo importado (con Deshacer)
+function carHistDrop() {
+  const old = histDoc(); if (!old) return;
+  const { id, ...data } = old;
+  write(deleteDoc(ref('car', 'hist')));
+  undoBar(`Se quitaron ${plural(old.rows?.length || 0, 'tanqueada importada', 'tanqueadas importadas')}`, () => write(setDoc(ref('car', 'hist'), data)), { ms: 8000 });
+}
+// Editar o quitar una importada
+function carHistEdit(i) {
+  const r = histDoc()?.rows?.[i]; if (!r) return warn('Importada no encontrada', 'carHistEdit');
+  openSheet(`<div class="stack"><h2>⛽ Tanqueada importada</h2>
+    <div class="grid2"><div><label class="f" for="hiD">Fecha</label><input type="date" id="hiD" value="${esc(r.d)}"></div>
+      <div><label class="f" for="hiA">Monto</label><input id="hiA" inputmode="decimal" value="${esc(r.a)}"></div>
+      <div><label class="f" for="hiL">Litros</label><input id="hiL" inputmode="decimal" value="${esc(r.l || '')}"></div>
+      <div><label class="f" for="hiK">Km</label><input id="hiK" inputmode="numeric" value="${esc(r.km || '')}"></div></div>
+    <label class="check"><input type="checkbox" id="hiF" ${r.full !== false ? 'checked' : ''}> Llené el tanque</label>
+    <button class="btn" onclick="carHistSave(${i})">Guardar</button>
+    <button class="btn ghost danger" onclick="carHistSave(${i}, true)">${icon('trash')} Quitar esta</button></div>`);
+}
+function carHistSave(i, del) {
+  const old = histDoc(); if (!old?.rows?.[i]) return warn('Importada no encontrada', 'carHistSave');
+  const rows = [...old.rows];
+  if (del === true) rows.splice(i, 1);
+  else { const a = parseAmount($('hiA').value); if (!(a > 0) || !validDay($('hiD').value)) return toast('Revisa la fecha y el monto');
+    rows[i] = { d: $('hiD').value, a: Math.round(a * 100) / 100, l: litersOf($('hiL').value), km: Math.round(parseAmount($('hiK').value) || 0), full: $('hiF').checked };
+    rows.sort((a, b) => a.d.localeCompare(b.d) || a.km - b.km); }
+  write(setDoc(ref('car', 'hist'), { ...(({ id, ...d }) => d)(old), rows, n: rows.length }));
+  closeSheet();
+  if (del === true) undoBar('Se quitó la tanqueada importada', () => write(setDoc(ref('car', 'hist'), (({ id, ...d }) => d)(old)))); else toast('Cambios guardados');
+}
 
 /* ---------- Ficha ---------- */
 function carSetup() {
@@ -277,7 +377,7 @@ function carSetup() {
 function saveCarSetup() {
   const v = id => $(id).value.trim(), km = Math.round(parseAmount(v('carKmIn')) || 0), old = carCfg();
   const data = { brand: v('carBrand'), model: v('carModel'), year: v('carYear'), plate: v('carPlate').toUpperCase(), color: v('carColor'),
-    fuel: $('carFuelT').value, tank: parseAmount(v('carTank')) || 0, owner: $('carOwnerIn').value, ...(km && km !== old?.km ? { km, kmAt: todayKey() } : {}) };
+    fuel: $('carFuelT').value, tank: litersOf(v('carTank')), owner: $('carOwnerIn').value, ...(km && km !== old?.km ? { km, kmAt: todayKey() } : {}) };
   if (!data.brand && !data.model && !data.plate) return toast('Pon al menos la marca, el modelo o la placa');
   // Primera vez: el marchamo vence el 31 de diciembre (se puede cambiar)
   write(setDoc(ref('car', 'cfg'), old ? data : { ...data, due: { marchamo: `${today().getFullYear()}-12-31` }, by: uid(), at: Date.now() }, { merge: true }));
@@ -312,10 +412,11 @@ function carFuel() {
   setTimeout(() => $('fuAmt')?.focus(), 250);
 }
 function saveCarFuel() {
-  const amount = Math.round(parseAmount($('fuAmt').value) * 100) / 100, l = parseAmount($('fuL').value) || 0, km = Math.round(parseAmount($('fuKm').value) || 0);
+  const amount = Math.round(parseAmount($('fuAmt').value) * 100) / 100, l = litersOf($('fuL').value), km = Math.round(parseAmount($('fuKm').value) || 0);
+  if ($('fuL').value.trim() && !l) return toast('Revisa los litros');
   if (!(amount > 0)) return toast('Escribe el monto');
   const c = carCfg(), r = newRef('expenses'), date = $('fuDate').value || todayKey();
-  const car = { k: 'gas', full: $('fuFull').checked, ...(l > 0 ? { l: Math.round(l * 100) / 100 } : {}), ...(km > 0 ? { km } : {}) };
+  const car = { k: 'gas', full: $('fuFull').checked, ...(l > 0 ? { l } : {}), ...(km > 0 ? { km } : {}) };
   write(setDoc(r, { desc: 'Gasolina', amount, paidBy: $('fuPaid').value, split: $('fuSplit').value, cat: '⛽', date, tripId: null, createdAt: Date.now(), by: uid(), car }));
   const prevKm = c?.km, prevAt = c?.kmAt;
   if (km > (c?.km || 0)) write(setDoc(ref('car', 'cfg'), { km, kmAt: date }, { merge: true }));
@@ -517,4 +618,4 @@ window.carSub = () => { const c = carCfg(); if (!c) return 'Tanqueadas, préstam
 
 onShow('s-car', render);
 on('car expenses events', () => { if ($('s-car')?.classList.contains('active')) render(); });
-expose({ carMaint, saveCarPlan, carMaintAll, carHistAll, carService, saveCarService, delCarService, carAppt, saveCarAppt, carSetup, saveCarSetup, carKm, saveCarKm, carFuel, saveCarFuel, carLoan, saveCarLoan, delCarLoan, carPay, carDue, saveCarDue, carDuePaid, saveCarDuePaid, carAllFuel });
+expose({ carImport, carImportCheck, carImpFull, carImpDrop, carImportSave, carHistDrop, carHistEdit, carHistSave, carMaint, saveCarPlan, carMaintAll, carHistAll, carService, saveCarService, delCarService, carAppt, saveCarAppt, carSetup, saveCarSetup, carKm, saveCarKm, carFuel, saveCarFuel, carLoan, saveCarLoan, delCarLoan, carPay, carDue, saveCarDue, carDuePaid, saveCarDuePaid, carAllFuel });
