@@ -377,6 +377,15 @@ body[data-theme="dark"] .hub-st.todo { color: #FFC56B; }
 
 /* Más */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Más por grupos (1.61.0): encabezado que abre y cierra, recientes y buscador */
+.more-group { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: 0; color: inherit; padding: 8px 2px 0; cursor: pointer; font: inherit; }
+.more-group .tiny { font-size: 13px; display: inline-flex; align-items: center; gap: 8px; }
+.more-group .chev { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; background: var(--glass); border: 1px solid var(--line); font-size: 15px; color: var(--text); transition: transform .2s; }
+.more-group[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.more-pend { padding: 8px 2px 0; }
+.more-recent { display: flex; flex-direction: column; gap: 8px; }
+.more-recent .chip svg { width: 20px; height: 20px; }
+#moreBody { gap: 10px; }
 .tile { text-align: left; border: 1px solid var(--line); background: var(--glass); border-radius: 22px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; min-height: 112px; position: relative; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 .tile .badge-ic { width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; background: var(--grad); color: var(--on-grad); }
 .tile b { font-size: 15px; }

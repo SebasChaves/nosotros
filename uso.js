@@ -48,4 +48,9 @@ export function byUse(ids, byHour = false) {
   const s = scores(byHour), v = id => (s[id] || 0) >= 0.3 ? s[id] : 0;
   return ids.map((id, i) => [id, i]).sort((x, y) => v(y[0]) - v(x[0]) || x[1] - y[1]).map(x => x[0]);
 }
+// Lo último que se abrió (para «Recientes» en Más), del más reciente al más viejo
+export function recentIds() {
+  const s = load().s || {};
+  return Object.keys(s).filter(id => IDS.has(id)).sort((a, b) => (s[b].t || 0) - (s[a].t || 0));
+}
 export function usoForgetAll() { try { localStorage.removeItem(key()); } catch {} }

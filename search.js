@@ -1,18 +1,21 @@
 // Búsqueda en toda la app. Las notas sin leer para ti y la respuesta de tu pareja a preguntas que no respondiste no aparecen.
 import { $, S, esc, icon, paint, onShow, expose, go, parseDate, fmtShort, fmtMoney, uid, nameOf, SECTIONS, gateOn } from './core.js';
+import { sectionWords } from './menu.js';
 
 const norm = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 let lastQ = '', searchFrom = 's-home';
 // Abre la búsqueda recordando desde qué pantalla se vino, para volver ahí.
 function closeSearch() { go(searchFrom === 's-search' ? 's-home' : searchFrom); }
 function openSearch() { searchFrom = document.querySelector('.screen.active')?.id || 's-home'; go('s-search'); }
+// Desde el buscador de Más (1.61.0): abre la búsqueda general ya con lo escrito
+function searchFor(q) { lastQ = q || ''; openSearch(); }
 
 // Cada fuente: [grupo, ícono, lista de { text, sub, open }]
 function sources() {
   const me = uid(), D = S.data;
   const out = [];
   const add = (group, e, items) => out.push([group, e, items]);
-  add('Secciones', '🧭', SECTIONS.filter(([id]) => gateOn(id)).map(([id, , name]) => ({ text: name, sub: 'Abrir sección', open: () => go(id) })));
+  add('Secciones', '🧭', SECTIONS.filter(([id]) => gateOn(id)).map(([id, , name]) => ({ text: sectionWords(id), label: name, sub: 'Abrir sección', open: () => go(id) })));
   add('Notas', '💌', D.notes.filter(n => n.fromUid === me || n.readAt).map(n => ({ text: n.text, sub: fmtShort(new Date(n.createdAt)), open: () => { go('s-love'); window.loveTab('notes'); } })));
   add('Cupones', '🎟️', D.coupons.map(c => ({ text: c.text, sub: c.doneAt ? 'Cumplido' : c.redeemedAt ? 'Canjeado' : 'Disponible', open: () => { go('s-love'); window.loveTab('coupons'); } })));
   add('Momentos', '📸', D.moments.map(m => ({ text: `${m.title} ${m.note || ''}`, label: m.title, sub: fmtShort(parseDate(m.date)), open: () => go('s-moments') })));
@@ -82,4 +85,4 @@ function render() {
 }
 
 onShow('s-search', render);
-expose({ runSearch: search, openResult, openSearch, closeSearch });
+expose({ runSearch: search, openResult, openSearch, closeSearch, searchFor });

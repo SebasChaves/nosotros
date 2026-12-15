@@ -20,8 +20,8 @@ import { ligaSub } from './liga.js';
 import { mejengaSub } from './mejengas.js';
 import { xmasSeason } from './season.js';
 import { isTester } from './testing.js';
-import { menuOrder, hiddenInMore, sectionName, sectionIcon, menuPrefsCard, barChoice } from './menu.js';
-import { autoPrefs, usoReady, usoCount, byUse, usoForgetAll, READY } from './uso.js';
+import { menuOrder, hiddenInMore, sectionName, sectionIcon, menuPrefsCard, barChoice, MORE_GROUPS, groupOf, sectionMatches } from './menu.js';
+import { autoPrefs, usoReady, usoCount, byUse, usoForgetAll, READY, recentIds } from './uso.js';
 import { alertItems, sectionAlerts, sectionAlertText } from './alerts.js';
 import { partnerCravings } from './cravings.js';
 import { giftTile, isOwner } from './gifts.js';
@@ -30,7 +30,7 @@ import './reportar.js'; // 🐞 Reportar un problema
 import { NOTIF_TYPES, pushConfigured, pushSupported, iosNeedsInstall, pushPermission, pushHere, subsOf, enablePush, disablePush, testPush } from './push.js';
 
 /* ---------- Más ---------- */
-function renderMore() {
+function renderMore(onlyBody = false) {
   const bal = balance(), pn = partnerName();
   const nextTrip = S.data.trips.filter(t => t.start && parseDate(t.start) >= today()).sort((a, b) => a.start.localeCompare(b.start))[0];
   const bucketDone = S.data.bucket.filter(b => b.done).length;
@@ -61,14 +61,46 @@ function renderMore() {
   // Los que tienen avisos suben al principio (los ocultos con aviso también salen, mientras tengan algo pendiente)
   // «Por lo que más uso» (Ajustes → Tu menú, uso.js): lo que más abre esta persona sube; si no, su orden a mano
   const withAlert = id => !inBar(id) && alerts[id] > 0, base = autoPrefs().more && usoReady() ? byUse(menuOrder()) : menuOrder();
-  const shown = [...base.filter(withAlert), ...base.filter(id => !withAlert(id) && !inBar(id) && !hiddenInMore(id))], hidden = menuOrder().filter(id => !inBar(id) && hiddenInMore(id)).length;
-  paint('s-more', `<div class="topbar"><h1>Más</h1><div class="row" style="gap:8px"><button class="icon-btn" aria-label="Buscar" onclick="openSearch()">${icon('search')}</button><button class="icon-btn" aria-label="Ajustes" onclick="go('s-settings')">${icon('gear')}</button></div></div>
-    <div class="tiles">
-      ${giftTile()}
-      ${shown.map(id => tile(id, sectionIcon(id), esc(sectionName(id)), SUB[id]?.() || '', alerts[id] || 0)).join('')}
-    </div>
-    <button class="link" style="align-self:center" onclick="openMenuPrefs()">${icon('edit')} Organizar el menú${hidden ? ` · ${plural(hidden, 'oculta', 'ocultas')}` : ''}</button>`);
+  const hidden = menuOrder().filter(id => !inBar(id) && hiddenInMore(id)).length;
+  const tileOf = id => tile(id, sectionIcon(id), esc(sectionName(id)), SUB[id]?.() || '', alerts[id] || 0);
+  let body;
+  if (moreQ.trim()) {
+    // Buscando: todas las secciones que calzan (también las de la barra y las ocultas), sin grupos
+    const hits = menuOrder().filter(id => sectionMatches(id, moreQ));
+    body = `${hits.length ? `<div class="tiles">${hits.map(tileOf).join('')}</div>` : `<p class="small muted center" style="margin:6px 0">Ninguna sección con «${esc(moreQ.trim())}»</p>`}
+      <button class="btn ghost" onclick="moreSearchAll()">${icon('search')} Buscar «${esc(moreQ.trim())}» en notas, viajes, gastos…</button>`;
+  } else {
+    // Lo que tiene avisos sale arriba de todo (también si está oculto); después, cada grupo con lo suyo
+    const pend = base.filter(withAlert), rest = base.filter(id => !withAlert(id) && !inBar(id) && !hiddenInMore(id));
+    const recent = recentIds().filter(id => !inBar(id) && menuOrder().includes(id)).slice(0, 4);
+    const closed = moreClosed();
+    const group = (k, e, name, ids) => {
+      if (!ids.length) return '';
+      const shut = closed.includes(k);
+      return `<button class="more-group" aria-expanded="${!shut}" onclick="moreGroup('${k}')"><span class="label">${e} ${name}</span><span class="tiny muted">${shut ? plural(ids.length, 'sección', 'secciones') : ''}<span class="chev" aria-hidden="true">▾</span></span></button>
+        ${shut ? '' : `<div class="tiles">${ids.map(tileOf).join('')}</div>`}`;
+    };
+    body = `${recent.length >= 2 ? `<div class="more-recent"><span class="label">🕘 Recientes</span><div class="chips scroll">${recent.map(id => `<button class="chip" onclick="go('${id}')">${picon(sectionIcon(id), 'ic pi')}${esc(sectionName(id))}</button>`).join('')}</div></div>` : ''}
+      ${giftTile() ? `<div class="tiles">${giftTile()}</div>` : ''}
+      ${pend.length ? `<span class="label more-pend">🔔 Con pendientes</span><div class="tiles">${pend.map(tileOf).join('')}</div>` : ''}
+      ${MORE_GROUPS.map(([k, e, name]) => group(k, e, name, rest.filter(id => groupOf(id) === k))).join('')}
+      <button class="link" style="align-self:center" onclick="openMenuPrefs()">${icon('edit')} Organizar el menú${hidden ? ` · ${plural(hidden, 'oculta', 'ocultas')}` : ''}</button>`;
+  }
+  if (onlyBody && $('moreBody')) return paint('moreBody', body);
+  paint('s-more', `<div class="topbar"><h1>Más</h1><button class="icon-btn" aria-label="Ajustes" onclick="go('s-settings')">${icon('gear')}</button></div>
+    <input id="moreQ" data-fresh type="search" value="${esc(moreQ)}" placeholder="Buscar: gasolina, recetas, fotos…" autocomplete="off" aria-label="Buscar una sección" oninput="moreFind(this.value)">
+    <div id="moreBody" class="stack">${body}</div>`);
 }
+// Buscador y grupos de Más (1.61.0). Lo escrito se borra al volver a entrar; los grupos cerrados se recuerdan en este teléfono.
+let moreQ = '';
+const moreClosed = () => { try { return JSON.parse(localStorage.getItem('futari-more-closed')) || []; } catch { return []; } };
+function moreFind(v) { moreQ = v; renderMore(true); }
+function moreGroup(k) {
+  const c = moreClosed(), next = c.includes(k) ? c.filter(x => x !== k) : [...c, k];
+  try { localStorage.setItem('futari-more-closed', JSON.stringify(next)); } catch {}
+  renderMore(true);
+}
+function moreSearchAll() { window.searchFor(moreQ.trim()); }
 function openMenuPrefs() { openSettings('menu'); }
 
 /* ---------- Ajustes ---------- */
@@ -634,9 +666,9 @@ function importData(input) {
   input.value = '';
 }
 
-on('groceries expenses trips places bucket quiz shows events pins songs menu notes moments thinks answers daily cravings lists coupons snaps profiles reminders arrows bus fruta advent guess vacations diary sorpresa liga mejengas car', renderMore);
+on('groceries expenses trips places bucket quiz shows events pins songs menu notes moments thinks answers daily cravings lists coupons snaps profiles reminders arrows bus fruta advent guess vacations diary sorpresa liga mejengas car', () => renderMore());
 on('ideas profiles push', () => { if ($('s-settings').classList.contains('active')) renderSettings(); });
 onShow('s-settings', () => { sec = nextSec; nextSec = ''; renderSettings(); });
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
-onShow('s-more', renderMore);
-expose({ setPresence, openBgAdjust, setBgLayout, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+onShow('s-more', () => { moreQ = ''; renderMore(); });
+expose({ moreFind, moreGroup, moreSearchAll, setPresence, openBgAdjust, setBgLayout, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });

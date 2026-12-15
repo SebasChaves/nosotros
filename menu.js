@@ -21,6 +21,41 @@ export const hiddenInMore = id => (prefs().hidden || []).includes(id);
 export const sectionName = id => SECTIONS.find(([k]) => k === id)?.[2] || id;
 export const sectionIcon = id => SECTIONS.find(([k]) => k === id)?.[1] || 'grid';
 
+// Grupos de Más (1.61.0): fijos, iguales para los dos. Una sección nueva que no esté en ninguno cae en «Otras».
+// Dentro de cada grupo se respeta el orden de cada uno (a mano o por uso).
+export const MORE_GROUPS = [
+  ['nosotros', '💞', 'Nosotros', ['s-love', 's-diary', 's-us', 's-quiz', 's-bucket', 's-badges', 's-summary']],
+  ['planes', '📅', 'Planes', ['s-decide', 's-cal', 's-reminders', 's-trips', 's-places', 's-shows', 's-advent']],
+  ['dia', '🏠', 'Día a día', ['s-money', 's-grocery', 's-car', 's-recipes', 's-cravings', 's-vac']],
+  ['recuerdos', '📸', 'Recuerdos', ['s-moments', 's-map', 's-music']],
+  ['juegos', '🎮', 'Juegos y retos', ['s-game', 's-arrows', 's-fruta', 's-bus', 's-pet', 's-liga', 's-mejengas']],
+  ['otras', '🧩', 'Otras', []],
+];
+export const groupOf = id => (MORE_GROUPS.find(g => g[3].includes(id)) || MORE_GROUPS[MORE_GROUPS.length - 1])[0];
+
+// Palabras con que también se encuentra cada sección (buscador de Más y búsqueda general)
+const WORDS = {
+  's-decide': 'ruleta citas ideas salir decidir plan', 's-moments': 'fotos foto del dia historias album recuerdos',
+  's-love': 'notas cupones cartas mensajes cariño', 's-diary': 'diario escribir dia como estuvo',
+  's-liga': 'liga competencia puntos ganador mes', 's-mejengas': 'futbol fútbol partido mejenga goles cancha',
+  's-advent': 'navidad adviento diciembre regalitos casillas', 's-cravings': 'antojos comida ganas pedir',
+  's-grocery': 'super supermercado compras lista mandado', 's-money': 'plata dinero gastos presupuesto deuda alcancia ahorro banco cuentas',
+  's-car': 'carro auto gasolina tanqueada marchamo rtv riteve seguro licencia prestamo taller aceite',
+  's-trips': 'viajes vacaciones hotel airbnb maleta itinerario por conocer', 's-places': 'restaurantes comer comida lugares cafe',
+  's-shows': 'peliculas pelis series netflix ver', 's-cal': 'calendario fechas cumpleaños aniversario eventos planes agenda',
+  's-vac': 'vacaciones trabajo dias libres feriados solicitud', 's-reminders': 'recordatorios pendientes alarma tareas',
+  's-recipes': 'recetas cocinar comida menu semanal ingredientes', 's-map': 'mapa lugares pines paises',
+  's-music': 'musica canciones playlist spotify', 's-pet': 'mascota huevo tienda monedas', 's-badges': 'logros medallas',
+  's-game': 'juego retos verdad o reto atrevido cartas', 's-us': 'gustos regalos tallas ideas de regalo',
+  's-quiz': 'quiz preguntas cuanto me conoces', 's-bucket': 'bucket list sueños metas pendientes',
+  's-summary': 'resumen año numeros estadisticas', 's-arrows': 'flechas juego niveles', 's-bus': 'parada bus juego niveles',
+  's-fruta': 'fruta frutas combinar juego niveles', 's-admin': 'administracion admin bitacoras',
+};
+export const norm = s => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+export const sectionWords = id => `${sectionName(id)} ${WORDS[id] || ''}`;
+// ¿La sección calza con lo que se escribió? Cada palabra escrita tiene que aparecer en su nombre o en sus palabras.
+export const sectionMatches = (id, q) => { const t = norm(sectionWords(id)); return norm(q).split(/\s+/).filter(Boolean).every(w => t.includes(w)); };
+
 // Avisos (puntitos) por sección: salen de la lista única de alerts.js. Van en su botón de la barra o, si no está en
 // la barra, se suman en Más.
 export { sectionAlerts } from './alerts.js';
