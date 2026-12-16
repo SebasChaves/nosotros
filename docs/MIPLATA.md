@@ -58,6 +58,18 @@ la pareja (`money.js`, docs/GASTOS.md).
 - **Atrás de Android:** hay un botón Volver escondido (`.topbar.mp-ghost`, `mpBack()`): cierra la hoja, luego vuelve a
   Resumen y luego sale a Más.
 
+## Ícono propio en el iPhone (1.69.0, lo pidió el dueño)
+
+- `plata.html` + `plata.webmanifest` + `icon-plata-180.png` (₡ con el degradado de Mi plata). Abierta en Safari explica cómo
+  ponerla en la pantalla de inicio (Compartir → Agregar a inicio) y tiene «Abrir Mi plata ahora». Abierta desde el ícono
+  (`navigator.standalone` / `display-mode: standalone`) salta a `./?open=miplata`, que abre Mi plata en **Resumen**
+  (`OPEN.miplata` de push.js; `?open=plata` de los avisos sigue abriendo Pagos).
+- Enlace para el dueño: https://sebaschaves.github.io/nosotros/plata.html (no sale en ningún menú de Futari; `noindex`).
+- En iPhone cada ícono de la pantalla de inicio guarda su sesión aparte: la primera vez puede pedir entrar con correo y
+  contraseña. No se usó un atajo del manifest de Futari (`shortcuts`) porque el iPhone no los muestra y en Android los
+  vería también la pareja.
+- No probado en un iPhone real: que «Agregar a inicio» tome el nombre y el ícono de Mi plata y que al abrirlo salte bien.
+
 ## Del Carro de Futari (1.65.0, lo pidió el dueño)
 
 - La única conexión con Futari: los gastos de `expenses` que son **del carro** (`car: { k }`: gasolina, cuota, marchamo, RTV,

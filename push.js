@@ -188,6 +188,7 @@ const OPEN = {
   advent: () => window.openAdvent?.(),
   vac: () => window.openVacations?.(),
   plata: () => window.openPlata?.('pagos'),
+  miplata: () => window.openPlata?.('home'), // ícono «Mi plata» del iPhone (plata.html)
   settings: () => go('s-settings'),
   question: () => { go('s-home'); window.focusQuestion?.(); },
   guess: () => { go('s-home'); window.focusGuess?.(); },
