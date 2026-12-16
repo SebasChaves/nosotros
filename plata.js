@@ -21,6 +21,7 @@ import { $, S, db, esc, paint, on, onShow, expose, go, gates, gateOn, uid, privR
          partnerUid, nameOf, coupleRef, ask } from './core.js';
 import { isOwner } from './gifts.js';
 import { notify } from './push.js';
+import { openIntro, introOpen, introBack, introSkipped } from './plata-intro.js';
 
 export const plataShared = () => !!S.settings.features?.plata?.on;
 const plataOn = () => !!S.me && (isOwner() || plataShared());
@@ -60,6 +61,33 @@ const daysTo = k => Math.round((parseDate(k) - parseDate(todayKey())) / 864e5);
 const whenTxt = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : n < 0 ? `hace ${-n} días` : `en ${n} días`;
 const dShort = k => `${+k.slice(8)} ${MONTHS[+k.slice(5, 7) - 1].slice(0, 3)}`;
 const yesterday = () => { const d = parseDate(todayKey()); d.setDate(d.getDate() - 1); return dayKey(d); };
+const MON3 = k => MONTHS[+k.slice(5, 7) - 1].slice(0, 3);
+
+/* ---------- Look «fintech» (1.64.0): degradados de las tarjetas, anillos, número que cuenta ---------- */
+export const GRADS = { indigo: ['#6366F1', '#8B5CF6'], ocean: ['#0EA5E9', '#2563EB'], emerald: ['#10B981', '#0F766E'], rose: ['#F43F5E', '#A21CAF'], gold: ['#F59E0B', '#C2410C'], graphite: ['#64748B', '#1E293B'] };
+const gradOf = (c, i = 0) => GRADS[c.color] || Object.values(GRADS)[i % 6];
+// Colores de las categorías en la barra de «¿En qué se va?»
+const CATCOL = ['#8B5CF6', '#22D3EE', '#F472B6', '#FBBF24', '#34D399', '#60A5FA', '#FB7185', '#A3E635'];
+const ring = (pct, size = 92, sw = 9, cls = '') => {
+  const r = (size - sw) / 2, C = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct || 0)), h = size / 2;
+  return `<svg class="mp-ring ${cls}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${h}" cy="${h}" r="${r}" class="trk" stroke-width="${sw}"/><circle cx="${h}" cy="${h}" r="${r}" class="val" stroke-width="${sw}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - p)).toFixed(1)}" transform="rotate(-90 ${h} ${h})"/></svg>`;
+};
+const count = n => `<span class="mp-count" data-v="${Math.round(n)}">${crc(n)}</span>`;
+// Al cambiar de pestaña, los montos grandes cuentan desde 0 (no en cada cambio de datos)
+function runCounts() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('#s-plata .mp-count').forEach(el => {
+    const to = Number(el.dataset.v) || 0, t0 = performance.now(), D = 750;
+    const step = t => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = crc(to * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+// Letra Inter solo para Mi plata (se baja la primera vez que se abre; el service worker la guarda)
+function loadFont() {
+  if (document.getElementById('mpFont')) return;
+  const l = document.createElement('link'); l.id = 'mpFont'; l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'; document.head.appendChild(l);
+}
 
 const catOf = (t, id) => (t === 'i' ? cfg().incs : cfg().cats).find(c => c.id === id) || (t === 'p' ? { e: '💳', n: 'Pago de tarjeta' } : { e: '❔', n: 'Sin categoría' });
 const accOf = id => cfg().accs.find(a => a.id === id) || cards().find(c => c.id === id) || null;
@@ -162,17 +190,24 @@ function shell() {
     <nav class="mp-tabs" id="mpTabs" aria-label="Mi plata"></nav>
     <div class="mp-sheet" id="mpSheet" onclick="if(event.target===this)mpClose()"><div class="mp-panel" role="dialog" aria-modal="true"><div class="mp-grab"></div><div id="mpSheetBody"></div></div></div>
     <div class="mp-toast" id="mpToast" role="status"></div>
+    <div class="mp-intro off" id="mpIntro"><div class="pi-top" id="mpIntroTop"></div><div class="pi-body" id="mpIntroBody"></div><div class="pi-foot" id="mpIntroFoot"></div></div>
   </div>`;
 }
+let enter = true, autoIntro = false;
 function render() {
   const s = $('s-plata'); if (!s || !S.me) return;
   if (!s.querySelector('.mp-app')) s.innerHTML = shell();
-  s.querySelector('.mp-app').classList.toggle('mp-light', document.body.dataset.theme === 'light');
+  loadFont();
   if (!gateOn('s-plata')) { $('mpHead').innerHTML = head(); $('mpBody').innerHTML = '<p class="mp-empty">Esta sección todavía no está disponible.</p>'; return; }
   $('mpHead').innerHTML = head();
+  const body = $('mpBody');
+  body.classList.toggle('mp-enter', enter);
   paint('mpBody', ({ home: homeHTML, movs: movsHTML, pagos: pagosHTML, deudas: deudasHTML, ajustes: ajustesHTML }[tab] || homeHTML)());
   $('mpTabs').innerHTML = ['home', 'movs', '', 'pagos', 'deudas'].map(k => k ? `<button class="${tab === k ? 'on' : ''}" onclick="mpTab('${k}')" aria-label="${TITLES[k]}">${svg(k)}<span>${TITLES[k]}</span></button>` : '<i class="mp-gap"></i>').join('');
   sel('#s-plata .mp-fab').hidden = tab === 'ajustes';
+  if (enter) { enter = false; runCounts(); setTimeout(() => body.classList.remove('mp-enter'), 700); }
+  // La primera vez (sin nada guardado) se abre sola la configuración guiada
+  if (!hasData() && S.priv.plata && !introSkipped() && !introOpen() && !autoIntro) { autoIntro = true; setTimeout(() => openIntro(), 350); }
 }
 const head = () => `<button class="mp-hbtn mp-exit" onclick="go('s-more')" aria-label="Salir a Futari">${svg('back')}<span>Futari</span></button>
   <div class="mp-htitle"><b>Mi plata</b><span>${TITLES[tab]}</span></div>
@@ -191,27 +226,41 @@ function homeHTML() {
   const byCat = {}; for (const x of m.filter(x => x.t === 'g')) byCat[x.cat] = (byCat[x.cat] || 0) + x.amt;
   const top = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 5), topMax = top[0]?.[1] || 0;
   const ld = sum(loans().filter(l => l.bal > 0), l => l.bal), cd = sum(cards(), c => Math.max(0, cardState(c).debt));
+  const pct = inc ? out / inc : 0, all = Object.values(byCat).reduce((s, x) => s + x, 0) || 1, segs = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  void topMax;
   return `<section class="mp-hero">
-      <span class="mp-k">${ymName(ym)} · te queda</span>
-      <div class="mp-big ${q < 0 ? 'neg' : ''}">${crc(q)}</div>
-      <div class="mp-io"><div><span>Ingresos</span><b class="pos">${crc(inc)}</b></div><div><span>Gastos</span><b class="neg">${crc(out)}</b></div></div>
-      ${inc ? bar(out, inc, out > inc ? 'over' : '') : ''}
-      ${toPay.length || toGet.length ? `<p class="mp-proj">Con lo que falta ${toGet.length ? `recibir (${crc(sum(toGet))}) y ` : ''}pagar (${crc(sum(toPay))}), te quedarían <b class="${proj < 0 ? 'neg' : ''}">${crc(proj)}</b></p>` : ''}
+      <div class="mp-hero-top"><div class="mp-hero-txt"><span class="mp-k">${ymName(ym)} · te queda</span>
+        <div class="mp-big ${q < 0 ? 'neg' : ''}">${count(q)}</div>
+        <span class="mp-sub">${inc ? `de ${crc(inc)} que te entraron` : 'Todavía no anotas ingresos este mes'}</span></div>
+        <div class="mp-ringbox">${ring(pct, 92, 9, pct > 1 ? 'over' : pct > .85 ? 'warn' : '')}<span><b>${inc ? Math.round(pct * 100) + '%' : '—'}</b><small>gastado</small></span></div></div>
+      <div class="mp-io"><div><span><i class="mp-dot pos"></i>Ingresos</span><b>${crc(inc)}</b></div><div><span><i class="mp-dot neg"></i>Gastos</span><b>${crc(out)}</b></div></div>
+      ${toPay.length || toGet.length ? `<div class="mp-proj"><span>Si ${toGet.length ? `recibes ${crc(sum(toGet))} y ` : ''}pagas lo que falta (${crc(sum(toPay))})</span><b class="${proj < 0 ? 'neg' : ''}">te quedarían ${crc(proj)}</b></div>` : ''}
       ${cardPay ? `<p class="mp-note">Pagaste ${crc(cardPay)} a tarjetas este mes (sus compras ya cuentan en tus gastos).</p>` : ''}
     </section>
-    <section class="mp-card"><div class="mp-ch"><b>Próximos pagos</b><button class="mp-link" onclick="mpTab('pagos')">Ver el mes</button></div>
-      ${up.length ? `<ul class="mp-list">${up.map(payRow).join('')}</ul>` : '<p class="mp-empty sm">Nada por pagar en los próximos 14 días ✓</p>'}</section>
+    <div class="mp-sec"><b>Próximos pagos</b><button class="mp-link" onclick="mpTab('pagos')">Ver el mes</button></div>
+    ${up.length ? `<div class="mp-hs">${up.map(payTile).join('')}</div>` : '<section class="mp-card mp-calm"><span>✓</span><p>Nada por pagar en los próximos 14 días</p></section>'}
+    ${segs.length ? `<section class="mp-card"><div class="mp-ch"><b>¿En qué se va?</b><button class="mp-link" onclick="mpTab('movs')">Movimientos</button></div>
+      <div class="mp-stack">${segs.map(([, v], i) => `<i style="width:${(v / all * 100).toFixed(2)}%;background:${CATCOL[i % CATCOL.length]}"></i>`).join('')}</div>
+      <div class="mp-legend">${segs.slice(0, 6).map(([id, v], i) => { const c = catOf('g', id); return `<button onclick="mpMovF('cat:${esc(id)}');mpTab('movs')"><i style="background:${CATCOL[i % CATCOL.length]}"></i><span>${c.e} ${esc(c.n)}</span><b>${crc(v)}</b><small>${Math.round(v / all * 100)}%</small></button>`; }).join('')}</div></section>` : ''}
     <section class="mp-card"><div class="mp-ch"><b>Presupuesto de ${ymName(ym, false).toLowerCase()}</b><button class="mp-link" onclick="mpTab('ajustes')">Ajustar</button></div>
-      ${budg.length ? budg.map(c => { const s = byCat[c.id] || 0; return `<div class="mp-bud"><div class="mp-row"><span>${c.e} ${esc(c.n)}</span><span class="${s > c.b ? 'neg' : 'mp-mut'}">${crc(s)} <small>de ${crc(c.b)}</small></span></div>${bar(s, c.b, s > c.b ? 'over' : s > c.b * .8 ? 'warn' : '')}</div>`; }).join('')
-        : '<p class="mp-empty sm">Ponle un tope al mes a tus categorías (Ajustes → Categorías) y aquí ves cuánto llevas.</p>'}</section>
-    ${top.length ? `<section class="mp-card"><div class="mp-ch"><b>¿En qué se va?</b><button class="mp-link" onclick="mpTab('movs')">Movimientos</button></div>
-      ${top.map(([id, v]) => { const c = catOf('g', id); return `<div class="mp-bud"><div class="mp-row"><span>${c.e} ${esc(c.n)}</span><span>${crc(v)} <small class="mp-mut">${out ? Math.round(v / out * 100) : 0}%</small></span></div>${bar(v, topMax, 'soft')}</div>`; }).join('')}</section>` : ''}
-    ${loans().length || cards().length ? `<section class="mp-card mp-tap" onclick="mpTab('deudas')"><div class="mp-ch"><b>Lo que debes</b><span class="mp-link">Deudas ›</span></div>
-      <div class="mp-io"><div><span>Préstamos</span><b>${crc(ld)}</b></div><div><span>Tarjetas</span><b>${crc(cd)}</b></div></div></section>` : ''}`;
+      ${budg.length ? budg.map(c => { const s = byCat[c.id] || 0, r = c.b - s; return `<div class="mp-bud"><div class="mp-row"><span>${c.e} ${esc(c.n)}</span><span class="${s > c.b ? 'neg' : 'mp-mut'}"><b class="${s > c.b ? 'neg' : ''}">${crc(s)}</b> / ${crc(c.b)}</span></div>${bar(s, c.b, s > c.b ? 'over' : s > c.b * .8 ? 'warn' : 'ok')}<small class="mp-mut">${r >= 0 ? `Te quedan ${crc(r)}` : `Te pasaste por ${crc(-r)}`}</small></div>`; }).join('')
+        : '<p class="mp-empty sm">Ponle un tope al mes a tus categorías y aquí ves cuánto llevas. <button class="mp-link" onclick="mpIntro()">Usar la configuración guiada</button></p>'}</section>
+    ${loans().length || cards().length ? `<section class="mp-card mp-tap mp-owe" onclick="mpTab('deudas')"><div class="mp-ch"><b>Lo que debes</b><span class="mp-link">Deudas ›</span></div>
+      <div class="mp-big md">${crc(ld + cd)}</div>
+      <div class="mp-io"><div><span><i class="mp-dot" style="background:#8B5CF6"></i>Préstamos</span><b>${crc(ld)}</b></div><div><span><i class="mp-dot" style="background:#22D3EE"></i>Tarjetas</span><b>${crc(cd)}</b></div></div></section>` : ''}`;
+}
+// Ficha de un pago en la fila deslizable de Resumen
+function payTile(i) {
+  const d = daysTo(i.date), late = d < 0;
+  return `<div class="mp-pt ${late ? 'late' : d <= 3 ? 'soon' : ''}"><div class="mp-pt-d"><b>${+i.date.slice(8)}</b><span>${MON3(i.date)}</span></div>
+    <span class="mp-pt-n">${esc(i.e)} ${esc(i.n)}</span><b class="mp-pt-a">${crc(left(i))}</b><small>${late ? `Venció ${whenTxt(d)}` : cap(whenTxt(d))}</small>
+    <button class="mp-chip pri" onclick="mpPay('${i.k}','${i.id}','${i.date.slice(0, 7)}')">Pagar</button></div>`;
 }
 function welcomeHTML() {
-  return `<section class="mp-hero"><span class="mp-k">Para empezar</span><div class="mp-big sm">Tu plata, en orden</div>
-    <p class="mp-proj">Esto es solo tuyo: tu pareja no lo ve y no se mezcla con Gastos de Futari. Empieza por aquí:</p></section>
+  return `<section class="mp-hero mp-welcome"><div class="pi-orb"><span>₡</span></div><span class="mp-k">Para empezar</span><div class="mp-big sm">Tu plata, en orden</div>
+    <p class="mp-proj-p">Esto es solo tuyo: tu pareja no lo ve y no se mezcla con Gastos de Futari.</p>
+    <button class="mp-btn pi-go" onclick="mpIntro()">Configurar paso a paso</button></section>
+    <div class="mp-sec"><b>O agrega cada cosa a mano</b></div>
     <section class="mp-card"><ol class="mp-steps">
       <li><button onclick="mpFix(null,'i')"><b>Tu salario y otros ingresos fijos</b><span>Para saber con cuánto cuentas cada mes</span></button></li>
       <li><button onclick="mpLoan()"><b>Tus préstamos</b><span>Cuota, día de pago y saldo: Mi plata cuenta cuántas cuotas faltan</span></button></li>
@@ -225,7 +274,7 @@ function payRow(i) {
   const st = i.done ? `<span class="mp-ok">✓ ${i.t === 'i' ? 'Recibido' : i.amt ? 'Pagado' : 'Nada que pagar'}</span>` : late ? `<span class="neg">Venció ${whenTxt(d)}</span>` : `<span class="mp-mut">${cap(whenTxt(d))} · ${dShort(i.date)}</span>`;
   const btn = i.done ? (i.m ? `<button class="mp-chip" onclick="mpEdit('${i.m.id}')">Ver</button>` : '')
     : i.amt === null ? '' : `<button class="mp-chip pri" onclick="mpPay('${i.k}','${i.id}','${i.date.slice(0, 7)}')">${i.t === 'i' ? 'Recibí' : 'Pagar'}</button>`;
-  return `<li class="mp-li ${i.done ? 'done' : ''}"><span class="mp-e">${esc(i.e)}</span><span class="mp-grow"><b>${esc(i.n)}</b><small>${esc(i.sub)} · ${st}</small></span>
+  return `<li class="mp-li ${i.done ? 'done' : late ? 'late' : ''}"><span class="mp-date"><b>${+i.date.slice(8)}</b><small>${MON3(i.date)}</small></span><span class="mp-grow"><b>${esc(i.e)} ${esc(i.n)}</b><small>${esc(i.sub)} · ${st}</small></span>
     <span class="mp-amt ${i.t === 'i' ? 'pos' : ''}">${i.amt === null ? '—' : crc(i.k === 'c' && !i.done ? left(i) : i.amt)}</span>${btn}</li>`;
 }
 
@@ -282,18 +331,22 @@ function deudasHTML() {
 function loanCard(l) {
   const ab = l.abono || l.cuota || 0, n = ab ? Math.ceil(l.bal / ab) : 0, end = n ? addYm(thisYm(), n - (paidOf('l', l.id, thisYm()).length ? 0 : 1)) : '';
   const nx = itemsFor(thisYm()).find(i => i.k === 'l' && i.id === l.id && !i.done) || itemsFor(addYm(thisYm(), 1)).find(i => i.k === 'l' && i.id === l.id && !i.done);
+  const pp = l.orig ? (l.orig - l.bal) / l.orig : 0;
   return `<section class="mp-card mp-debt"><div class="mp-ch"><span class="mp-row start"><span class="mp-e">${esc(l.e || '🏦')}</span><b>${esc(l.n)}</b></span><button class="mp-link" onclick="mpLoan('${l.id}')">Editar</button></div>
-    <div class="mp-row"><span class="mp-mut">Saldo</span><b class="mp-mid">${crc(l.bal)}</b></div>
-    ${l.orig ? `${bar(l.orig - l.bal, l.orig, 'ok')}<small class="mp-mut">Llevas ${crc(l.orig - l.bal)} pagado de ${crc(l.orig)} (${Math.round((l.orig - l.bal) / l.orig * 100)}%)</small>` : ''}
+    <div class="mp-loan">${l.orig ? `<div class="mp-ringbox sm">${ring(pp, 76, 8, 'ok')}<span><b>${Math.round(pp * 100)}%</b><small>pagado</small></span></div>` : ''}
+      <div><span class="mp-mut">Saldo</span><b class="mp-mid">${count(l.bal)}</b>${l.orig ? `<small class="mp-mut">Llevas ${crc(l.orig - l.bal)} de ${crc(l.orig)}</small>` : ''}</div></div>
     <div class="mp-facts"><span><small>Cuota</small><b>${crc(l.cuota || 0)}</b></span><span><small>Día de pago</small><b>${l.day}</b></span><span><small>Faltan</small><b>${n ? `~${n}` : '—'}</b></span></div>
     ${end ? `<small class="mp-mut">A este ritmo terminas en ${ymName(end, false).toLowerCase()} ${end.slice(0, 4)}.</small>` : ''}
     ${nx ? `<button class="mp-btn" onclick="mpPay('l','${l.id}','${nx.date.slice(0, 7)}')">Pagar la cuota de ${ymName(nx.date.slice(0, 7), false).toLowerCase()} · ${crc(nx.amt)}</button>` : ''}</section>`;
 }
 function cardCard(c) {
-  const st = cardState(c), use = c.limit ? Math.max(0, st.debt) : 0;
-  return `<section class="mp-card mp-debt"><div class="mp-ch"><span class="mp-row start"><span class="mp-e">${esc(c.e || '💳')}</span><b>${esc(c.n)}</b></span><button class="mp-link" onclick="mpCard('${c.id}')">Editar</button></div>
-    <div class="mp-row"><span class="mp-mut">Debes</span><b class="mp-mid">${crc(st.debt)}</b></div>
-    ${c.limit ? `${bar(use, c.limit, use > c.limit * .8 ? 'warn' : '')}<small class="mp-mut">Disponible ${crc(st.free)} de ${crc(c.limit)}</small>` : ''}
+  const st = cardState(c), use = c.limit ? Math.max(0, st.debt) : 0, [g1, g2] = gradOf(c, cards().indexOf(c));
+  return `<section class="mp-card mp-debt mp-ccwrap">
+    <button class="mp-cc" style="--g1:${g1};--g2:${g2}" onclick="mpCard('${c.id}')" aria-label="Editar ${esc(c.n)}">
+      <div class="mp-cc-top"><b>${esc(c.n)}</b><span class="mp-cc-chip"></span></div>
+      <div class="mp-cc-mid"><small>Debes</small><div>${count(st.debt)}</div></div>
+      <div class="mp-cc-bot"><span><small>Corte</small>${c.cut}</span><span><small>Pago</small>${c.due}</span>${c.limit ? `<span><small>Disponible</small>${crc(st.free)}</span>` : ''}</div>
+      ${c.limit ? `<div class="mp-cc-use"><i style="width:${Math.min(100, Math.round(use / c.limit * 100))}%"></i></div>` : ''}</button>
     <div class="mp-facts"><span><small>Del corte (${dShort(st.cutK)})</small><b>${crc(st.stmt)}</b></span><span><small>Pagar antes del</small><b>${dShort(st.payK)}</b></span><span><small>En este ciclo</small><b>${crc(st.cycle)}</b></span></div>
     <small class="mp-mut">Próximo corte: ${dShort(st.nextCut)} (${whenTxt(daysTo(st.nextCut))}). Lo que compres hasta ahí se paga el ${dShort(Number(c.due) > Number(c.cut) ? dueIn(st.nextCut.slice(0, 7), c.due) : dueIn(addYm(st.nextCut.slice(0, 7), 1), c.due))}.</small>
     <div class="mp-row gap">${st.stmt > 0 ? `<button class="mp-btn" onclick="mpPay('c','${c.id}','${st.payK.slice(0, 7)}')">Pagar ${crc(st.stmt)}</button>` : `<span class="mp-ok">✓ Nada pendiente del corte</span>`}
@@ -303,7 +356,8 @@ function cardCard(c) {
 /* ---------- Ajustes ---------- */
 function ajustesHTML() {
   const c = cfg(), F = fixes();
-  return `<div class="mp-sec"><b>Categorías de gasto</b><button class="mp-link" onclick="mpCat(null,'g')">＋ Agregar</button></div>
+  return `<button class="mp-card mp-guide" onclick="mpIntro()"><span class="pi-orb sm"><span>₡</span></span><span class="mp-grow"><b>Configuración guiada</b><small>Paso a paso: ingresos, cuentas, tarjetas, préstamos, fijos y presupuesto. Lo que ya tienes se queda.</small></span><span class="mp-link">›</span></button>
+    <div class="mp-sec"><b>Categorías de gasto</b><button class="mp-link" onclick="mpCat(null,'g')">＋ Agregar</button></div>
     <ul class="mp-list mp-card">${c.cats.map(x => `<li class="mp-li mp-tap" onclick="mpCat('${x.id}','g')"><span class="mp-e">${esc(x.e)}</span><span class="mp-grow"><b>${esc(x.n)}</b></span><span class="mp-amt mp-mut">${x.b ? `Tope ${crc(x.b)}` : 'Sin tope'}</span></li>`).join('')}</ul>
     <p class="mp-note">El tope es lo máximo que quieres gastar al mes en esa categoría; en Resumen ves cuánto llevas.</p>
     <div class="mp-sec"><b>Categorías de ingreso</b><button class="mp-link" onclick="mpCat(null,'i')">＋ Agregar</button></div>
@@ -326,7 +380,9 @@ const sheetOpen = () => !!sel('#mpSheet.show');
 // keep = repintar la misma hoja conservando lo escrito; si no, se vacía antes (que no se cuelen valores de otra hoja)
 function openMp(html, keep = false) { const sh = $('mpSheet'); if (!sh) return; if (!keep) $('mpSheetBody').innerHTML = ''; paint('mpSheetBody', html); sh.classList.add('show'); if (!keep) sh.querySelector('.mp-panel').scrollTop = 0; }
 function mpClose() { $('mpSheet')?.classList.remove('show'); draft = null; }
-function mpBack() { if (sheetOpen()) return mpClose(); if (tab !== 'home') return mpTab('home'); go('s-more'); }
+function mpBack() { if (introOpen()) return introBack(); if (sheetOpen()) return mpClose(); if (tab !== 'home') return mpTab('home'); go('s-more'); }
+function mpColor(k) { if (!draft) return; draft.color = k; document.querySelectorAll('#mpCols button').forEach((b, i) => b.classList.toggle('on', Object.keys(GRADS)[i] === k)); }
+function mpIntro() { if (sheetOpen()) mpClose(); openIntro(); }
 function mpToast(text, undo) {
   const t = $('mpToast'); if (!t) return;
   clearTimeout(toastT); undoFn = undo || null;
@@ -471,8 +527,9 @@ function mpLoanSave() {
 }
 function mpCard(id) {
   const c = id ? cards().find(x => x.id === id) : null, st = c ? cardState(c) : null;
-  draft = { kind: 'card', id: c?.id || null, st };
+  draft = { kind: 'card', id: c?.id || null, st, color: c?.color || Object.keys(GRADS)[cards().length % 6] };
   openMp(`<div class="mp-sh"><b class="mp-shT">${c ? 'Editar tarjeta' : 'Nueva tarjeta'}</b>
+    <div class="pi-colors" id="mpCols">${Object.entries(GRADS).map(([k, [a, b]]) => `<button class="${draft.color === k ? 'on' : ''}" style="--g1:${a};--g2:${b}" onclick="mpColor('${k}')" aria-label="Color ${k}"></button>`).join('')}</div>
     <div class="mp-row gap">${field('Emoji', `<input class="mp-in emo" id="mpE" maxlength="4" value="${esc(c?.e || '💳')}">`)}${field('Nombre', `<input class="mp-in" id="mpN" maxlength="40" placeholder="Ej.: Visa BAC" value="${esc(c?.n || '')}">`)}</div>
     <div class="mp-row gap">${field('Día de corte', `<select class="mp-sel" id="mpCut">${dayOpts(c?.cut || 15)}</select>`)}${field('Día de pago', `<select class="mp-sel" id="mpDue">${dayOpts(c?.due || 2)}</select>`)}</div>
     ${field('Límite (opcional)', amtIn('mpLim', c?.limit))}
@@ -485,7 +542,7 @@ function mpCardSave() {
   const id = draft?.id || newId('c'), old = cards().find(x => x.id === id), st = draft?.st;
   const n = val('mpN').trim(); if (!n) return mpToast('Ponle un nombre');
   const cut = Number(val('mpCut')) || 15, due = Number(val('mpDue')) || 2, bal0 = num(val('mpBal0')), cyc0 = num(val('mpCyc0'));
-  const doc = { n: n.slice(0, 40), e: val('mpE').trim() || '💳', cut, due, limit: num(val('mpLim')) || null, from: old?.from || thisYm(), at: old?.at || Date.now() };
+  const doc = { n: n.slice(0, 40), e: val('mpE').trim() || '💳', cut, due, limit: num(val('mpLim')) || null, color: draft?.color || 'indigo', from: old?.from || thisYm(), at: old?.at || Date.now() };
   const reset = !old || !st || bal0 !== st.stmt || cyc0 !== Math.max(0, st.cycle) || cut !== old.cut;
   if (reset) Object.assign(doc, { bal0, cyc0, balTs: Date.now(), cutAt: cardCut({ cut }) });
   write(setDoc(privRef('plata', id), doc, { merge: true }));
@@ -572,16 +629,14 @@ function mpAccDel() {
 function mpWarn(v) { saveCfg({ warn: Number(v) || 0 }); mpToast('Listo'); }
 
 /* ---------- Navegación interna ---------- */
-function mpTab(t) { tab = t; if (sheetOpen()) mpClose(); render(); const b = $('mpBody'); if (b) b.scrollTop = 0; sel('#s-plata .mp-app')?.scrollTo?.(0, 0); }
+function mpTab(t) { if (t !== tab) enter = true; tab = t; if (sheetOpen()) mpClose(); render(); const b = $('mpBody'); if (b) b.scrollTop = 0; sel('#s-plata .mp-app')?.scrollTo?.(0, 0); }
 function mpMovYm(n) { movYm = addYm(movYm, n); render(); }
 function mpPagosYm(n) { pagosYm = addYm(pagosYm, n); render(); }
 function mpMovF(f) { movF = f; render(); }
 export function openPlata(t) { if (t) tab = t; go('s-plata'); }
 
-onShow('s-plata', () => { render(); });
+onShow('s-plata', () => { enter = true; render(); });
 on('plata settings', () => { syncSched(); if ($('s-plata')?.classList.contains('active')) render(); });
-// Cambia el tema de Futari (claro/oscuro) mientras está abierta
-new MutationObserver(() => sel('#s-plata .mp-app')?.classList.toggle('mp-light', document.body.dataset.theme === 'light')).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
 
 /* ---------- Administración → Pruebas: dársela a la pareja (con sus propios datos) ---------- */
 export function plataAdminCard() {
@@ -603,4 +658,6 @@ async function plataShare(onv) {
 
 expose({ mpTab, mpBack, mpClose, mpUndo, mpAdd, mpEdit, mpT, mpPick, mpSave, mpDel, mpPay, mpPaySave, mpSetAmt, mpFmt, mpLoan, mpLoanSave, mpLoanDel,
   mpCard, mpCardSave, mpCardDel, mpFix, mpFixT, mpFixSave, mpFixDel, mpCat, mpCatSave, mpCatDel, mpAcc, mpAccSave, mpAccDel, mpWarn, mpMovYm, mpPagosYm, mpMovF,
-  openPlata, plataShare, plataSub });
+  openPlata, plataShare, plataSub, mpColor, mpIntro });
+// Para la configuración guiada (plata-intro.js)
+export { crc, grp, num, newId, nextFrom, cardCut, mpToast, loans, cards, fixes };

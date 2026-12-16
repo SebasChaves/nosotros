@@ -1,7 +1,8 @@
 {
-  "version": "1.63.0",
+  "version": "1.64.0",
   "notes": ["🔧 Mejoras y arreglos."],
   "history": [
+    { "version": "1.64.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.63.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.62.0", "notes": ["✈️ Viajes mejorado: de viaje, el Plan se abre en el día de hoy con el clima y sus reservas en su hora; las actividades se pueden editar, mover de día y llevar un lugar para abrir en el mapa; la maleta puede ser de cada uno; lo que anotan rápido en Gastos se suma solo al viaje en curso, y sus viajes salen en Nuestro mapa y en el calendario. Borrar un viaje o quitar algo de la lista ahora se puede deshacer."] },
     { "version": "1.61.1", "notes": ["🔧 Mejoras y arreglos."] },

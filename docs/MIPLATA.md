@@ -38,21 +38,55 @@ la pareja (`money.js`, docs/GASTOS.md).
 - **Estilos propios** (`plata.css`): todo colgado de `#s-plata` con prefijo `.mp-` y variables `--mp-*`; no usa `.glass`,
   `.btn`, `h1`/`h2`, `openSheet`, `ask`, `toast` ni `undoBar` de Futari. Tiene su hoja (`#mpSheet`), su mensaje con
   Deshacer (`#mpToast`), su encabezado («‹ Futari» para salir) y su barra de abajo (Resumen · Movimientos · + · Pagos ·
-  Deudas; Ajustes en el ícono de arriba). Oscuro, o claro si Futari está en tema claro (`.mp-light`). Scrapbook no la toca
-  (el selector con `#s-plata` gana). `data-pi="no"`: el decorador de iconos no cambia sus emojis.
+  Deudas; Ajustes en el ícono de arriba). Scrapbook no la toca (el selector con `#s-plata` gana). `data-pi="no"`: el
+  decorador de iconos no cambia sus emojis. **Ojo con los nombres de clase:** Futari ya usa `.dot` (puntito de avisos,
+  absoluto); por eso aquí es `.mp-dot`. Toda clase nueva lleva `mp-` o `pi-`.
+- **Look «fintech oscuro» (1.64.0, lo eligió el dueño):** siempre oscuro (ya no sigue el tema claro de Futari), fondo casi
+  negro con brillos morado y turquesa, tarjetas de vidrio (`backdrop-filter`), letra **Inter** (la baja `loadFont()` solo
+  al abrir Mi plata; sin internet usa la del sistema), degradado morado→turquesa en botones y en el +, barra de abajo
+  flotante. Resumen: el número del mes **cuenta desde 0** (`count()` + `runCounts()`, solo al cambiar de pestaña, no con
+  cada cambio de datos) y un **anillo** con el % gastado (`ring()`); próximos pagos en **fichas deslizables** con la fecha
+  grande (`payTile`); «¿En qué se va?» en una barra apilada con colores (`CATCOL`) y leyenda que filtra Movimientos.
+  Préstamos con anillo de % pagado. **Tarjetas dibujadas como tarjetas reales** (`.mp-cc`, degradado de `GRADS`; cada
+  tarjeta guarda `color`, se elige al crearla o editarla). Entrada escalonada de las tarjetas al cambiar de pestaña
+  (`.mp-enter`). Todo respeta `prefers-reduced-motion`.
+- El dueño preguntó por Node.js para hacerla «más moderna»: no se usa (regla 1: sin build ni npm; GitHub Pages publica
+  los archivos tal cual). Todo es CSS y JavaScript nativo.
 - La sección es `position: fixed` a pantalla completa (tapa la barra de Futari y el botón de «Salimos»). El «Tamaño de
   letra» de Futari se aplica al cuerpo y a la hoja, no al contenedor fijo.
 - **Atrás de Android:** hay un botón Volver escondido (`.topbar.mp-ghost`, `mpBack()`): cierra la hoja, luego vuelve a
   Resumen y luego sale a Más.
 
+## Configuración guiada (`plata-intro.js`, 1.64.0)
+
+- La primera vez que se abre Mi plata **sin nada guardado**, se abre sola (a menos que haya tocado «Ahora no»:
+  localStorage `futari-plata-intro-<uid>-skip`). También desde el botón del inicio vacío y desde Ajustes →
+  «Configuración guiada».
+- Pantalla completa propia (`#mpIntro`, clases `.pi-`) con barra de avance y «Paso N de 7». Pasos: **Hola** →
+  **Ingresos** (una vez al mes / por quincena: dos fijos, el 15 y el último día / varía: solo un promedio para sugerir
+  presupuesto, se guarda en `cfg.avgInc`; y otros ingresos fijos) → **Cuentas** (Efectivo, Débito, Ahorros, SINPE Móvil,
+  Cuenta de planilla, Cuenta en dólares y las propias) → **Tarjetas** (corte, pago, lo que debe del último corte, lo gastado
+  desde el corte, límite y color; se ven como tarjeta) → **Préstamos** (saldo, cuota, día, lo que amortiza) → **Fijos**
+  (Alquiler, Luz, Agua, Internet, Teléfono, Streaming, Gimnasio, Seguro, Transporte y otros, con monto y día) →
+  **Presupuesto** (libre = ingresos − fijos − cuotas; sugiere repartir el 90 % de lo libre según `SPLIT`: comida 25 %,
+  súper 20 %, transporte 12 %, gustos 13 %, salud/ropa/regalos 5 %, otros 15 %, redondeado a miles; se puede cambiar o
+  volver a la sugerencia) → **Listo** (resumen y «Guardar y empezar»).
+- Cada paso se puede saltar (el botón dice «Saltar este paso» hasta que escribe algo). Atrás de Android y «Atrás» vuelven
+  un paso; la ✕ cierra y guarda el borrador.
+- **No escribe nada hasta guardar** (un solo `writeBatch`: `cfg` con cuentas y topes, y los `f-`, `c-`, `l-` nuevos). Mientras
+  tanto el borrador vive en el teléfono (localStorage `futari-plata-intro-<uid>`) por si se cierra la app; se borra al guardar.
+- Si ya tiene datos, cada paso muestra «Ya tienes…» y solo **agrega** lo nuevo (no borra ni cambia lo que existe; las
+  cuentas marcadas reemplazan la lista de cuentas, conservando los ids de las que ya estaban).
+- Al terminar, la intro se esconde del todo (`.off`, `display: none`) para que nunca quede encima a medio desvanecer.
+
 ## Datos (`private/<uid>/plata/<id>`)
 
 | id | Qué es |
 |---|---|
-| `cfg` | `{ cats: [{id,e,n,b}], incs: [{id,e,n}], accs: [{id,e,n}], warn }` — categorías de gasto (b = tope del mes), de ingreso, cuentas y días de aviso. Si no existe, valen las de fábrica (`CATS0`, `INCS0`, `ACCS0`, 3 días) |
+| `cfg` | `{ cats: [{id,e,n,b}], incs: [{id,e,n}], accs: [{id,e,n}], warn, avgInc?, setupAt? }` — categorías de gasto (b = tope del mes), de ingreso, cuentas y días de aviso. Si no existe, valen las de fábrica (`CATS0`, `INCS0`, `ACCS0`, 3 días) |
 | `m-…` | Movimiento `{ t, amt, cat, acc, date, note, pay?, abono?, at, editedAt? }`. `t`: `g` gasto, `i` ingreso, `p` pago de tarjeta. `acc`: id de una cuenta de `cfg.accs` o de una tarjeta (`c-…`). `pay = { k: 'l'|'c'|'f', id, per: 'AAAA-MM' }` si salió de «Pagar» |
 | `l-…` | Préstamo `{ n, e, bal, orig, cuota, abono, day, from, at }`. `bal` = saldo hoy; `abono` = lo que baja el saldo cada cuota (sin intereses ni seguros; vacío = la cuota) |
-| `c-…` | Tarjeta `{ n, e, cut, due, limit, bal0, cyc0, cutAt, balTs, from, at }` |
+| `c-…` | Tarjeta `{ n, e, cut, due, limit, color, bal0, cyc0, cutAt, balTs, from, at }` (`color` = clave de `GRADS`) |
 | `f-…` | Fijo `{ t: 'g'|'i', n, e, amt, day, cat, acc, from, at }` (salario, alquiler, internet…) |
 | `sched` | Para el Worker: `{ warn, items: [{ n, e, d }], at }` = pagos que faltan (hasta 45 días). Lo reescribe la app solo si cambió (`syncSched`) |
 
@@ -103,6 +137,16 @@ la pareja (`money.js`, docs/GASTOS.md).
   desde Administración le sale vacía.
 - Solo en el teléfono: alto de pantalla y zonas seguras de iPhone con la pantalla fija, teclado numérico al escribir
   montos, el aviso de las 9:00 (necesita el Worker v26).
+
+## Probado (1.64.0, emulador, 390×844)
+
+- Cuenta nueva: la intro se abre sola; los 7 pasos con ingreso mensual + otro ingreso, cuentas (marcar y agregar), dos
+  tarjetas con color (el formulario se vacía al agregar), préstamo, tres fijos, presupuesto sugerido (cuadra con lo libre)
+  y guardar: crea `cfg`, 5 fijos, 2 tarjetas y 1 préstamo. Volver a abrirla desde Ajustes muestra «Ya tienes…». Atrás de
+  Android retrocede un paso. Resumen con anillo y número que cuenta, fichas de pagos, barra apilada, tarjetas dibujadas y
+  la hoja de Anotar. Consola sin errores.
+- En el navegador de pruebas las transiciones iban muy lentas (se veían pantallas a medio pasar en las capturas); en el
+  teléfono hay que confirmar que se ve fluido. También el desenfoque de vidrio y la letra Inter en iPhone.
 
 ## Pendiente / ideas
 
