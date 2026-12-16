@@ -364,3 +364,6 @@ html:not([data-ts="n"]) #s-plata .mp-body, html:not([data-ts="n"]) #s-plata .mp-
 #s-plata .mp-sw i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
 #s-plata .mp-sw.on { background: var(--mp-grad); }
 #s-plata .mp-sw.on i { transform: translateX(20px); }
+
+/* Ahorros (1.66.0) */
+#s-plata .mp-sav { background: linear-gradient(160deg, rgba(52,224,161,.14), rgba(255,255,255,.03)); border-color: rgba(52,224,161,.22); }

@@ -105,6 +105,7 @@ la pareja (`money.js`, docs/GASTOS.md).
 | `l-…` | Préstamo `{ n, e, bal, orig, cuota, abono, day, from, at }`. `bal` = saldo hoy; `abono` = lo que baja el saldo cada cuota (sin intereses ni seguros; vacío = la cuota) |
 | `c-…` | Tarjeta `{ n, e, cut, due, limit, color, bal0, cyc0, cutAt, balTs, from, at }` (`color` = clave de `GRADS`) |
 | `f-…` | Fijo `{ t: 'g'|'i', n, e, amt, day, cat, acc, from, at }` (salario, alquiler, internet…) |
+| `s-…` | Ahorro (1.66.0) `{ n, e, bal, log: [{ d, a, at }], at }`: plata guardada aparte. «Meter»/«Sacar» cambian `bal` y dejan una línea en `log` (últimas 60); **no** cuentan como ingreso ni gasto del mes. Sale en Resumen («Tus ahorros», con el total) y en Ajustes → Ahorros. Ojo: `sched` empieza con «s» pero sin guion, `savs()` filtra por `s-` |
 | `x-…` | Ajuste de un gasto del Carro de Futari (`x-<id del gasto>`): `{ acc, hide }` |
 | `sched` | Para el Worker: `{ warn, items: [{ n, e, d }], at }` = pagos que faltan (hasta 45 días). Lo reescribe la app solo si cambió (`syncSched`) |
 
@@ -173,9 +174,15 @@ la pareja (`money.js`, docs/GASTOS.md).
   (una tanqueada nueva sube la deuda de la tarjeta de ₡249.000 a ₡274.000; las de antes del saldo no), quitar uno y volver a
   contarlo, y apagar/prender (0 → 4 movimientos). Consola sin errores nuevos.
 
+## Probado (1.66.0, emulador)
+
+- Ahorros: crear uno con ₡440.000, sacar ₡60.000 (queda 380.000 y una línea en el historial), Deshacer (vuelve a 440.000),
+  no deja sacar más de lo que hay, y sale en Resumen con el total.
+
 ## Pendiente / ideas
 
-- Saldo por cuenta (cuánto hay en cada cuenta, transferencias entre cuentas).
+- Saldo por cuenta (cuánto hay en cada cuenta, transferencias entre cuentas). Por ahora el «te queda» de Resumen es solo
+  ingresos − gastos **anotados**: si no se anota todo, no coincide con el banco (al dueño le pasó en diciembre 2026).
 - Gráficos mes contra mes (como `money-charts.js`, pero con sus propios estilos).
 - Pago mínimo de la tarjeta, intereses del préstamo calculados con la tasa.
 - Importar el estado de cuenta o el aviso del banco (como el atajo de Gastos).

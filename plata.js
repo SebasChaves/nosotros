@@ -62,6 +62,7 @@ const movs = () => [...byPre('m-'), ...extMovs()];
 const loans = () => byPre('l-');
 const cards = () => byPre('c-');
 const fixes = () => byPre('f-');
+const savs = () => byPre('s-'); // ahorros (1.66.0); ojo: 'sched' no lleva guion, no entra aquí
 const hasData = () => ALL().some(x => x.id !== 'sched');
 const newId = p => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const sum = (a, f = m => m.amt) => a.reduce((s, m) => s + (Number(f(m)) || 0), 0);
@@ -266,6 +267,7 @@ function homeHTML() {
     <section class="mp-card"><div class="mp-ch"><b>Presupuesto de ${ymName(ym, false).toLowerCase()}</b><button class="mp-link" onclick="mpTab('ajustes')">Ajustar</button></div>
       ${budg.length ? budg.map(c => { const s = byCat[c.id] || 0, r = c.b - s; return `<div class="mp-bud"><div class="mp-row"><span>${c.e} ${esc(c.n)}</span><span class="${s > c.b ? 'neg' : 'mp-mut'}"><b class="${s > c.b ? 'neg' : ''}">${crc(s)}</b> / ${crc(c.b)}</span></div>${bar(s, c.b, s > c.b ? 'over' : s > c.b * .8 ? 'warn' : 'ok')}<small class="mp-mut">${r >= 0 ? `Te quedan ${crc(r)}` : `Te pasaste por ${crc(-r)}`}</small></div>`; }).join('')
         : '<p class="mp-empty sm">Ponle un tope al mes a tus categorías y aquí ves cuánto llevas. <button class="mp-link" onclick="mpIntro()">Usar la configuración guiada</button></p>'}</section>
+    ${savHTML()}
     ${loans().length || cards().length ? `<section class="mp-card mp-tap mp-owe" onclick="mpTab('deudas')"><div class="mp-ch"><b>Lo que debes</b><span class="mp-link">Deudas ›</span></div>
       <div class="mp-big md">${crc(ld + cd)}</div>
       <div class="mp-io"><div><span><i class="mp-dot" style="background:#8B5CF6"></i>Préstamos</span><b>${crc(ld)}</b></div><div><span><i class="mp-dot" style="background:#22D3EE"></i>Tarjetas</span><b>${crc(cd)}</b></div></div></section>` : ''}`;
@@ -386,6 +388,9 @@ function ajustesHTML() {
     <div class="mp-sec"><b>Cuentas</b><button class="mp-link" onclick="mpAcc()">＋ Agregar</button></div>
     <ul class="mp-list mp-card">${c.accs.map(x => `<li class="mp-li mp-tap" onclick="mpAcc('${x.id}')"><span class="mp-e">${esc(x.e)}</span><span class="mp-grow"><b>${esc(x.n)}</b><small>De dónde sale o a dónde entra la plata</small></span></li>`).join('')}</ul>
     <p class="mp-note">Las tarjetas de crédito se agregan en Deudas.</p>
+    <div class="mp-sec"><b>Ahorros</b><button class="mp-link" onclick="mpSav()">＋ Agregar</button></div>
+    ${savs().length ? `<ul class="mp-list mp-card">${savs().map(s => `<li class="mp-li mp-tap" onclick="mpSav('${s.id}')"><span class="mp-e">${esc(s.e || '🐷')}</span><span class="mp-grow"><b>${esc(s.n)}</b></span><span class="mp-amt pos">${crc(s.bal || 0)}</span></li>`).join('')}</ul>`
+      : '<p class="mp-empty sm">La plata que tienes guardada (ahorros, fondo de emergencia). Sale en Resumen.</p>'}
     <div class="mp-sec"><b>Gastos e ingresos fijos</b><button class="mp-link" onclick="mpFix()">＋ Agregar</button></div>
     ${F.length ? `<ul class="mp-list mp-card">${F.sort((a, b) => (a.day || 0) - (b.day || 0)).map(f => `<li class="mp-li mp-tap" onclick="mpFix('${f.id}')"><span class="mp-e">${esc(f.e || catOf(f.t, f.cat).e)}</span><span class="mp-grow"><b>${esc(f.n)}</b><small>${f.t === 'i' ? 'Ingreso' : 'Gasto'} · el ${f.day} de cada mes</small></span><span class="mp-amt ${f.t === 'i' ? 'pos' : ''}">${crc(f.amt || 0)}</span></li>`).join('')}</ul>`
       : '<p class="mp-empty sm">Salario, alquiler, internet, suscripciones… Salen cada mes en Pagos.</p>'}
@@ -605,6 +610,45 @@ function delDoc(id, label) {
 }
 const mpLoanDel = id => delDoc(id, 'Préstamo'), mpCardDel = id => delDoc(id, 'Tarjeta'), mpFixDel = id => delDoc(id, 'Fijo');
 
+/* ---------- Ahorros (1.66.0): s-… = { n, e, bal, log: [{ d, a, at }], at } ----------
+   Plata guardada aparte. Meter o sacar solo cambia el saldo (y queda en log); no es ingreso ni gasto del mes. */
+function savHTML() {
+  const L = savs(); if (!L.length) return '';
+  const tot = sum(L, s => s.bal || 0);
+  return `<section class="mp-card mp-sav"><div class="mp-ch"><b>Tus ahorros</b><button class="mp-link" onclick="mpSav()">＋ Agregar</button></div>
+    <div class="mp-big md pos">${count(tot)}</div>
+    ${L.length > 1 || L[0].n ? `<ul class="mp-list">${L.map(s => `<li class="mp-li mp-tap" onclick="mpSav('${s.id}')"><span class="mp-e">${esc(s.e || '🐷')}</span><span class="mp-grow"><b>${esc(s.n)}</b>${s.log?.length ? `<small>${s.log[s.log.length - 1].a >= 0 ? 'Metiste' : 'Sacaste'} ${crc(Math.abs(s.log[s.log.length - 1].a))} el ${dShort(s.log[s.log.length - 1].d)}</small>` : ''}</span><span class="mp-amt">${crc(s.bal || 0)}</span></li>`).join('')}</ul>` : ''}</section>`;
+}
+function mpSav(id) {
+  const s = id ? savs().find(x => x.id === id) : null;
+  draft = { kind: 'sav', id: s?.id || null };
+  openMp(`<div class="mp-sh"><b class="mp-shT">${s ? esc(s.n) : 'Nuevo ahorro'}</b>
+    ${s ? `<div class="mp-extbox"><span class="mp-mut">Tienes</span><b class="mp-mid pos">${crc(s.bal || 0)}</b></div>
+      <label class="mp-f"><span>Meter o sacar plata</span>${amtIn('mpSavAmt', null)}</label>
+      <div class="mp-row gap"><button class="mp-btn soft" onclick="mpSavMove(1)">＋ Meter</button><button class="mp-btn ghost" onclick="mpSavMove(-1)">− Sacar</button></div>
+      ${s.log?.length ? `<ul class="mp-list">${s.log.slice(-5).reverse().map(x => `<li class="mp-li"><span class="mp-grow"><b>${x.a >= 0 ? 'Metiste' : 'Sacaste'}</b><small>${dShort(x.d)}</small></span><span class="mp-amt ${x.a >= 0 ? 'pos' : 'neg'}">${x.a >= 0 ? '+' : '−'}${crc(Math.abs(x.a))}</span></li>`).join('')}</ul>` : ''}
+      <div class="mp-sec"><b>Editar</b></div>` : ''}
+    <div class="mp-row gap">${field('Emoji', `<input class="mp-in emo" id="mpE" maxlength="4" value="${esc(s?.e || '🐷')}">`)}${field('Nombre', `<input class="mp-in" id="mpN" maxlength="40" placeholder="Ej.: Fondo de emergencia" value="${esc(s?.n || '')}">`)}</div>
+    ${field(s ? 'Saldo (si lo quieres corregir)' : '¿Cuánto tienes guardado?', amtIn('mpSavBal', s ? s.bal : null))}
+    <p class="mp-note">Es plata aparte: meter o sacar no cuenta como ingreso ni gasto del mes.</p>
+    <button class="mp-btn" onclick="mpSavSave()">Guardar</button>${delBtn('mpSavDel', s?.id)}</div>`);
+}
+function mpSavSave() {
+  const d = draft; if (!d) return;
+  const id = d.id || newId('s'), old = savs().find(x => x.id === id), n = val('mpN').trim() || 'Ahorros', bal = num(val('mpSavBal'));
+  write(setDoc(privRef('plata', id), { n: n.slice(0, 40), e: val('mpE').trim() || '🐷', bal, log: old?.log || [], at: old?.at || Date.now() }));
+  mpClose(); mpToast(old ? 'Guardado' : `Ahorro agregado: ${crc(bal)}`);
+}
+function mpSavMove(sign) {
+  const d = draft, s = d && savs().find(x => x.id === d.id); if (!s) return;
+  const a = num(val('mpSavAmt')); if (!a) return mpToast('Escribe el monto');
+  if (sign < 0 && a > (s.bal || 0)) return mpToast(`Solo tienes ${crc(s.bal || 0)}`);
+  const log = [...(s.log || []), { d: todayKey(), a: sign * a, at: Date.now() }].slice(-60), before = { bal: s.bal || 0, log: s.log || [] };
+  write(setDoc(privRef('plata', s.id), { bal: (s.bal || 0) + sign * a, log }, { merge: true }));
+  mpClose(); mpToast(`${sign > 0 ? 'Metiste' : 'Sacaste'} ${crc(a)}`, () => write(setDoc(privRef('plata', s.id), before, { merge: true })));
+}
+const mpSavDel = id => delDoc(id, 'Ahorro');
+
 /* ---------- Categorías y cuentas ---------- */
 const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('plata', 'cfg'), { cats: c.cats, incs: c.incs, accs: c.accs, warn: c.warn, car: c.car, carAcc: c.carAcc, ...patch, at: Date.now() }, { merge: true })); };
 function mpCat(id, t) {
@@ -715,6 +759,6 @@ async function plataShare(onv) {
 
 expose({ mpTab, mpBack, mpClose, mpUndo, mpAdd, mpEdit, mpT, mpPick, mpSave, mpDel, mpPay, mpPaySave, mpSetAmt, mpFmt, mpLoan, mpLoanSave, mpLoanDel,
   mpCard, mpCardSave, mpCardDel, mpFix, mpFixT, mpFixSave, mpFixDel, mpCat, mpCatSave, mpCatDel, mpAcc, mpAccSave, mpAccDel, mpWarn, mpMovYm, mpPagosYm, mpMovF,
-  openPlata, plataShare, plataSub, mpColor, mpIntro, mpExtAcc, mpExtHide, mpExtRestore, mpCarOn, mpCarAcc });
+  openPlata, plataShare, plataSub, mpColor, mpIntro, mpExtAcc, mpExtHide, mpExtRestore, mpCarOn, mpCarAcc, mpSav, mpSavSave, mpSavMove, mpSavDel });
 // Para la configuración guiada (plata-intro.js)
 export { crc, grp, num, newId, nextFrom, cardCut, mpToast, loans, cards, fixes };
