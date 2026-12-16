@@ -30,7 +30,8 @@ la pareja (`money.js`, docs/GASTOS.md).
 - **No sale** en Inicio, la tarjeta «Hoy» (home.js filtra `sec === 's-plata'`), Calendario, Buscador (solo el nombre de la
   sección, para quien la ve), Liga, Resumen del año, logros ni estadísticas de lo que hacen (las colecciones privadas no
   se anotan en Acciones).
-- Sí sale: el mosaico de Más (con su subtítulo «Diciembre: te quedan ₡…») y **una fila en la campana** cuando un pago se
+- Sí sale: el mosaico de Más (con su subtítulo «Puedes gastar ₡…», o «Diciembre: te quedan ₡…» si ninguna cuenta tiene
+  saldo) y **una fila en la campana** cuando un pago se
   acerca (`plataAlerts`, aprobado por el dueño). El aviso al teléfono no lleva montos.
 - **Bitácoras:** la raíz de la mini-app lleva `data-nolog`; `tracking.js` anota de sus toques solo el nombre de la función
   (`mpPay()`), nunca montos ni textos. El tiempo en la pantalla sí se cuenta (`plata` en Estadísticas). Está en el aviso de
@@ -100,12 +101,12 @@ la pareja (`money.js`, docs/GASTOS.md).
 
 | id | Qué es |
 |---|---|
-| `cfg` | `{ cats: [{id,e,n,b}], incs: [{id,e,n}], accs: [{id,e,n}], warn, avgInc?, setupAt? }` — categorías de gasto (b = tope del mes), de ingreso, cuentas y días de aviso. Si no existe, valen las de fábrica (`CATS0`, `INCS0`, `ACCS0`, 3 días) |
+| `cfg` | `{ cats: [{id,e,n,b}], incs: [{id,e,n}], accs: [{id,e,n,bal?,balTs?}], warn, car, carAcc?, avgInc?, setupAt? }` — categorías de gasto (b = tope del mes), de ingreso, cuentas (con saldo opcional, 1.68.0) y días de aviso. Si no existe, valen las de fábrica (`CATS0`, `INCS0`, `ACCS0`, 3 días) |
 | `m-…` | Movimiento `{ t, amt, cat, acc, date, note, pay?, abono?, at, editedAt? }`. `t`: `g` gasto, `i` ingreso, `p` pago de tarjeta. `acc`: id de una cuenta de `cfg.accs` o de una tarjeta (`c-…`). `pay = { k: 'l'|'c'|'f', id, per: 'AAAA-MM' }` si salió de «Pagar» |
 | `l-…` | Préstamo `{ n, e, bal, orig, cuota, abono, day, from, at }`. `bal` = saldo hoy; `abono` = lo que baja el saldo cada cuota (sin intereses ni seguros; vacío = la cuota) |
 | `c-…` | Tarjeta `{ n, e, cut, due, limit, color, bal0, cyc0, cutAt, balTs, from, at }` (`color` = clave de `GRADS`) |
 | `f-…` | Fijo `{ t: 'g'|'i', n, e, amt, day, cat, acc, from, at }` (salario, alquiler, internet…) |
-| `s-…` | Ahorro (1.66.0) `{ n, e, bal, log: [{ d, a, at }], at }`: plata guardada aparte. «Meter»/«Sacar» cambian `bal` y dejan una línea en `log` (últimas 60); **no** cuentan como ingreso ni gasto del mes. Sale en Resumen («Tus ahorros», con el total) y en Ajustes → Ahorros. Ojo: `sched` empieza con «s» pero sin guion, `savs()` filtra por `s-` |
+| `s-…` | Ahorro (1.66.0) `{ n, e, bal, acc?, log: [{ d, a, at }], at }`: plata apartada. «Meter»/«Sacar» cambian `bal` y dejan una línea en `log` (últimas 60); **no** cuentan como ingreso ni gasto del mes ni en «Puedes gastar». `acc` (1.68.0) = cuenta donde vive (como los «sobres» del BCR): meter resta de esa cuenta y sacar le devuelve. Sale en Resumen («Tus ahorros», con el total) y en Ajustes → Ahorros. Ojo: `sched` empieza con «s» pero sin guion, `savs()` filtra por `s-` |
 | `x-…` | Ajuste de un gasto del Carro de Futari (`x-<id del gasto>`): `{ acc, hide }` |
 | `sched` | Para el Worker: `{ warn, items: [{ n, e, d }], at }` = pagos que faltan (hasta 45 días). Lo reescribe la app solo si cambió (`syncSched`) |
 
@@ -117,6 +118,19 @@ la pareja (`money.js`, docs/GASTOS.md).
   con tarjeta ya cuentan el día de la compra; si no, se contarían dos veces. Se muestran aparte.
 - «Te quedarían»: lo de arriba + ingresos fijos por recibir − préstamos y gastos fijos por pagar de este mes. Las tarjetas
   no se restan (sus compras ya están en los gastos).
+- **«Puedes gastar» (1.68.0, lo pidió el dueño):** el número grande de Resumen, en cuanto alguna cuenta tiene saldo
+  (`spendHero`). Antes el «te queda» del mes (ingresos − gastos) parecía plata disponible aunque fuera el ahorro. Ahora es
+  saldo de las cuentas + **crédito libre** de las tarjetas con límite (`limit − deuda`, nunca negativo; el dueño pidió que
+  sume), con una fila por cada una para ver cuánto se puede pasar por SINPE y cuánto solo con tarjeta («lo que uses lo pagas
+  el …» = pago del corte que sigue). Los ahorros salen en una fila con candado, «No lo cuento para gastar». Debajo, lo
+  que entró y se gastó en el mes, y «Si pagas lo que falta… podrías gastar» (Puedes gastar + ingresos fijos por recibir −
+  préstamos y fijos por pagar). Sin saldo en ninguna cuenta sigue el resumen de antes con un botón para ponerlo.
+- **Saldo de una cuenta** (`accBal`): `bal` (lo que tenía libre al ponerlo, `balTs`) + ingresos a esa cuenta − gastos y pagos
+  de tarjeta con esa cuenta (movimientos con `at > balTs`, también los del Carro por `createdAt`) − lo metido + lo sacado de
+  los ahorros con esa `acc` (líneas de `log` con `at > balTs`). Se pone o ajusta en la hoja de la cuenta (tocar la fila en
+  Resumen o Ajustes → Cuentas): «lo que dice el banco como disponible, sin lo de los sobres». Si se guarda sin cambiar el
+  número no se reinicia `balTs`. Vacío = sin saldo (no cuenta). Pagar la tarjeta con la cuenta baja la cuenta y sube el
+  crédito libre: «Puedes gastar» no cambia.
 - **Préstamo:** «Pagar» crea un gasto (categoría Préstamos) con `pay` y `abono`, y baja `bal` en el mismo lote. Borrar ese
   movimiento (o Deshacer) devuelve el `abono` al saldo. Faltan `ceil(bal / abono)` cuotas; si se termina, «🎉 ¡Terminaste…!»
   y pasa a «Pagados».
@@ -179,10 +193,18 @@ la pareja (`money.js`, docs/GASTOS.md).
 - Ahorros: crear uno con ₡440.000, sacar ₡60.000 (queda 380.000 y una línea en el historial), Deshacer (vuelve a 440.000),
   no deja sacar más de lo que hay, y sale en Resumen con el total.
 
+## Probado (1.68.0, emulador, 390×844)
+
+- Cuenta con ₡30.000, tarjeta de ₡250.000 debiendo ₡249.000 y Fondo de ₡440.000 en esa cuenta: Puedes gastar ₡31.000
+  (₡30.000 + ₡1.000), el Fondo en la fila con candado. Gasto con débito de ₡5.000 → ₡26.000; meter ₡10.000 al Fondo →
+  cuenta ₡15.000 y Fondo ₡450.000 («salió de Débito»); sacar ₡4.000 y Deshacer; compra de ₡800 con tarjeta → crédito
+  ₡200; guardar la cuenta sin cambiar el número no la mueve; ajustar a ₡20.000; se puede escribir saldo 0. El subtítulo de
+  Más dice «Puedes gastar ₡…». Consola sin errores nuevos.
+- Ojo: Futari tiene una clase global `.lock` (fija a pantalla completa); por eso las filas usan `.mp-lk` y `.mp-cr`.
+
 ## Pendiente / ideas
 
-- Saldo por cuenta (cuánto hay en cada cuenta, transferencias entre cuentas). Por ahora el «te queda» de Resumen es solo
-  ingresos − gastos **anotados**: si no se anota todo, no coincide con el banco (al dueño le pasó en diciembre 2026).
+- Transferencias entre cuentas (por ahora: ajustar el saldo de cada una).
 - Gráficos mes contra mes (como `money-charts.js`, pero con sus propios estilos).
 - Pago mínimo de la tarjeta, intereses del préstamo calculados con la tasa.
 - Importar el estado de cuenta o el aviso del banco (como el atajo de Gastos).
