@@ -411,7 +411,7 @@ function cardCard(c) {
       ${c.limit ? `<div class="mp-cc-use"><i style="width:${Math.min(100, Math.round(use / c.limit * 100))}%"></i></div>` : ''}</button>
     <div class="mp-facts"><span><small>Del corte (${dShort(st.cutK)})</small><b>${crc(st.stmt)}</b></span><span><small>Pagar antes del</small><b>${dShort(st.payK)}</b></span><span><small>En este ciclo</small><b>${crc(st.cycle)}</b></span></div>
     <small class="mp-mut">Próximo corte: ${dShort(st.nextCut)} (${whenTxt(daysTo(st.nextCut))}). Lo que compres hasta ahí se paga el ${dShort(Number(c.due) > Number(c.cut) ? dueIn(st.nextCut.slice(0, 7), c.due) : dueIn(addYm(st.nextCut.slice(0, 7), 1), c.due))}.</small>
-    <div class="mp-row gap">${st.stmt > 0 ? `<button class="mp-btn" onclick="mpPay('c','${c.id}','${st.payK.slice(0, 7)}')">Pagar ${crc(st.stmt)}</button>` : `<span class="mp-ok">✓ Nada pendiente del corte</span>`}
+    <div class="mp-row gap">${st.stmt > 0 ? `<button class="mp-btn" onclick="mpPay('c','${c.id}','${st.payK.slice(0, 7)}')">Pagar ${crc(st.stmt)}</button>` : `<span class="mp-ok">✓ El último estado de cuenta ya está pagado${st.cycle > 0 ? ` · ${crc(st.cycle)} se cobran el ${dShort(st.nextCut)}` : ''}</span>`}
       <button class="mp-chip" onclick="mpMovF('acc:${c.id}');mpTab('movs')">Movimientos</button></div></section>`;
 }
 

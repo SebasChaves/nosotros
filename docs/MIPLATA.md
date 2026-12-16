@@ -65,6 +65,8 @@ la pareja (`money.js`, docs/GASTOS.md).
   (`navigator.standalone` / `display-mode: standalone`) salta a `./?open=miplata`, que abre Mi plata en **Resumen**
   (`OPEN.miplata` de push.js; `?open=plata` de los avisos sigue abriendo Pagos).
 - Enlace para el dueño: https://sebaschaves.github.io/nosotros/plata.html (no sale en ningún menú de Futari; `noindex`).
+- El ícono se llama **«Billetera»** (1.70.0, lo eligió el dueño: no dice de qué es si alguien ve la pantalla). Dentro de
+  Futari la sección sigue siendo «💼 Mi plata». Un ícono ya agregado no cambia de nombre solo: se borra y se vuelve a agregar.
 - En iPhone cada ícono de la pantalla de inicio guarda su sesión aparte: la primera vez puede pedir entrar con correo y
   contraseña. No se usó un atajo del manifest de Futari (`shortcuts`) porque el iPhone no los muestra y en Android los
   vería también la pareja.
@@ -148,7 +150,8 @@ la pareja (`money.js`, docs/GASTOS.md).
   y pasa a «Pagados».
 - **Tarjeta** (`cardState`): `cutK` = último corte (≤ hoy); deuda = `bal0 + cyc0` + compras con la tarjeta después de `balTs`
   − pagos después de `balTs`; ciclo = `cyc0` (si sigue el mismo corte que `cutAt`) + compras con fecha después de `cutK`;
-  **del corte** (`stmt`) = deuda − ciclo; fecha de pago `payK` = el día `due` del mes del corte si `due > cut`, si no el del
+  **del corte** (`stmt`) = deuda − ciclo (en 0, Deudas dice «✓ El último estado de cuenta ya está pagado · ₡… se cobran el
+  <próximo corte>», 1.70.0; antes «Nada pendiente del corte», que confundía con lo del ciclo); fecha de pago `payK` = el día `due` del mes del corte si `due > cut`, si no el del
   mes siguiente. Al editar la tarjeta y cambiar «lo que debes del último corte» o «lo gastado desde el corte», se vuelve a
   empezar desde ese momento (`balTs`, `cutAt`).
 - **Pagos de un mes** (`itemsFor(ym)`): préstamos con saldo (o pagados ese mes), fijos, y la tarjeta cuyo `payK` cae en ese

@@ -1,6 +1,6 @@
 {
-  "name": "Mi plata",
-  "short_name": "Mi plata",
+  "name": "Billetera",
+  "short_name": "Billetera",
   "start_url": "./plata.html",
   "scope": "./",
   "display": "standalone",

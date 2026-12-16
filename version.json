@@ -1,7 +1,8 @@
 {
-  "version": "1.69.0",
+  "version": "1.70.0",
   "notes": ["🔧 Mejoras y arreglos."],
   "history": [
+    { "version": "1.70.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.69.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.68.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.67.0", "notes": ["🧾 Viajes: en la pestaña 💸 de cada viaje pueden repartir el presupuesto (hospedaje, comida, transporte, paseos…) y ver cuánto les falta por repartir o si se pasan."] },

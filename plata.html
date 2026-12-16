@@ -2,19 +2,19 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<!-- 💼 Ícono propio de Mi plata para la pantalla de inicio del iPhone (1.69.0, ver docs/MIPLATA.md).
+<!-- 💼 Ícono propio de Mi plata («Billetera», 1.70.0) para la pantalla de inicio del iPhone (1.69.0, ver docs/MIPLATA.md).
      Abierta desde el ícono (pantalla completa) salta a Futari con ?open=miplata (Mi plata en Resumen).
      En Safari muestra cómo agregarla a la pantalla de inicio. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mi plata">
+<meta name="apple-mobile-web-app-title" content="Billetera">
 <meta name="theme-color" content="#06070B">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="plata.webmanifest">
 <link rel="apple-touch-icon" href="icon-plata-180.png">
 <link rel="icon" href="icon-plata-180.png">
-<title>Mi plata</title>
+<title>Billetera</title>
 <script>
   if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.replace('./?open=miplata');
 </script>
@@ -39,14 +39,14 @@
 </head>
 <body>
   <img src="icon-plata-180.png" alt="">
-  <h1>Mi plata</h1>
+  <h1>Billetera</h1>
   <p>Ponla en tu pantalla de inicio y entra directo, sin pasar por Futari.</p>
   <ol>
     <li><span>Toca <b>Compartir</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> abajo en Safari.</span></li>
     <li><span>Baja y elige <b>Agregar a inicio</b>.</span></li>
-    <li><span>Deja el nombre «Mi plata» y toca <b>Agregar</b>.</span></li>
+    <li><span>Deja el nombre «Billetera» y toca <b>Agregar</b>.</span></li>
   </ol>
-  <a class="btn" href="./?open=miplata">Abrir Mi plata ahora</a>
+  <a class="btn" href="./?open=miplata">Abrir ahora</a>
   <small>La primera vez que abras el ícono, el iPhone puede pedirte entrar con tu correo y contraseña (cada ícono guarda su sesión aparte).</small>
 </body>
 </html>
