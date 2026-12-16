@@ -465,7 +465,7 @@ export const screenHooks = []; // se llaman con el id de cada pantalla que se ab
 // [pantalla, ícono del sprite, nombre]: todas las secciones que pueden ir en la barra o en Más
 export const SECTIONS = [['s-decide', 'dice', '¿Qué hacemos?'], ['s-moments', 'photo', 'Momentos'], ['s-love', 'gift', 'Detalles'], ['s-diary', 'book', 'Diario de los dos'], ['s-liga', 'trophy', 'Liga del mes'], ['s-mejengas', 'ball', 'Mejengas'], ['s-advent', 'tree', 'Calendario de adviento'],
   ['s-cravings', 'crave', 'Antojos'], ['s-grocery', 'cart', 'Súper'], ['s-money', 'wallet', 'Gastos'], ['s-car', 'car', 'Carro'],['s-trips', 'plane', 'Viajes'],
-  ['s-places', 'fork', 'Restaurantes'], ['s-shows', 'film', 'Pelis y series'], ['s-cal', 'cal', 'Calendario'], ['s-vac', 'beach', 'Vacaciones'],
+  ['s-places', 'fork', 'Restaurantes'], ['s-shows', 'film', 'Pelis y series'], ['s-cal', 'cal', 'Calendario'], ['s-vac', 'beach', 'Vacaciones'], ['s-plata', 'bank', 'Mi plata'],
   ['s-reminders', 'bell', 'Recordatorios'], ['s-recipes', 'pot', 'Recetas'], ['s-map', 'map', 'Nuestro mapa'],
   ['s-music', 'music', 'Su playlist'], ['s-pet', 'paw', 'Su mascota'], ['s-badges', 'medal', 'Logros'], ['s-game', 'flame', 'Juego de retos'],
   ['s-us', 'heart', 'Gustos y regalos'], ['s-quiz', 'brain', '¿Cuánto me conoces?'], ['s-bucket', 'list', 'Bucket list'],
@@ -633,7 +633,7 @@ export const write = p => p.catch(err => {
 /* ================= Estado ================= */
 export const COLLECTIONS = ['bucket', 'ideas', 'notes', 'coupons', 'dates', 'moments', 'lists', 'answers',
   'moods', 'challenges', 'groceries', 'expenses', 'places', 'trips', 'quiz', 'profiles', 'shows', 'events', 'cards', 'games', 'thinks', 'daily', 'pins', 'recipes', 'recipefav', 'menu', 'songs', 'reminders', 'snaps', 'push', 'activity', 'pet', 'guess', 'cravings', 'arrows', 'bus', 'money', 'cooked', 'dreams', 'vacations', 'fruta', 'advent', 'sorpresa', 'diary', 'liga', 'mejengas', 'myqs', 'car'];
-export const PRIVATE = ['gifts', 'regalitos'];
+export const PRIVATE = ['gifts', 'regalitos', 'plata']; // plata = Mi plata (plata.js), finanzas personales de cada uno
 // Momento sorpresa (sorpresa.js): minuto del día (desde las 00:00) en que toca, entre las 10:00 y las 20:59. Sale de la
 // fecha, así que los dos teléfonos y el Worker (misma función en notificaciones/worker.js) lo saben sin guardarlo.
 // 1.31.0: puede haber 1 a 3 al día (Administración → Juegos). Con n > 1 el día (10:00–21:00) se parte en n tramos

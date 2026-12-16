@@ -28,6 +28,7 @@ import { diaryAlerts } from './diary.js';
 import { mejengaAlerts } from './mejengas.js';
 import { petAlerts } from './pet.js';
 import { carAlerts } from './car.js';
+import { plataAlerts } from './plata.js';
 
 const later = f => setTimeout(f, 320); // después de cambiar de pantalla
 
@@ -111,6 +112,9 @@ export function alertItems() {
 
   // Carro: vencimientos y cuota del préstamo (solo al dueño del carro)
   for (const a of carAlerts()) add(a.key, 's-car', a.e, a.text, a.short, a.run);
+
+  // Mi plata: pagos que se acercan (solo quien la tiene; no salen en «Hoy» de Inicio, ver home.js)
+  for (const a of plataAlerts()) add(a.key, 's-plata', a.e, a.text, a.short, a.run);
   return out;
 }
 

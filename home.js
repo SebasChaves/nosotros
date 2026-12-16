@@ -77,7 +77,7 @@ function todayCard(forHub = false) {
   // tienen su propia tarjeta arriba. Después, lo informativo del día.
   // En «Para hoy» no se repiten los avisos que ya son filas propias (pregunta, ¿Qué respondería?, foto, adviento, historias)
   const HUB_KEYS = ['question', 'guess', 'daily', 'advent', 'snaps'];
-  const rows = alertItems().filter(a => !a.key.startsWith('urg-') && !(forHub && HUB_KEYS.some(k => a.key === k || a.key.startsWith(k + '-')))).map(a => alertRow(a));
+  const rows = alertItems().filter(a => !a.key.startsWith('urg-') && a.sec !== 's-plata' && !(forHub && HUB_KEYS.some(k => a.key === k || a.key.startsWith(k + '-')))).map(a => alertRow(a));
   const row = (e, text, action) => rows.push(`<button class="result-row" onclick="${action}"><span class="e">${e}</span><span class="grow">${text}</span>${icon('send')}</button>`);
   const vac = myVacationRow(); if (vac) row(...vac);
   // Lo del carro ya sale arriba como aviso (carAlerts), no se repite

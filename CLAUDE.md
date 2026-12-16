@@ -23,6 +23,7 @@ Lee estos documentos antes de cambiar algo:
 | [docs/FLECHAS.md](docs/FLECHAS.md) | Juego Flechas (sorpresa del dueño): modos, regalo, generador, figuras 3D |
 | [docs/FRUTA.md](docs/FRUTA.md) | Juego Pura fruta (combinar 3): motor, niveles, especiales, datos y calibración |
 | [docs/PARADA.md](docs/PARADA.md) | Juego La parada (sorpresa del dueño, todavía sin regalar) |
+| [docs/MIPLATA.md](docs/MIPLATA.md) | 💼 Mi plata: mini-app de finanzas personales del dueño (aparte de Gastos, con estilos y datos propios en `private/<uid>/plata`), préstamos, tarjetas, pagos y avisos |
 | [docs/VACACIONES.md](docs/VACACIONES.md) | Vacaciones del trabajo: saldo, acreditación, solicitudes, feriados; solo el dueño la ve hasta compartirla en Administración |
 | [docs/ADVIENTO.md](docs/ADVIENTO.md) | Calendario de adviento (15 nov – 31 dic): casillas, llenarle casillas a la pareja, datos y avisos |
 | [docs/PENDIENTES.md](docs/PENDIENTES.md) | Cosas pospuestas, ideas, servicios externos y trampas conocidas (iPhone/Android) |
@@ -40,6 +41,12 @@ Los juegos sorpresa comparten `gifts.js` (regalo envuelto, `gates`). Ver [docs/P
 
 **Vacaciones** (1.16.0) por ahora **solo la ve el dueño**: no la menciones en las notas de `version.json` hasta que se
 comparta (Administración → Pruebas). Su paso de la guía ya filtra por `gate`. Ver [docs/VACACIONES.md](docs/VACACIONES.md).
+
+**💼 Mi plata** (1.63.0, `plata.js` + `plata.css`) es una **app aparte** dentro de Futari para las finanzas personales del
+dueño: **solo él la ve** (se le puede dar a la pareja en Administración → Pruebas, cada uno con sus datos) y sus datos son
+privados (`private/<uid>/plata`). No la menciones en `version.json` ni en la guía, no la conectes con Inicio, «Hoy»,
+Calendario, Buscador ni Gastos, y **no le apliques el look de Futari ni de Scrapbook**: tiene sus propios estilos (`.mp-`).
+Ver [docs/MIPLATA.md](docs/MIPLATA.md).
 
 **Diseño «Scrapbook»** (1.35.0, Ajustes → Tu estilo → Diseño): el que eligió la pareja; cambia **toda la app**, con modo
 claro y oscuro, y es para los dos. «El de siempre» sigue siendo el predeterminado y no se quita. **Pantallas nuevas:

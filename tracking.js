@@ -129,6 +129,8 @@ logHooks.trail = addStep;
 const CLICKABLE = 'button, [onclick], a[href], [role=button], .chip, label, input[type=checkbox], select, summary';
 const tapName = el => {
   const oc = el.getAttribute?.('onclick');
+  // Mi plata (plata.js, data-nolog): solo el nombre de la función, nunca montos ni textos de botones
+  if (el.closest?.('[data-nolog]')) return oc ? oc.replace(/\(.*$/s, '()').slice(0, 40) : '«Mi plata»';
   if (oc) return oc;
   const l = el.getAttribute?.('aria-label') || (el.matches('input, select') ? `${el.tagName.toLowerCase()} ${el.id || el.name || ''}` : el.textContent);
   return `«${String(l || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 40)}»`;

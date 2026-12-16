@@ -20,7 +20,8 @@
 
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
-const WORKER_VERSION = 25; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+// v26: Mi plata (plata.js): 9:00 aviso de pagos personales que se acercan, leyendo private/<uid>/plata/sched.
+const WORKER_VERSION = 26; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -649,6 +650,21 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
         add(u, 'advent', { title: `🎀 Prepara el regalito de mañana`, body: `${r.emoji || '🎁'} ${r.text}: envuélvelo, escóndelo y pon la pista`, url: './?open=advent', tag: `rg-wrap-${tmKey}` });
       const t = shared[`advent/g-${yr}-${other}-${dd}`]?.teaser;
       if (hour === 19 && t) add(u, 'advent', { title: `🔮 Pista de ${nameFor(u, other)} para mañana`, body: `«${t}»`, url: './?open=advent', tag: `rg-teaser-${tmKey}` });
+    }
+  }
+
+  // 3f. Mi plata (plata.js, v26): a las 9:00, a quien tenga pagos sin hacer que vencen hoy, mañana o en «warn» días
+  //   (lo que eligió en Mi plata → Ajustes → Avisos). La app mantiene al día private/<uid>/plata/sched = { warn, items: [{ n, e, d }] }
+  //   (solo los pagos que faltan). El aviso no lleva montos. Lee 2 docs.
+  if (onTheHour && hour === 9) {
+    const sch = await db.getRoot(members.map(u => `private/${u}/plata/sched`));
+    const inDays = d => Math.round((Date.parse(d + 'T12:00Z') - Date.parse(today + 'T12:00Z')) / 864e5);
+    for (const u of members) {
+      const s = sch[`private/${u}/plata/sched`], w = Number(s?.warn ?? 3);
+      const due = (s?.items || []).filter(i => i?.d && [0, 1, w].includes(inDays(i.d)));
+      if (!due.length) continue;
+      const when = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
+      add(u, 'plata', { title: due.length === 1 ? '💼 Se acerca un pago' : `💼 Se acercan ${due.length} pagos`, body: due.map(i => `${i.e || '💳'} ${i.n} ${when(inDays(i.d))}`).join(' · '), url: './?open=plata', tag: `plata-${today}` });
     }
   }
 

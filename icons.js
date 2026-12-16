@@ -46,6 +46,7 @@ export const PICONS = {
   chat: [['m', 'M4 5h16a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'], ['d', 'M8.5 11h.01M12 11h.01M15.5 11h.01']],
   star: [['m', STAR(12, 12.6, 2.1)]],
   // 1.26.2: para los títulos de las tarjetas y las filas de avisos
+  bank: [['m', 'M3.5 9.5 12 4l8.5 5.5Z'], ['m', 'M5.5 18h13v2.5h-13Z'], ['d', 'M7 11v5.5M10.3 11v5.5M13.7 11v5.5M17 11v5.5'], ['a', H(12, 7.1, .8)]], // Mi plata
   chart: [['m', 'M4 20v-9h4v9ZM10 20V5.5h4V20ZM16 20v-7h4v7Z'], ['d', 'M3 20.5h18']],
   bag: [['m', 'M5 9a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19Z'], ['d', 'M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6M5 11.5h14'], ['a', 'M9 14h6v3.2H9Z']],
   piggy: [['m', 'M5 11.5C5 8 8 6 12 6s7 2 7 5.5c0 2-1 3.3-2 4.2V19h-2.5v-2h-5v2H7v-3.3c-1-.9-2-2.2-2-4.2Z'], ['d', 'M10 8.8h4M15.6 10.6h.01'], ['a', C(19.6, 12.2, 1.3)]],
@@ -83,7 +84,7 @@ export const PICONS = {
 
 // Color de cada sección (estilo «App», 1.26.1): el cuadrito de Más y el icono activo de la barra
 const COLOR = { heart: '#FF5C8A', dice: '#9B6BF2', photo: '#3CA3F5', gift: '#FF8A3D', grid: '#2EB872', tree: '#2EB872', book: '#9B6BF2', trophy: '#F2A900',
-  ball: '#3CA3F5', crave: '#FF5C8A', cart: '#22B5A8', wallet: '#FF8A3D', plane: '#3CA3F5', fork: '#FF6F61', film: '#9B6BF2', cal: '#FF5C8A', beach: '#22B5A8',
+  ball: '#3CA3F5', crave: '#FF5C8A', cart: '#22B5A8', wallet: '#FF8A3D', bank: '#1D6AE5', plane: '#3CA3F5', fork: '#FF6F61', film: '#9B6BF2', cal: '#FF5C8A', beach: '#22B5A8',
   bell: '#F2A900', pot: '#FF8A3D', map: '#2EB872', music: '#E2559F', paw: '#FF8A3D', medal: '#F2A900', flame: '#FF6F61', user: '#E2559F', brain: '#9B6BF2',
   list: '#22B5A8', spark: '#F2A900', arrow: '#3CA3F5', bus: '#F2A900', fruit: '#2EB872', admin: '#7A869A', coin: '#F2A900', toque: '#FF5C8A', letter: '#FF5C8A',
   chat: '#3CA3F5', star: '#F2A900', chart: '#3CA3F5', bag: '#FF8A3D', piggy: '#FF5C8A', crystal: '#9B6BF2', bulb: '#F2A900', food: '#FF8A3D', house: '#2EB872',

@@ -26,7 +26,7 @@ export const sectionIcon = id => SECTIONS.find(([k]) => k === id)?.[1] || 'grid'
 export const MORE_GROUPS = [
   ['nosotros', '💞', 'Nosotros', ['s-love', 's-diary', 's-us', 's-quiz', 's-bucket', 's-badges', 's-summary']],
   ['planes', '📅', 'Planes', ['s-decide', 's-cal', 's-reminders', 's-trips', 's-places', 's-shows', 's-advent']],
-  ['dia', '🏠', 'Día a día', ['s-money', 's-grocery', 's-car', 's-recipes', 's-cravings', 's-vac']],
+  ['dia', '🏠', 'Día a día', ['s-money', 's-plata', 's-grocery', 's-car', 's-recipes', 's-cravings', 's-vac']],
   ['recuerdos', '📸', 'Recuerdos', ['s-moments', 's-map', 's-music']],
   ['juegos', '🎮', 'Juegos y retos', ['s-game', 's-arrows', 's-fruta', 's-bus', 's-pet', 's-liga', 's-mejengas']],
   ['otras', '🧩', 'Otras', []],
@@ -43,7 +43,7 @@ const WORDS = {
   's-car': 'carro auto gasolina tanqueada marchamo rtv riteve seguro licencia prestamo taller aceite',
   's-trips': 'viajes vacaciones hotel airbnb maleta itinerario por conocer', 's-places': 'restaurantes comer comida lugares cafe',
   's-shows': 'peliculas pelis series netflix ver', 's-cal': 'calendario fechas cumpleaños aniversario eventos planes agenda',
-  's-vac': 'vacaciones trabajo dias libres feriados solicitud', 's-reminders': 'recordatorios pendientes alarma tareas',
+  's-vac': 'vacaciones trabajo dias libres feriados solicitud', 's-plata': 'mi plata finanzas personales mis gastos salario ingresos tarjetas tarjeta credito prestamos deudas cuotas presupuesto', 's-reminders': 'recordatorios pendientes alarma tareas',
   's-recipes': 'recetas cocinar comida menu semanal ingredientes', 's-map': 'mapa lugares pines paises',
   's-music': 'musica canciones playlist spotify', 's-pet': 'mascota huevo tienda monedas', 's-badges': 'logros medallas',
   's-game': 'juego retos verdad o reto atrevido cartas', 's-us': 'gustos regalos tallas ideas de regalo',

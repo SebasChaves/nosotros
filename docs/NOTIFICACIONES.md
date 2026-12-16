@@ -150,6 +150,14 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
 - `BACKUP_COLS` suma `car`. **Hay que pegarlo en Cloudflare**; mientras tanto el módulo funciona y avisa dentro de la app
   (campana), pero no llega el aviso al teléfono y el carro no entra al respaldo de cada noche. Ver docs/CARRO.md.
 
+### Mi plata (v26, app 1.63.0)
+
+- A las 9:00 lee `private/<uid>/plata/sched` de cada uno (2 lecturas al día) y avisa, tipo `plata`, `?open=plata`, etiqueta
+  `plata-<día>`, los pagos personales que faltan y vencen hoy, mañana o en `warn` días (lo que eligió en Mi plata → Ajustes).
+  El aviso **no lleva montos**. `sched` lo mantiene la app (`syncSched` en plata.js).
+- Probado con `runSchedule(..., { dryRun: true })` contra el emulador. **Hay que pegarlo en Cloudflare**; mientras tanto solo
+  avisa la campana de la app. Ver docs/MIPLATA.md.
+
 ### Capítulo nuevo de una serie (v24, app 1.53.0)
 
 - A las 18:00 consulta `shows` con `nextEp == hoy` (1 consulta al día) y a los dos les manda «📺 Hoy sale capítulo de «X»»

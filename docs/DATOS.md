@@ -12,6 +12,7 @@ couples/nosotros                     doc de la pareja (S.settings)
 couples/nosotros/<colección>/<id>    todo lo compartido (una colección por sección, ver tabla)
 private/<uid>/gifts/<id>             ideas de regalo: solo las ve su dueño
 private/<uid>/regalitos/r-<año>-<dd> regalitos del adviento que planea cada uno (1.17.0, ver docs/ADVIENTO.md)
+private/<uid>/plata/<id>             💼 Mi plata (1.63.0): finanzas personales de cada uno (cfg, m-, l-, c-, f-, sched; ver docs/MIPLATA.md)
 adminlogs/nosotros/<colección>/<id>  registros de Administración (1.12.1): los dos escriben, solo el dueño lee y borra
 ```
 
