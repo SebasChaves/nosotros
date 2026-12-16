@@ -18,7 +18,7 @@ export const monthName = k => parseDate(k + '-01').toLocaleDateString('es', { mo
 const people = () => [uid(), partnerUid()].filter(Boolean);
 
 // Puntos del mes: { pts: {uid: n}, rows: [{ day, who, why, n }] }
-export function ligaScores(month = ym()) {
+export function ligaScores(month = ym(), raw = false) {
   const ids = people(), pts = Object.fromEntries(ids.map(u => [u, 0])), rows = [];
   const give = (day, who, n, why) => { if (!(who in pts)) return; pts[who] += n; rows.push({ day, who, n, why }); };
   const days = (col, pre = '') => (S.data[col] || []).filter(d => d.id.startsWith(pre + month)).map(d => [d.id.slice(pre.length), d]);
@@ -35,12 +35,25 @@ export function ligaScores(month = ym()) {
   if (ids.length === 2) for (const [day, d] of days('guess')) { const [a, b] = ids; if (!d[a] || !d[b]) continue;
     if (d[a].guess === d[b].me) give(day, a, 1, '🔮 Adivinó en ¿Qué respondería?');
     if (d[b].guess === d[a].me) give(day, b, 1, '🔮 Adivinó en ¿Qué respondería?'); }
-  // Ajuste escondido del dueño (Administración → Juegos, 1.31.0): liga/adj-<AAAA-MM> = { <uid>: n }. Solo cambia el
-  // total (no sale en la lista de puntos) y cuenta para el cierre del mes.
+  if (raw) return { pts, rows };
+  // Ajuste escondido del dueño (Administración → Juegos, 1.31.0; historial creíble 1.61.1): liga/adj-<AAAA-MM> =
+  // { <uid>: n neto, fake_<uid>: [{ day, n, why }] filas inventadas, hide_<uid>: [{ k, n }] filas reales escondidas
+  // (k = día|motivo) }. Lo que esas filas no alcanzan a explicar solo cambia el total, como antes (y los ajustes viejos,
+  // que no tienen filas). Cuenta para el cierre del mes.
   const adj = (S.data.liga || []).find(d => d.id === 'adj-' + month) || {};
-  for (const u of ids) pts[u] += Number(adj[u]) || 0;
+  for (const u of ids) {
+    const hide = {}; for (const h of arr(adj['hide_' + u])) hide[h.k] = (hide[h.k] || 0) + 1;
+    for (let i = rows.length - 1; i >= 0; i--) { const r = rows[i], k = rowKey(r);
+      if (r.who === u && hide[k]) { hide[k]--; pts[u] -= r.n; rows.splice(i, 1); } }
+    for (const f of arr(adj['fake_' + u])) give(f.day, u, Number(f.n) || 0, f.why);
+    pts[u] += (Number(adj[u]) || 0) - adjVis(adj, u); // el resto que no tiene fila
+  }
   return { pts, rows: rows.sort((a, b) => b.day.localeCompare(a.day)) };
 }
+const arr = v => Array.isArray(v) ? v : [];
+const rowKey = r => `${r.day}|${r.why}`;
+const sumN = a => arr(a).reduce((s, x) => s + (Number(x.n) || 0), 0);
+const adjVis = (adj, u) => sumN(adj['fake_' + u]) - sumN(adj['hide_' + u]); // lo que el ajuste ya muestra con filas
 const leader = pts => { const v = Object.values(pts), mx = Math.max(0, ...v); return mx ? Object.keys(pts).filter(u => pts[u] === mx) : []; };
 const hist = () => (S.data.liga || []).filter(d => /^\d{4}-\d{2}$/.test(d.id) && d.closed).sort((a, b) => b.id.localeCompare(a.id));
 
@@ -109,13 +122,51 @@ export function ligaAdminCard() {
       <span class="tiny muted">${a ? `(ajuste ${a > 0 ? '+' : ''}${a})` : ''}</span></span>
     <span class="row" style="gap:4px">${[-5, -1, 1, 5].map(n => `<button class="chip" onclick="ligaAdj('${u}',${n})">${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`).join('')}</span></div>`; };
   return `<div class="glass stack"><span class="label">${icon('trophy')} Liga de ${monthName(m)}: ajuste escondido</span>
-    <p class="small muted" style="margin:0">Suma o resta puntos sin que salga ningún motivo: solo cambia el marcador. Cuenta para el cierre del mes.</p>
+    <p class="small muted" style="margin:0">Suma o resta puntos y la lista de la liga cuadra: al sumar salen puntos con motivos normales (reto, diario, momento sorpresa…) en días de este mes; al restar se quitan o se esconden puntos. Lo que no cuadre exacto solo cambia el marcador. Cuenta para el cierre del mes.</p>
     ${row(uid())}${row(p)}
-    ${Object.values(adj).some(v => typeof v === 'number' && v) ? `<button class="btn ghost small" onclick="ligaAdj(null,0)">Quitar el ajuste de este mes</button>` : ''}</div>`;
+    ${people().some(x => Number(adj[x]) || arr(adj['fake_' + x]).length || arr(adj['hide_' + x]).length) ? `<button class="btn ghost small" onclick="ligaAdj(null,0)">Quitar el ajuste de este mes</button>` : ''}</div>`;
 }
+// Motivos que puede llevar una fila inventada: los mismos textos y puntos que da ligaScores (sin «ganó el reto», que
+// necesita que el otro haya jugado ese día)
+const fakeWhys = () => [
+  ...(gateOn('s-arrows') ? [['🏹 Flechas: jugó el reto', 1]] : []),
+  ...(gateOn('s-fruta') ? [['🍍 Pura fruta: jugó el reto', 1]] : []),
+  ['⚡ Momento sorpresa a tiempo', 2], ['⚡ Momento sorpresa (tarde)', 1], ['📖 Escribió en el diario', 1], ['🔮 Adivinó en ¿Qué respondería?', 1]];
+const pick = a => a[Math.floor(Math.random() * a.length)];
 function ligaAdj(u, n) {
-  const id = 'adj-' + ym(), cur = (S.data.liga || []).find(d => d.id === id) || {};
-  const data = u ? { [u]: (Number(cur[u]) || 0) + n } : Object.fromEntries(people().map(x => [x, 0]));
-  write(setDoc(ref('liga', id), { ...data, at: Date.now() }, { merge: true }));
+  const m = ym(), id = 'adj-' + m, cur = (S.data.liga || []).find(d => d.id === id) || {};
+  if (!u) { // quitar el ajuste: vuelve todo a lo real
+    write(setDoc(ref('liga', id), { ...Object.fromEntries(people().flatMap(x => [[x, 0], ['fake_' + x, []], ['hide_' + x, []]])), at: Date.now() }, { merge: true }));
+    return;
+  }
+  const fake = [...arr(cur['fake_' + u])], hide = [...arr(cur['hide_' + u])], total = (Number(cur[u]) || 0) + n;
+  // Se busca que las filas expliquen todo el ajuste (también el resto que quedó sin fila en un cambio anterior)
+  const diff = total - adjVis(cur, u);
+  let left = Math.abs(diff);
+  const take = (list, fits) => { // saca de la lista (de atrás para adelante) un elemento que quepa en lo que falta
+    for (let i = list.length - 1; i >= 0; i--) if (fits(list[i])) { const [x] = list.splice(i, 1); left -= Number(x.n) || 0; return true; }
+    return false; };
+  const shown = () => { const { rows } = ligaScores(m, true), h = {}; for (const x of hide) h[x.k] = (h[x.k] || 0) + 1;
+    const real = rows.filter(r => r.who === u && !(h[rowKey(r)] > 0 && h[rowKey(r)]--)); return { real, all: [...real, ...fake.map(f => ({ ...f, who: u }))] }; };
+  if (diff > 0) {
+    // primero vuelven las filas reales escondidas, después se inventan filas en días de este mes (hasta hoy)
+    while (left > 0 && take(hide, h => h.n <= left));
+    const today = new Date().getDate(), whys = fakeWhys();
+    for (let tries = 0; left > 0 && tries < 300; tries++) {
+      const [why, pts] = pick(whys); if (pts > left) continue;
+      const day = `${m}-${String(1 + Math.floor(Math.random() * today)).padStart(2, '0')}`;
+      const taken = shown().all.some(r => r.day === day && (r.why === why || (why.startsWith('⚡') && r.why.startsWith('⚡'))));
+      if (taken) continue;
+      fake.push({ day, n: pts, why }); left -= pts;
+    }
+  } else if (diff < 0) {
+    // primero se quitan filas inventadas, después se esconden filas reales al azar
+    while (left > 0 && take(fake, f => f.n <= left));
+    for (let tries = 0; left > 0 && tries < 100; tries++) {
+      const opts = shown().real.filter(r => r.n <= left); if (!opts.length) break;
+      const r = pick(opts); hide.push({ k: rowKey(r), n: r.n }); left -= r.n;
+    }
+  }
+  write(setDoc(ref('liga', id), { [u]: total, ['fake_' + u]: fake, ['hide_' + u]: hide, at: Date.now() }, { merge: true }));
 }
 expose({ ligaAdj });

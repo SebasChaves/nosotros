@@ -1,7 +1,8 @@
 {
-  "version": "1.61.0",
-  "notes": ["🧭 Más es más fácil de recorrer: las secciones están por grupos (Nosotros, Planes, Día a día, Recuerdos, Juegos) que pueden cerrar, arriba salen las que abrieron hace poco, y el buscador de arriba encuentra la sección aunque no escriban su nombre (por ejemplo «gasolina» → Carro)."],
+  "version": "1.61.1",
+  "notes": ["🔧 Mejoras y arreglos."],
   "history": [
+    { "version": "1.61.1", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.61.0", "notes": ["🧭 Más es más fácil de recorrer: las secciones están por grupos (Nosotros, Planes, Día a día, Recuerdos, Juegos) que pueden cerrar, arriba salen las que abrieron hace poco, y el buscador de arriba encuentra la sección aunque no escriban su nombre (por ejemplo «gasolina» → Carro)."] },
     { "version": "1.60.2", "notes": ["📊 Reportes del carro: en Combustible ahora pueden ver «Este mes», y al cambiar de periodo la pantalla se queda donde estaban."] },
     { "version": "1.60.1", "notes": ["🔧 Mejoras y arreglos: el logo del carro se ve entero, sin recortarse."] },
