@@ -57,6 +57,23 @@ la pareja (`money.js`, docs/GASTOS.md).
 - **Atrás de Android:** hay un botón Volver escondido (`.topbar.mp-ghost`, `mpBack()`): cierra la hoja, luego vuelve a
   Resumen y luego sale a Más.
 
+## Del Carro de Futari (1.65.0, lo pidió el dueño)
+
+- La única conexión con Futari: los gastos de `expenses` que son **del carro** (`car: { k }`: gasolina, cuota, marchamo, RTV,
+  seguro, licencia, taller, otro) o de **gasolina** anotada en Gastos (`cat: '⛽'` sin `car`), y que **pagó uno mismo**
+  (`paidBy` = su uid), salen en Mi plata **por el monto completo** (aunque se hayan dividido a medias). Los que pagó la
+  pareja no salen. Las tanqueadas importadas del historial del carro (doc aparte, no son gastos) tampoco.
+- No se copian: son movimientos virtuales (`extMovs()`, id `x-<id del gasto>`, `ext: true`) que se calculan de
+  `S.data.expenses`. Si se editan o borran en Futari, en Mi plata cambian solos. Categoría: `gas` (⛽ Gasolina) o `carro`
+  (🚗 Carro); las dos se agregan solas a las categorías (`CAR_CATS`), así se les puede poner tope.
+- Se ven en Movimientos con la etiqueta «Futari». Al tocarlos, hoja de solo lectura: se puede cambiar **con qué se pagó** y
+  «No contarlo en Mi plata». Eso es lo único que se guarda: `private/<uid>/plata/x-<id>` = `{ acc, hide }`.
+- Ajustes → «Del Carro de Futari»: prender/apagar (`cfg.car`, prendido por defecto) y la cuenta o tarjeta por defecto
+  (`cfg.carAcc`; si no, la primera cuenta). Si es una tarjeta, suben lo que se debe y el ciclo, como cualquier compra (solo los
+  gastos creados después de poner el saldo de la tarjeta, por `createdAt`).
+- Como la cuota del carro ya llega sola, **no** se agrega el préstamo del carro en Mi plata ni se anota la gasolina a mano
+  (se contaría dos veces). Lo dice la nota de Ajustes.
+
 ## Configuración guiada (`plata-intro.js`, 1.64.0)
 
 - La primera vez que se abre Mi plata **sin nada guardado**, se abre sola (a menos que haya tocado «Ahora no»:
@@ -88,6 +105,7 @@ la pareja (`money.js`, docs/GASTOS.md).
 | `l-…` | Préstamo `{ n, e, bal, orig, cuota, abono, day, from, at }`. `bal` = saldo hoy; `abono` = lo que baja el saldo cada cuota (sin intereses ni seguros; vacío = la cuota) |
 | `c-…` | Tarjeta `{ n, e, cut, due, limit, color, bal0, cyc0, cutAt, balTs, from, at }` (`color` = clave de `GRADS`) |
 | `f-…` | Fijo `{ t: 'g'|'i', n, e, amt, day, cat, acc, from, at }` (salario, alquiler, internet…) |
+| `x-…` | Ajuste de un gasto del Carro de Futari (`x-<id del gasto>`): `{ acc, hide }` |
 | `sched` | Para el Worker: `{ warn, items: [{ n, e, d }], at }` = pagos que faltan (hasta 45 días). Lo reescribe la app solo si cambió (`syncSched`) |
 
 `from` (`AAAA-MM`) = desde qué mes cuenta (no salen pagos de meses anteriores a cuando se agregó).
@@ -147,6 +165,13 @@ la pareja (`money.js`, docs/GASTOS.md).
   la hoja de Anotar. Consola sin errores.
 - En el navegador de pruebas las transiciones iban muy lentas (se veían pantallas a medio pasar en las capturas); en el
   teléfono hay que confirmar que se ve fluido. También el desenfoque de vidrio y la letra Inter en iPhone.
+
+## Probado (1.65.0, emulador)
+
+- Con gastos de prueba: salen la tanqueada y la cuota que pagó Ana (completas, aunque una era a medias) y la gasolina rápida
+  de Gastos; no salen la tanqueada que pagó Beto ni un almuerzo. Cambiar la cuenta de uno, ponerle la tarjeta por defecto
+  (una tanqueada nueva sube la deuda de la tarjeta de ₡249.000 a ₡274.000; las de antes del saldo no), quitar uno y volver a
+  contarlo, y apagar/prender (0 → 4 movimientos). Consola sin errores nuevos.
 
 ## Pendiente / ideas
 

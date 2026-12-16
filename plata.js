@@ -36,8 +36,29 @@ const INCS0 = [['salario', '💼', 'Salario'], ['extra', '✨', 'Extra'], ['devo
 const ACCS0 = [{ id: 'efe', e: '💵', n: 'Efectivo' }, { id: 'deb', e: '🏧', n: 'Débito' }];
 const ALL = () => S.priv.plata || [];
 const byPre = p => ALL().filter(x => x.id.startsWith(p));
-export const cfg = () => { const c = ALL().find(x => x.id === 'cfg') || {}; return { cats: c.cats || CATS0, incs: c.incs || INCS0, accs: c.accs || ACCS0, warn: c.warn ?? 3 }; };
-const movs = () => byPre('m-');
+// Categorías que usan los gastos que vienen del Carro de Futari (1.65.0): se agregan solas si no están
+const CAR_CATS = [{ id: 'gas', e: '⛽', n: 'Gasolina', b: 0 }, { id: 'carro', e: '🚗', n: 'Carro', b: 0 }];
+export const cfg = () => {
+  const c = ALL().find(x => x.id === 'cfg') || {}, cats = c.cats || CATS0;
+  return { cats: [...cats, ...CAR_CATS.filter(k => !cats.some(x => x.id === k.id))], incs: c.incs || INCS0, accs: c.accs || ACCS0, warn: c.warn ?? 3,
+    car: c.car !== false, carAcc: c.carAcc || null };
+};
+/* ---------- Del Carro de Futari (1.65.0, lo pidió el dueño) ----------
+   Los gastos de couples/nosotros/expenses que son del carro (car: { k }) o de gasolina (cat ⛽) y que pagó uno mismo
+   (paidBy = mi uid, por el monto completo) salen aquí como movimientos de solo lectura (id x-<id del gasto>). No se copian:
+   si se editan o borran en Futari, aquí cambian solos. Lo único que se guarda en Mi plata es x-<id> = { acc, hide }
+   (con qué se pagó, o no contarlo). La cuenta por defecto es cfg.carAcc (Ajustes); se apaga con cfg.car = false. */
+const carExp = e => e && e.type !== 'settle' && (e.car || e.cat === '⛽') && e.paidBy === uid() && Number(e.amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '');
+const extMovs = () => {
+  const c = cfg(); if (!c.car) return [];
+  const ov = Object.fromEntries(byPre('x-').map(x => [x.id, x])), acc0 = c.carAcc || c.accs[0]?.id || null;
+  return (S.data.expenses || []).filter(carExp).map(e => {
+    const id = 'x-' + e.id, o = ov[id] || {};
+    return { id, ext: true, t: 'g', amt: Number(e.amount), cat: e.car?.k === 'gas' || (!e.car && e.cat === '⛽') ? 'gas' : 'carro', acc: o.acc || acc0, date: e.date, note: e.desc || (e.car?.k === 'gas' ? 'Gasolina' : 'Carro'), at: e.createdAt || Date.parse(e.date), hide: !!o.hide };
+  }).filter(m => !m.hide);
+};
+const hiddenExt = () => { const c = cfg(); if (!c.car) return []; const h = new Set(byPre('x-').filter(x => x.hide).map(x => x.id)); return (S.data.expenses || []).filter(e => carExp(e) && h.has('x-' + e.id)); };
+const movs = () => [...byPre('m-'), ...extMovs()];
 const loans = () => byPre('l-');
 const cards = () => byPre('c-');
 const fixes = () => byPre('f-');
@@ -300,7 +321,7 @@ function movsHTML() {
 }
 function movRow(x) {
   const c = catOf(x.t, x.cat), a = x.t === 'p' ? accName(x.pay?.id) : accName(x.acc);
-  return `<li class="mp-li mp-tap" onclick="mpEdit('${x.id}')"><span class="mp-e">${esc(c.e)}</span><span class="mp-grow"><b>${esc(x.note || c.n)}</b><small>${esc(x.note ? c.n : '')}${x.note && a ? ' · ' : ''}${esc(a)}${x.pay ? ' · 📅' : ''}</small></span>
+  return `<li class="mp-li mp-tap" onclick="mpEdit('${x.id}')"><span class="mp-e">${esc(c.e)}</span><span class="mp-grow"><b>${esc(x.note || c.n)}</b><small>${esc(x.note ? c.n : '')}${x.note && a ? ' · ' : ''}${esc(a)}${x.pay ? ' · 📅' : ''}${x.ext ? ' · <span class="mp-ext">Futari</span>' : ''}</small></span>
     <span class="mp-amt ${x.t === 'i' ? 'pos' : x.t === 'p' ? 'mp-mut' : ''}">${x.t === 'i' ? '+' : x.t === 'g' ? '−' : ''}${crc(x.amt)}</span></li>`;
 }
 
@@ -368,10 +389,11 @@ function ajustesHTML() {
     <div class="mp-sec"><b>Gastos e ingresos fijos</b><button class="mp-link" onclick="mpFix()">＋ Agregar</button></div>
     ${F.length ? `<ul class="mp-list mp-card">${F.sort((a, b) => (a.day || 0) - (b.day || 0)).map(f => `<li class="mp-li mp-tap" onclick="mpFix('${f.id}')"><span class="mp-e">${esc(f.e || catOf(f.t, f.cat).e)}</span><span class="mp-grow"><b>${esc(f.n)}</b><small>${f.t === 'i' ? 'Ingreso' : 'Gasto'} · el ${f.day} de cada mes</small></span><span class="mp-amt ${f.t === 'i' ? 'pos' : ''}">${crc(f.amt || 0)}</span></li>`).join('')}</ul>`
       : '<p class="mp-empty sm">Salario, alquiler, internet, suscripciones… Salen cada mes en Pagos.</p>'}
+    ${carHTML()}
     <div class="mp-sec"><b>Avisos</b></div>
     <section class="mp-card"><div class="mp-row"><span>Avisarme antes de cada pago</span><select class="mp-sel sm" id="mpWarn" onchange="mpWarn(this.value)">${[0, 1, 2, 3, 5, 7].map(n => `<option value="${n}" ${c.warn === n ? 'selected' : ''}>${n ? `${n} ${n === 1 ? 'día' : 'días'} antes` : 'El mismo día'}</option>`).join('')}</select></div>
       <p class="mp-note">Sale en la campana de Futari (solo en tu teléfono) y, si tienes activas las notificaciones, te llega un aviso a las 9:00 (Ajustes de Futari → Notificaciones → Mi plata). El aviso no dice montos.</p></section>
-    <section class="mp-card mp-priv"><b>🔒 Solo tú</b><p>Todo lo de Mi plata se guarda en tu espacio privado: ${esc(nameOf(partnerUid()) || 'tu pareja')} no lo ve, no se mezcla con Gastos de Futari y no sale en Inicio, el calendario ni el buscador. Entra en el respaldo que bajas en Ajustes → Respaldo.</p></section>
+    <section class="mp-card mp-priv"><b>🔒 Solo tú</b><p>Todo lo de Mi plata se guarda en tu espacio privado: ${esc(nameOf(partnerUid()) || 'tu pareja')} no lo ve, no se mezcla con Gastos de Futari (salvo lo del carro que pagas tú, si lo dejas prendido) y no sale en Inicio, el calendario ni el buscador. Entra en el respaldo que bajas en Ajustes → Respaldo.</p></section>
     <button class="mp-btn ghost" onclick="go('s-more')">‹ Volver a Futari</button>`;
 }
 
@@ -405,6 +427,7 @@ function mpAdd(t = 'g') {
 }
 function mpEdit(id) {
   const m = movs().find(x => x.id === id); if (!m) return mpToast('Ese movimiento ya no está');
+  if (m.ext) return extSheet(m);
   draft = { id, t: m.t, cat: m.cat || '', acc: m.acc || '', date: m.date, pay: m.pay || null };
   movSheet(true, m);
 }
@@ -583,7 +606,7 @@ function delDoc(id, label) {
 const mpLoanDel = id => delDoc(id, 'Préstamo'), mpCardDel = id => delDoc(id, 'Tarjeta'), mpFixDel = id => delDoc(id, 'Fijo');
 
 /* ---------- Categorías y cuentas ---------- */
-const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('plata', 'cfg'), { cats: c.cats, incs: c.incs, accs: c.accs, warn: c.warn, ...patch, at: Date.now() })); };
+const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('plata', 'cfg'), { cats: c.cats, incs: c.incs, accs: c.accs, warn: c.warn, car: c.car, carAcc: c.carAcc, ...patch, at: Date.now() }, { merge: true })); };
 function mpCat(id, t) {
   const key = t === 'i' ? 'incs' : 'cats', x = id ? cfg()[key].find(c => c.id === id) : null;
   draft = { kind: 'cat', id, t };
@@ -628,6 +651,40 @@ function mpAccDel() {
 }
 function mpWarn(v) { saveCfg({ warn: Number(v) || 0 }); mpToast('Listo'); }
 
+/* ---------- Del Carro de Futari: ajustes y hoja de cada gasto ---------- */
+function carHTML() {
+  const c = cfg(), accs = [...c.accs, ...cards()], n = extMovs().filter(m => m.date.startsWith(thisYm())).length, hid = hiddenExt();
+  return `<div class="mp-sec"><b>Del Carro de Futari</b></div>
+    <section class="mp-card"><div class="mp-row"><span>Traer la gasolina y lo del carro que pago yo</span><button class="mp-sw ${c.car ? 'on' : ''}" onclick="mpCarOn(${!c.car})" role="switch" aria-checked="${c.car}" aria-label="Traer lo del carro"><i></i></button></div>
+      ${c.car ? `<div class="mp-row"><span>Se paga con</span><select class="mp-sel sm" id="mpCarAcc" data-fresh onchange="mpCarAcc(this.value)">${accs.map(a => `<option value="${a.id}" ${(c.carAcc || c.accs[0]?.id) === a.id ? 'selected' : ''}>${esc(`${a.e || ''} ${a.n}`)}</option>`).join('')}</select></div>
+      <p class="mp-note">Las tanqueadas, la cuota del carro, marchamo, RTV, seguro y taller que anotas en Futari (Carro o Gastos) y pagaste tú salen solas en Movimientos, con «Futari», por el monto completo (${n} este mes). Se editan o borran allá. Si alguna la pagaste con otra cuenta o tarjeta, tócala y cámbiala. No anotes aquí la cuota del carro ni la gasolina a mano: se contarían dos veces.</p>
+      ${hid.length ? `<button class="mp-link" onclick="mpExtRestore()">Volver a contar ${hid.length === 1 ? '1 que quitaste' : `${hid.length} que quitaste`}</button>` : ''}` : '<p class="mp-note">Apagado: lo del carro solo queda en Futari.</p>'}</section>`;
+}
+function extSheet(m) {
+  const c = cfg(), accs = [...c.accs, ...cards()], cat = catOf('g', m.cat);
+  draft = { kind: 'ext', id: m.id, acc: m.acc };
+  openMp(`<div class="mp-sh"><b class="mp-shT">${esc(cat.e)} ${esc(m.note)}</b>
+    <div class="mp-extbox"><b class="mp-mid">${crc(m.amt)}</b><span class="mp-mut">${esc(cap(parseDate(m.date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })))}</span>
+      <small class="mp-mut">Viene del Carro de Futari: el monto, la fecha y la descripción se cambian allá.</small></div>
+    <label class="mp-f"><span>Lo pagué con</span><div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${draft.acc === a.id ? 'on' : ''}" onclick="mpExtAcc('${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div></label>
+    <button class="mp-btn ghost" onclick="mpClose()">Listo</button>
+    <button class="mp-btn danger" onclick="mpExtHide()">No contarlo en Mi plata</button></div>`);
+}
+function mpExtAcc(acc) {
+  const d = draft; if (!d || d.kind !== 'ext') return;
+  d.acc = acc; write(setDoc(privRef('plata', d.id), { acc, hide: false, at: Date.now() }, { merge: true }));
+  document.querySelectorAll('#mpSheetBody .mp-chip').forEach(b => b.classList.toggle('on', b.getAttribute('onclick') === `mpExtAcc('${acc}')`));
+  mpToast('Cambiado');
+}
+function mpExtHide() {
+  const d = draft; if (!d || d.kind !== 'ext') return; const id = d.id;
+  write(setDoc(privRef('plata', id), { hide: true, at: Date.now() }, { merge: true })); mpClose();
+  mpToast('Ya no cuenta en Mi plata', () => write(setDoc(privRef('plata', id), { hide: false, at: Date.now() }, { merge: true })));
+}
+function mpExtRestore() { const b = writeBatch(db); for (const e of hiddenExt()) b.set(privRef('plata', 'x-' + e.id), { hide: false, at: Date.now() }, { merge: true }); write(b.commit()); mpToast('Listo, vuelven a contar'); }
+function mpCarOn(on) { saveCfg({ car: !!on }); mpToast(on ? 'Lo del carro vuelve a salir aquí' : 'Lo del carro ya no sale aquí'); }
+function mpCarAcc(v) { saveCfg({ carAcc: v || null }); mpToast('Listo'); }
+
 /* ---------- Navegación interna ---------- */
 function mpTab(t) { if (t !== tab) enter = true; tab = t; if (sheetOpen()) mpClose(); render(); const b = $('mpBody'); if (b) b.scrollTop = 0; sel('#s-plata .mp-app')?.scrollTo?.(0, 0); }
 function mpMovYm(n) { movYm = addYm(movYm, n); render(); }
@@ -636,7 +693,7 @@ function mpMovF(f) { movF = f; render(); }
 export function openPlata(t) { if (t) tab = t; go('s-plata'); }
 
 onShow('s-plata', () => { enter = true; render(); });
-on('plata settings', () => { syncSched(); if ($('s-plata')?.classList.contains('active')) render(); });
+on('plata settings expenses', () => { syncSched(); if ($('s-plata')?.classList.contains('active')) render(); });
 
 /* ---------- Administración → Pruebas: dársela a la pareja (con sus propios datos) ---------- */
 export function plataAdminCard() {
@@ -658,6 +715,6 @@ async function plataShare(onv) {
 
 expose({ mpTab, mpBack, mpClose, mpUndo, mpAdd, mpEdit, mpT, mpPick, mpSave, mpDel, mpPay, mpPaySave, mpSetAmt, mpFmt, mpLoan, mpLoanSave, mpLoanDel,
   mpCard, mpCardSave, mpCardDel, mpFix, mpFixT, mpFixSave, mpFixDel, mpCat, mpCatSave, mpCatDel, mpAcc, mpAccSave, mpAccDel, mpWarn, mpMovYm, mpPagosYm, mpMovF,
-  openPlata, plataShare, plataSub, mpColor, mpIntro });
+  openPlata, plataShare, plataSub, mpColor, mpIntro, mpExtAcc, mpExtHide, mpExtRestore, mpCarOn, mpCarAcc });
 // Para la configuración guiada (plata-intro.js)
 export { crc, grp, num, newId, nextFrom, cardCut, mpToast, loans, cards, fixes };

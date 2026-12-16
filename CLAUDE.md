@@ -45,7 +45,8 @@ comparta (Administración → Pruebas). Su paso de la guía ya filtra por `gate`
 **💼 Mi plata** (1.63.0, `plata.js` + `plata.css`) es una **app aparte** dentro de Futari para las finanzas personales del
 dueño: **solo él la ve** (se le puede dar a la pareja en Administración → Pruebas, cada uno con sus datos) y sus datos son
 privados (`private/<uid>/plata`). No la menciones en `version.json` ni en la guía, no la conectes con Inicio, «Hoy»,
-Calendario, Buscador ni Gastos, y **no le apliques el look de Futari ni de Scrapbook**: tiene sus propios estilos (`.mp-`;
+Calendario, Buscador ni Gastos (única excepción, pedida por el dueño en 1.65.0: lee los gastos del carro y la gasolina que
+pagó él, sin copiarlos), y **no le apliques el look de Futari ni de Scrapbook**: tiene sus propios estilos (`.mp-`;
 desde 1.64.0 «fintech oscuro», siempre oscuro, con letra Inter) y su configuración guiada (`plata-intro.js`).
 Ver [docs/MIPLATA.md](docs/MIPLATA.md).
 

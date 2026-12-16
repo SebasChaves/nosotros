@@ -230,7 +230,7 @@ function piSave() {
   const accs = I.accs.map((n, i) => c.accs.find(a => a.n === n) || { id: 'a' + now.toString(36) + i, e: (ACC_OPTS.find(o => o[1] === n) || ['🏦'])[0], n });
   const accsF = accs.length ? accs : c.accs, acc0 = (accsF.find(a => /débito|planilla/i.test(a.n)) || accsF[0])?.id || null;
   const cats = c.cats.map(x => ({ ...x, b: I.budget[x.id] || 0 }));
-  b.set(ref('cfg'), { cats, incs: c.incs, accs: accsF, warn: c.warn, avgInc: I.mode === 'v' ? I.amt : null, setupAt: now, at: now });
+  b.set(ref('cfg'), { cats, incs: c.incs, accs: accsF, warn: c.warn, car: c.car, carAcc: c.carAcc, avgInc: I.mode === 'v' ? I.amt : null, setupAt: now, at: now }, { merge: true });
   let k = 0; const id = p => `${p}-${(now + k++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const fix = (t, n, amt, day, cat, e) => b.set(ref(id('f')), { t, n, e, amt, day, cat, acc: acc0, from: nextFrom(day), at: now });
   if (I.mode === 'm' && I.amt) fix('i', 'Salario', I.amt, I.day, 'salario', '💼');
