@@ -1,7 +1,7 @@
 // Viajes: itinerario por día, ideas, pendientes antes de salir, reservas, maleta, presupuesto (unido a Gastos y a una
 // alcancía), diario con resumen y clima. La lista tiene dos vistas: sus viajes y «Por conocer» (trips-dreams.js).
 // Doc trips/<id>: name, dest, start, end, guests, budget, currency?, goalId?, dreamId?, geo?, plan[], ideas[], todo[],
-// bookings[], packing[], stays[], flights[], journal[], savedMoment? (pestañas extra en trips-extra.js).
+// bookings[], packing[], stays[], flights[], journal[], budgetPlan[], savedMoment? (pestañas extra en trips-extra.js).
 import { setDoc, updateDoc, deleteDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, esc, icon, paint, on, expose, toast, openSheet, closeSheet, write, ref, newRef, go, undoBar, softDelete, warn, partnerUid,
          parseDate, today, todayKey, daysBetween, fmtShort, fmtDay, dayKey, whenText, fmtMoney, nameOf, plural, uid, ask, db, loadPhotos, thumbId } from './core.js';
@@ -290,10 +290,63 @@ function renderBudget(t) {
       ${hs || fl ? `<p class="small muted" style="margin:0">Reservado: ${[hs ? `<button class="link" style="padding:0" onclick="tripTab('stays')">🏨 ${nStays > 1 ? `${nStays} estadías` : 'hospedaje'} ${fmtMoney(hs)}</button>` : '', fl ? `<button class="link" style="padding:0" onclick="tripTab('flights')">✈️ vuelos ${fmtMoney(fl)}</button>` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="add-row"><input id="tBudgetEdit" inputmode="decimal" placeholder="${t.budget ? 'Cambiar presupuesto' : 'Poner presupuesto'}" aria-label="Presupuesto">
         <button class="btn" aria-label="Guardar presupuesto" onclick="setBudget()">${icon('check')}</button></div></div>
+    ${planBox(t, hs, fl)}
     ${goalBox(t)}
     <button class="btn" onclick="openExpense({tripId:'${t.id}',cat:'✈️'})">${icon('plus')} Agregar gasto del viaje</button>
     <div class="glass"><ul class="list">${ex.length ? ex.map(e => `<li><span style="font-size:20px">${catOf(e.cat)[0]}</span><div class="txt">${esc(e.desc)}<span class="sub">${fmtShort(parseDate(e.date))} · pagó ${esc(nameOf(e.paidBy))}</span></div>
       <b class="num">${fmtMoney(e.amount)}${e.orig ? `<small class="muted" style="display:block;font-weight:500">${esc(fmtCur(e.orig.amount, e.orig.cur))}</small>` : ''}</b></li>`).join('') : '<li class="empty">Los gastos de este viaje aparecen aquí y también en Gastos</li>'}</ul></div>`);
+}
+// Desglose del presupuesto (solo el plan, no se liga a los gastos): budgetPlan[] = { id, e, name, amount, note? }.
+// 🏨 y ✈️ muestran al lado lo ya reservado en Estadía y Vuelos.
+const BP_SUG = [['🏨', 'Hospedaje'], ['✈️', 'Vuelos'], ['🍽️', 'Comida'], ['🚗', 'Transporte'], ['🎟️', 'Actividades'], ['🛍️', 'Compras'], ['📦', 'Otro']];
+const BP_EMO = ['🏨', '✈️', '🍽️', '🚗', '⛽', '🎟️', '🛍️', '🎁', '🏖️', '🍹', '💊', '📦'];
+function planBox(t, hs, fl) {
+  const bp = t.budgetPlan || [], sum = bp.reduce((s, x) => s + (x.amount || 0), 0), have = new Set(bp.map(x => x.name.toLowerCase()));
+  const resOf = x => x.e === '🏨' ? hs : x.e === '✈️' ? fl : 0;
+  const left = t.budget - sum;
+  return `<div class="glass stack"><div class="row"><span class="label">🧾 ¿En qué lo vamos a gastar?</span>${sum ? `<b class="num">${fmtMoney(sum)}</b>` : ''}</div>
+    ${bp.length ? `<ul class="list">${bp.map(x => { const r = resOf(x); return `<li><span style="font-size:20px">${x.e}</span>
+      <div class="txt" role="button" tabindex="0" style="cursor:pointer" aria-label="Editar ${esc(x.name)}" onclick="bpEdit('${x.id}')"><span class="main">${esc(x.name)}</span>${x.note || r ? `<span class="sub">${[x.note && esc(x.note), r && `reservado ${fmtMoney(r)}${x.amount && r > x.amount ? ` · se pasa por ${fmtMoney(r - x.amount)}` : ''}`].filter(Boolean).join(' · ')}</span>` : ''}</div>
+      <b class="num">${x.amount ? fmtMoney(x.amount) : '—'}</b></li>`; }).join('')}</ul>`
+      : '<p class="small muted" style="margin:0">Repartan el presupuesto: cuánto para hospedaje, comida, paseos… Toquen una idea para empezar.</p>'}
+    ${sum && t.budget ? `<p class="small ${left < 0 ? '' : 'muted'}" style="margin:0">${left > 0 ? `Faltan por repartir ${fmtMoney(left)}` : left < 0 ? `⚠️ El desglose se pasa del presupuesto por ${fmtMoney(-left)}` : '✅ Repartieron todo el presupuesto'}</p>` : ''}
+    ${sum && !t.budget ? `<button class="btn ghost" onclick="bpUseSum()">Usar ${fmtMoney(sum)} como presupuesto</button>` : ''}
+    <div class="chips scroll">${BP_SUG.filter(([, n]) => !have.has(n.toLowerCase())).map(([e, n]) => `<button class="chip" onclick="bpEdit('', '${e}', '${n}')">${icon('plus')} ${e} ${n}</button>`).join('')}<button class="chip" onclick="bpEdit('')">${icon('plus')} Otra cosa</button></div></div>`;
+}
+function bpEdit(id, e = '📦', name = '') {
+  const t = trip(); if (!t) return warn('bpEdit sin viaje', 'trips');
+  const x = id ? (t.budgetPlan || []).find(p => p.id === id) : { e, name, amount: 0, note: '' };
+  if (!x) return warn('bpEdit: esa parte del desglose ya no existe', 'trips');
+  openSheet(`<div class="stack"><h2>${id ? 'Editar' : 'Agregar al desglose'}</h2>
+    <div class="grid2" style="grid-template-columns:90px 1fr"><select id="bpE" aria-label="Emoji">${BP_EMO.map(m => `<option ${m === x.e ? 'selected' : ''}>${m}</option>`).join('')}</select>
+      <input id="bpName" maxlength="40" placeholder="¿En qué?" aria-label="En qué" value="${esc(x.name)}"></div>
+    <input id="bpAmount" inputmode="decimal" placeholder="¿Cuánto piensan gastar?" aria-label="Monto" value="${x.amount ? esc(x.amount) : ''}">
+    <input id="bpNote" maxlength="80" placeholder="Nota (opcional), p. ej. 4 noches en Airbnb" aria-label="Nota" value="${esc(x.note || '')}">
+    <button class="btn" onclick="bpSave('${id}')">${id ? 'Guardar cambios' : 'Agregar'}</button>
+    ${id ? `<button class="btn ghost danger" onclick="bpDel('${id}')">${icon('trash')} Quitar del desglose</button>` : ''}</div>`);
+  setTimeout(() => $(name ? 'bpAmount' : 'bpName')?.focus(), 250);
+}
+function bpSave(id) {
+  const t = trip(); if (!t) return warn('bpSave sin viaje', 'trips');
+  const name = $('bpName').value.trim(), raw = $('bpAmount').value.trim(), amount = raw ? parseAmount(raw) : 0;
+  if (!name) return toast('Escriban en qué');
+  if (!(amount >= 0)) return toast('Monto no válido');
+  const it = { e: $('bpE').value, name, amount, note: $('bpNote').value.trim() }, bp = t.budgetPlan || [];
+  write(updateDoc(ref('trips', t.id), { budgetPlan: id ? bp.map(p => p.id === id ? { ...p, ...it } : p) : [...bp, { id: newId(), ...it, by: uid() }] }));
+  closeSheet();
+}
+function bpDel(id) {
+  const t = trip(), it = (t?.budgetPlan || []).find(p => p.id === id); if (!it) return warn('bpDel: ya no está en el desglose', 'trips');
+  write(updateDoc(ref('trips', t.id), { budgetPlan: t.budgetPlan.filter(p => p.id !== id) })); closeSheet();
+  undoBar(`Quitaste «${it.name}» del desglose`, () => { const n = S.data.trips.find(x => x.id === t.id); if (n) write(updateDoc(ref('trips', n.id), { budgetPlan: [...(n.budgetPlan || []), it] })); });
+}
+// Sin presupuesto: la suma del desglose pasa a ser el presupuesto (y la meta de la alcancía, si hay)
+function bpUseSum() {
+  const t = trip(); if (!t) return warn('bpUseSum sin viaje', 'trips');
+  const v = (t.budgetPlan || []).reduce((s, x) => s + (x.amount || 0), 0); if (!v) return warn('bpUseSum: el desglose suma 0', 'trips');
+  write(updateDoc(ref('trips', t.id), { budget: v }));
+  if (t.goalId) write(updateDoc(ref('money', t.goalId), { target: v }));
+  toast(`Presupuesto: ${fmtMoney(v)}`);
 }
 const fmtCur = (n, c) => { try { return new Intl.NumberFormat('es', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 }).format(n); } catch { return `${n} ${c}`; } };
 // La alcancía del viaje (si tiene): cuánto llevan ahorrado y botón para aportar
@@ -326,4 +379,4 @@ async function delTrip() {
 }
 
 on('trips expenses dreams money', () => { renderTrips(); if (current) renderTrip(); });
-expose({ tripsView, newTripFrom, newTripDates, tripGoal, copyPack, newTrip, editTrip, saveTrip, openTrip, tripTab, addPlan, editPlan, savePlan, delPlan, addPack, togglePack, delPack, packOwner, packFilter, setBudget, delTrip });
+expose({ tripsView, newTripFrom, newTripDates, tripGoal, copyPack, newTrip, editTrip, saveTrip, openTrip, tripTab, addPlan, editPlan, savePlan, delPlan, addPack, togglePack, delPack, packOwner, packFilter, setBudget, delTrip, bpEdit, bpSave, bpDel, bpUseSum });
