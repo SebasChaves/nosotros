@@ -23,9 +23,12 @@ function sources() {
   add('Fechas especiales', '🎂', D.dates.map(f => ({ text: f.title, sub: fmtShort(parseDate(f.date)), open: () => window.openFecha(null, f.id) })));
   add('Viajes', '✈️', D.trips.flatMap(t => [
     { text: `${t.name} ${t.dest || ''}`, label: t.name, sub: t.dest || '', open: () => window.openTrip(t.id) },
-    ...(t.plan || []).map(p => ({ text: p.text, sub: `Itinerario · ${t.name}`, open: () => window.openTrip(t.id) })),
+    ...(t.plan || []).map(p => ({ text: `${p.text} ${p.place || ''}`, label: p.text, sub: `Itinerario · ${t.name}`, open: () => window.openTrip(t.id, p.date) })),
     ...(t.stays || []).map(o => ({ text: o.name, sub: `Hospedaje · ${t.name}`, open: () => { window.openTrip(t.id); window.tripTab('stays'); } })),
     ...(t.packing || []).map(p => ({ text: p.text, sub: `Maleta · ${t.name}`, open: () => { window.openTrip(t.id); window.tripTab('pack'); } })),
+    ...(t.ideas || []).map(i => ({ text: i.text, sub: `Ideas · ${t.name}`, open: () => { window.openTrip(t.id); window.tripTab('ideas'); } })),
+    ...(t.bookings || []).map(b => ({ text: `${b.name} ${b.code || ''} ${b.address || ''}`, label: b.name, sub: `Reservas · ${t.name}`, open: () => { window.openTrip(t.id); window.tripTab('book'); } })),
+    ...(t.journal || []).filter(j => j.text).map(j => ({ text: j.text, label: j.text.length > 60 ? j.text.slice(0, 59) + '…' : j.text, sub: `Diario · ${t.name}`, open: () => { window.openTrip(t.id); window.tripTab('diary'); } })),
   ]));
   add('Pelis y series', '🍿', D.shows.map(s => ({ text: s.title, sub: { want: 'Por ver', watching: 'Viendo', seen: 'Vista' }[s.status || 'want'], open: () => { go('s-shows'); window.openShow(s.id); } })));
   add('Restaurantes', '🍽️', D.places.map(p => ({ text: `${p.name} ${p.kind || ''} ${(p.visits || []).map(v => v.note).join(' ')}`, label: p.name, sub: p.status === 'been' ? 'Ya fuimos' : 'Queremos ir', open: () => go('s-places') })));

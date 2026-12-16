@@ -1603,6 +1603,10 @@ html:not([data-ts="n"]) .topbar h1 { font-size: 26px; }
 .map-pin.dream { background: #EDE4FF; border-color: #9B7BFF; }
 .trip-tabs .chip { flex: none; }
 .trip-tabs .chip .dot { margin-left: 4px; }
+/* 1.62.0: el día de hoy en el Plan y el viaje en curso en la lista */
+.trip-today { outline: 2px solid var(--g1); outline-offset: -2px; scroll-margin-top: 70px; }
+.tile.trip-now { outline: 2px solid var(--g1); outline-offset: -2px; }
+.tile .progress { width: 100%; }
 .dream { display: flex; gap: 12px; padding: 12px; align-items: flex-start; }
 .dream > img, .dream-e { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 14px; object-fit: cover; background: var(--soft); display: grid; place-items: center; font-size: 38px; }
 .dream-b { flex: 1; min-width: 0; display: flex; flex-direction: column; }

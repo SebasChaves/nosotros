@@ -19,7 +19,9 @@ const photoSpots = () => {
   }
   return out;
 };
-const countries = () => [...new Set(S.data.pins.map(p => p.country).filter(Boolean))];
+// Viajes que ya empezaron y tienen ubicación (trips.geo se llena con el clima del viaje): ✈️ en el mapa y cuentan sus países
+const tripSpots = () => { const tk = todayKey(); return S.data.trips.filter(t => t.geo?.lat && t.start && t.start <= tk); };
+const countries = () => [...new Set([...S.data.pins.map(p => p.country), ...tripSpots().map(t => t.geo.country)].filter(Boolean))];
 
 // Mapas de OpenStreetMap (libres, con atribución). En modo oscuro se oscurecen con un filtro (ver .map-box en styles.css).
 const tileUrl = () => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -80,6 +82,9 @@ function drawPins(fit) {
     for (const m of (S.data.mejengas || []).filter(m => m.place?.lat && inYear(m.date))) (canchas[m.place.name] ||= { ...m.place, n: 0 }).n++;
     for (const c of Object.values(canchas)) marks.push({ lat: c.lat, lng: c.lng, html: '<div class="map-pin"><span>⚽</span></div>', popup: `<b>${esc(c.name)}</b><br>${c.n} ${c.n === 1 ? 'mejenga' : 'mejengas'}<br><a href="#" onclick="go('s-mejengas');return false">Ver mejengas</a>` });
   }
+  // Sus viajes (Viajes): el pin va al destino y abre el viaje
+  if (!filter || filter === '✈️') for (const t of tripSpots().filter(t => inYear(t.start)))
+    marks.push({ lat: t.geo.lat, lng: t.geo.lng, html: '<div class="map-pin"><span>✈️</span></div>', popup: `<b>✈️ ${esc(t.name)}</b><br>${esc(t.geo.name || t.dest || '')}${t.start ? ` · ${fmtShort(parseDate(t.start))}${t.end ? ' – ' + fmtShort(parseDate(t.end)) : ''}` : ''}<br><a href="#" onclick="openTrip('${t.id}');return false">Ver el viaje</a>` });
   // Lugares por conocer (Viajes)
   if (!filter || filter === '✨') for (const d of S.data.dreams.filter(d => d.place && !d.went))
     marks.push({ lat: d.place.lat, lng: d.place.lng, html: `<div class="map-pin dream"><span>✨</span></div>`, popup: `<b>${esc(d.kind || '')} ${esc(d.name)}</b><br>Por conocer${d.cost ? ` · ≈ ${fmtMoney(d.cost)}` : ''}<br><a href="#" onclick="go('s-trips');tripsView('dreams');return false">Ver en Viajes</a>` });
@@ -148,6 +153,6 @@ function savePin() {
 }
 function delPin(id) { softDelete('pins', id, 'el lugar del mapa', { after: () => map?.closePopup() }); }
 
-on('pins moments daily places dreams mejengas',() => { if ($('mapBox') && $('s-map').classList.contains('active')) render(); });
+on('pins moments daily places dreams mejengas trips',() => { if ($('mapBox') && $('s-map').classList.contains('active')) render(); });
 onShow('s-map', render);
 expose({ pinYear, showOnMap, addPin, pinFromPlace, myLocation, pickOnMap, cancelPick, savePin, delPin, flyPin, pinFilter });

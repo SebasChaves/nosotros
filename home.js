@@ -81,7 +81,8 @@ function todayCard(forHub = false) {
   const row = (e, text, action) => rows.push(`<button class="result-row" onclick="${action}"><span class="e">${e}</span><span class="grow">${text}</span>${icon('send')}</button>`);
   const vac = myVacationRow(); if (vac) row(...vac);
   // Lo del carro ya sale arriba como aviso (carAlerts), no se repite
-  for (const it of itemsFor(tk).filter(i => i.kind !== 'car')) row(it.kind === 'plan' ? '📌' : it.kind === 'trip' ? '✈️' : '🎉', `<b>Hoy:</b> ${esc(it.label)}${it.time ? ' · ' + esc(it.time) : ''}`, `go('s-cal');calPick('${tk}')`);
+  // El viaje de hoy abre su Plan en el día de hoy (trips.js)
+  for (const it of itemsFor(tk).filter(i => i.kind !== 'car')) row(it.kind === 'plan' ? '📌' : it.kind === 'trip' ? '✈️' : '🎉', `<b>Hoy:</b> ${esc(it.label)}${it.time ? ' · ' + esc(it.time) : ''}${it.sub ? ` · ${esc(it.sub)}` : ''}`, it.kind === 'trip' ? `openTrip('${it.trip.id}','${tk}')` : `go('s-cal');calPick('${tk}')`);
   for (const it of itemsFor(tomorrow).filter(i => i.kind !== 'trip' && i.kind !== 'car')) row('⏰', `<b>Mañana:</b> ${esc(it.label)}`, `go('s-cal');calPick('${tomorrow}')`);
   for (const r of dueReminders().slice(0, 4)) row('🔔', `<b>${r.date < tk ? 'Pendiente' : 'Recordar'}:</b> ${esc(r.text)}${r.time ? ' · ' + esc(r.time) : ''}`, "go('s-reminders')");
   const crav = partnerCravings().filter(c => !c.urgent && c.seen?.[uid()]); if (crav.length) row(crav[0].emoji || '🍓', crav.length === 1 ? `${pn} tiene un antojo: ${esc(crav[0].text)}` : `${pn} tiene ${crav.length} antojos pendientes`, "openCravings('now')");

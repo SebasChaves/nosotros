@@ -63,6 +63,10 @@ const catsTxt = cats => cats.map(c => catOf(c)[0]).join('');
 export function moneyTodayRows() {
   const out = [], w = weekState(), o = outing();
   if (o) { const t = spends().filter(e => e.outing === o.oid).reduce((s, e) => s + e.amount, 0); out.push(['🎉', `<b>${esc(o.name)}</b> en curso: ${fmtMoney(t)}${o.limit ? ` de ${fmtMoney(o.limit)}` : ''}`, 'quickSpend()']); }
+  // De viaje: cuánto llevan gastado en el viaje (y hoy), toca para ir a 💸 Dinero del viaje
+  const tn = tripNow();
+  if (tn) { const ex = S.data.expenses.filter(e => e.tripId === tn.id && e.type !== 'settle'), t = ex.reduce((s, e) => s + e.amount, 0), hoy = ex.filter(e => e.date === todayKey()).reduce((s, e) => s + e.amount, 0);
+    out.push(['✈️', `<b>${esc(tn.name)}</b>: ${fmtMoney(t)}${tn.budget ? ` de ${fmtMoney(tn.budget)}` : ''}${hoy ? ` · hoy ${fmtMoney(hoy)}` : ''}`, `openTrip('${tn.id}');tripTab('money')`]); }
   if (w.budget && w.pct >= 0.8) out.push([w.pct >= 1 ? '🔴' : '🟡', w.pct >= 1 ? `Se pasaron ${fmtMoney(-w.left)} del presupuesto de la semana` : `Quedan ${fmtMoney(w.left)} del presupuesto de la semana (${w.daysLeft === 1 ? 'último día' : `${w.daysLeft} días`})`, "go('s-money')"]);
   return out;
 }
@@ -176,9 +180,12 @@ function frequent() {
 }
 const lastMine = () => [...spends()].filter(e => e.by === uid()).sort((a, b) => b.createdAt - a.createdAt)[0];
 export function quickSpend(pre = {}) {
-  Q = { amt: pre.amount ? String(Math.round(pre.amount * 100) / 100) : '', desc: pre.desc || '', paidBy: uid(), split: lastSplit(), date: todayKey(), note: pre.note || '', items: pre.items || [] };
+  Q = { amt: pre.amount ? String(Math.round(pre.amount * 100) / 100) : '', desc: pre.desc || '', paidBy: uid(), split: lastSplit(), date: todayKey(), note: pre.note || '', items: pre.items || [],
+    tripId: pre.tripId !== undefined ? pre.tripId : tripNow()?.id || null };
   paintQuick();
 }
+// Viaje en curso (Viajes): lo que se anota rápido se suma a ese viaje, salvo que lo quiten con el chip ✈️
+const tripNow = (k = todayKey()) => (S.data.trips || []).find(t => t.start && t.start <= k && (t.end || t.start) >= k);
 function paintQuick() {
   const p = partnerUid(), o = outing(), fr = frequent(), last = lastMine(), crc = (S.settings.currency || 'USD') === 'CRC';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', crc ? '000' : '.', '0', '⌫'];
@@ -197,6 +204,7 @@ function paintQuick() {
       <button class="chip" onclick="qsToggle('paid')">💳 Pagó ${Q.paidBy === uid() ? 'yo' : esc(nameOf(p))}</button>
       <button class="chip" onclick="qsToggle('split')">➗ ${esc(debtTxt(Q.split, Q.paidBy, 0))}</button>
       <button class="chip" onclick="qsToggle('date')">📅 ${Q.date === todayKey() ? 'Hoy' : Q.date === shiftKey(todayKey(), -1) ? 'Ayer' : fmtShort(parseDate(Q.date))}</button>
+      ${(tn => tn ? `<button class="chip ${Q.tripId ? 'on' : ''}" onclick="qsToggle('trip')">✈️ ${Q.tripId ? esc(tn.name) : 'Sin viaje'}</button>` : '')(tripNow(Q.date) || S.data.trips.find(t => t.id === Q.tripId))}
     </div></div>`);
 }
 const qsDescIn = v => { if (Q) Q.desc = v; };
@@ -213,7 +221,8 @@ function qsToggle(what) {
   const p = partnerUid();
   if (what === 'paid' && p) { Q.paidBy = Q.paidBy === uid() ? p : uid(); Q.setPaid = true; }
   if (what === 'split') { Q.split = { half: 'full', full: 'none', none: 'half' }[Q.split]; keepSplit(Q.split); Q.setSplit = true; }
-  if (what === 'date') Q.date = Q.date === todayKey() ? shiftKey(todayKey(), -1) : Q.date === shiftKey(todayKey(), -1) ? shiftKey(todayKey(), -2) : todayKey();
+  if (what === 'date') { Q.date = Q.date === todayKey() ? shiftKey(todayKey(), -1) : Q.date === shiftKey(todayKey(), -1) ? shiftKey(todayKey(), -2) : todayKey(); if (!Q.setTrip) Q.tripId = tripNow(Q.date)?.id || null; }
+  if (what === 'trip') { Q.tripId = Q.tripId ? null : tripNow(Q.date)?.id || null; Q.setTrip = true; }
   paintQuick();
 }
 function qsMore() {
@@ -230,7 +239,7 @@ function qsSave(cat) {
   // ⛽ con el carro configurado (car.js): por defecto lo paga el dueño del carro y no se divide, salvo que lo cambiaran aquí
   const car = cat === '⛽' && S.data.car?.find(d => d.id === 'cfg');
   if (car) { if (!Q.setPaid) Q.paidBy = car.owner || car.by || Q.paidBy; if (!Q.setSplit) Q.split = 'none'; }
-  const data = { desc: (Q.desc || '').trim() || catOf(cat)[1], amount, paidBy: Q.paidBy, split: Q.split, cat, date: Q.date, tripId: null, createdAt: Date.now(), by: uid(), quick: true, ...(Q.items?.length ? { items: Q.items } : {}),
+  const data = { desc: (Q.desc || '').trim() || catOf(cat)[1], amount, paidBy: Q.paidBy, split: Q.split, cat, date: Q.date, tripId: Q.tripId || null, createdAt: Date.now(), by: uid(), quick: true, ...(Q.items?.length ? { items: Q.items } : {}),
     ...(o ? { outing: o.oid, outName: o.name } : {}), ...(car ? { car: { k: 'gas' } } : {}) };
   write(setDoc(r, data)); markActive();
   closeSheet(); Q = null; navigator.vibrate?.(12);

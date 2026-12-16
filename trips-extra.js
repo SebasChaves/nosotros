@@ -58,7 +58,7 @@ function ideaToPlan(id, iid) {
 function saveIdeaPlan(id, iid) {
   const t = T(id), i = (t.ideas || []).find(x => x.id === iid), date = $('ipDay').value;
   if (!date) return toast('Elige el día');
-  save(t, { plan: [...(t.plan || []), { id: newId(), date, time: $('ipTime').value, text: `${i.emoji} ${i.text}`, by: uid() }], ideas: t.ideas.map(x => x.id === iid ? { ...x, planned: date } : x) });
+  save(t, { plan: [...(t.plan || []), { id: newId(), date, time: $('ipTime').value, text: `${i.emoji} ${i.text}`, by: uid(), ...(safeUrl(i.url) ? { place: i.url } : {}) }], ideas: t.ideas.map(x => x.id === iid ? { ...x, planned: date } : x) });
   closeSheet(); toast('Quedó en el plan 📅');
 }
 export function tripDays(t) {
@@ -98,7 +98,11 @@ function todoToggle(key) {
   const [id, xid] = key.split(':'), t = T(id); if (!t) return;
   save(t, { todo: (t.todo || []).map(x => x.id === xid ? { ...x, done: !x.done, doneBy: x.done ? null : uid() } : x) });
 }
-function delTodo(id, xid) { const t = T(id); save(t, { todo: (t.todo || []).filter(x => x.id !== xid) }); }
+function delTodo(id, xid) {
+  const t = T(id), it = (t?.todo || []).find(x => x.id === xid); if (!it) return;
+  save(t, { todo: t.todo.filter(x => x.id !== xid) });
+  undoBar(`Quitaste «${it.text}»`, () => { const n = T(id); if (n) save(n, { todo: [...(n.todo || []), it] }); });
+}
 
 /* ---------- Reservas a mano (funcionan sin internet: quedan en el teléfono) ---------- */
 const BOOK_KINDS = [['🏨', 'Hospedaje'], ['✈️', 'Vuelo'], ['🚗', 'Carro'], ['🚌', 'Bus o traslado'], ['🎟️', 'Tour o entrada'], ['🍽️', 'Restaurante'], ['📄', 'Otro']];
@@ -255,6 +259,12 @@ export function weatherHTML(w) {
   return `<div class="glass stack wx"><div class="row"><span class="label">${w.soon ? '🌦️ Pronóstico' : '🌦️ Cómo suele estar'} · ${esc(w.place || '')}</span></div>
     <div class="wx-days">${w.rows.slice(0, 10).map((r, i) => { const d = new Date(s.getFullYear(), s.getMonth(), s.getDate() + i); return `<div><span class="tiny muted">${w.soon ? d.toLocaleDateString('es', { weekday: 'short' }).replace('.', '') : d.getDate()}</span><b>${wxIcon(r.code)}</b><span class="tiny">${Math.round(r.max)}°</span><span class="tiny muted">${Math.round(r.min)}°</span></div>`; }).join('')}</div>
     <p class="tiny muted" style="margin:0">${w.soon ? '' : 'Todavía falta para el pronóstico: esto es cómo estuvo en esas fechas el año pasado. '}Entre ${min}° y ${max}°${rainy ? ` · ${plural(rainy, 'día', 'días')} con lluvia` : ' · casi sin lluvia'}.</p></div>`;
+}
+// Clima de un día del viaje para el Plan («☀️ 29°»), si ese día está en lo que se trajo
+export function wxDay(w, key) {
+  if (!w?.rows?.length || !w.start) return '';
+  const r = w.rows[daysBetween(parseDate(w.start), parseDate(key))];
+  return r ? `${wxIcon(r.code)} ${Math.round(r.max)}°` : '';
 }
 // Sugerencias para la maleta según el clima
 export function weatherPack(w) {

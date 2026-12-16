@@ -183,7 +183,11 @@ export function itemsFor(key) {
     if (n > 0 && dayKey(addMonths(s, n)) === key) out.push({ kind: 'love', label: n % 12 === 0 ? `💍 Aniversario #${n / 12}` : `🗓️ Mesiversario #${n}` });
     if (key === S.settings.start) out.push({ kind: 'love', label: '💞 El día que empezaron' });
   }
-  for (const t of S.data.trips) if (t.start && key >= t.start && key <= (t.end || t.start)) out.push({ kind: 'trip', label: `✈️ ${t.name}` });
+  // Viajes: «día N de M» y lo que tienen en el plan ese día; al tocarlo se abre el Plan del viaje en ese día
+  for (const t of S.data.trips) if (t.start && key >= t.start && key <= (t.end || t.start)) {
+    const n = daysBetween(parseDate(t.start), d) + 1, m = daysBetween(parseDate(t.start), parseDate(t.end || t.start)) + 1, plan = (t.plan || []).filter(p => p.date === key).length;
+    out.push({ kind: 'trip', trip: t, label: `✈️ ${t.name}`, sub: [m > 1 ? `Día ${n} de ${m}` : '', plan ? `${plan} ${plan === 1 ? 'plan' : 'planes'} en el itinerario` : ''].filter(Boolean).join(' · ') });
+  }
   out.push(...carItemsFor(key)); // 🚗 vencimientos y cuota del carro (car.js)
   return out.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 }
@@ -206,7 +210,7 @@ function renderWeek() {
           <button class="wk-date" onclick="openAdd('${k}')" aria-label="Agregar el ${esc(fmtDay(d))}"><b>${cap(d.toLocaleDateString('es', { weekday: 'short' }).replace('.', ''))}</b><span>${d.getDate()}</span></button>
           <div class="wk-items">${vacsOn(k).map(v => `<button class="wk-vac" style="--vc:${esc(v.color || '#3ECF8E')}" onclick="openVac(null,'${v.id}')">${esc(v.emoji || '🏖️')} ${esc(vacTitle(v))}${v.who && v.who !== 'ambos' ? ` · ${esc(v.who === uid() ? 'Tú' : nameOf(v.who).split(' ')[0])}` : ''}</button>`).join('')}${its.length ? its.map(i => i.kind === 'plan'
             ? `<button class="wk-plan" data-ev="${i.ev.id}" onclick="wkTap(this)">${i.time ? `<small>${esc(i.time)}</small> ` : ''}${esc(i.label)}${i.ev.who && i.ev.who !== 'ambos' ? ` · ${esc(nameOf(i.ev.who).split(' ')[0])}` : ''}${i.ev.repeat && i.ev.repeat !== 'none' ? ' ↻' : ''}</button>`
-            : i.kind === 'date' ? `<button class="wk-chip" onclick="openFecha(null,'${i.f.id}')">${esc(i.label)}</button>` : i.kind === 'car' ? `<button class="wk-chip" onclick="go('s-car')">${esc(i.label)}</button>` : `<span class="wk-chip">${esc(i.label)}</span>`).join('')
+            : i.kind === 'date' ? `<button class="wk-chip" onclick="openFecha(null,'${i.f.id}')">${esc(i.label)}</button>` : i.kind === 'car' ? `<button class="wk-chip" onclick="go('s-car')">${esc(i.label)}</button>` : i.kind === 'trip' ? `<button class="wk-chip" onclick="openTrip('${i.trip.id}','${k}')">${esc(i.label)}</button>` : `<span class="wk-chip">${esc(i.label)}</span>`).join('')
             : vacsOn(k).length ? '' : '<span class="wk-none">—</span>'}</div></div>`;
       }).join('')}</div>
       <p class="tiny muted center" style="margin:0">Mantén y arrastra un plan a otro día para moverlo · toca un día para agregar</p>
@@ -318,6 +322,7 @@ function render() {
         <button class="del" aria-label="Agregar a mi calendario" onclick="exportEvent('${i.f.id}')">${icon('cal')}</button>
         <button class="del" aria-label="Borrar fecha" onclick="delFecha('${i.f.id}')">${icon('trash')}</button></li>`
         : i.kind === 'car' ? `<li><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="go('s-car')">${esc(i.label)}<span class="sub">Carro · toca para verlo</span></div></li>`
+        : i.kind === 'trip' ? `<li><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="openTrip('${i.trip.id}','${sel}')">${esc(i.label)}<span class="sub">${i.sub ? esc(i.sub) + ' · ' : ''}toca para ver el plan</span></div></li>`
         : `<li><div class="txt">${esc(i.label)}</div></li>`).join('')
         : vacsOn(sel).length ? '' : '<li class="empty">Nada este día</li>'}</ul></div>`);
   loadPhotos($('s-cal'));
