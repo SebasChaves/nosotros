@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- 🧭 Ícono propio de Postulaciones («Agenda», 1.71.0) para la pantalla de inicio del iPhone (ver docs/POSTULACIONES.md).
+     Abierta desde el ícono (pantalla completa) salta a Futari con ?open=postulaciones (Postulaciones en Inicio).
+     En Safari muestra cómo agregarla a la pantalla de inicio. El nombre no dice de qué es, por si alguien ve la pantalla. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Agenda">
+<meta name="theme-color" content="#F4F3EF">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="postulaciones.webmanifest">
+<link rel="apple-touch-icon" href="icon-empleo-180.png">
+<link rel="icon" href="icon-empleo-180.png">
+<title>Agenda</title>
+<script>
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.replace('./?open=postulaciones');
+</script>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #17171B; background: #F4F3EF;
+    padding: calc(env(safe-area-inset-top) + 32px) 22px calc(env(safe-area-inset-bottom) + 28px); display: flex; flex-direction: column; align-items: center; }
+  img { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 10px 30px -14px rgba(0,0,0,.35); }
+  h1 { font-size: 26px; letter-spacing: -.03em; margin: 18px 0 6px; }
+  p { margin: 0; color: #6D6C73; font-size: 15px; text-align: center; line-height: 1.45; }
+  ol { list-style: none; counter-reset: s; padding: 0; margin: 26px 0; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; }
+  li { counter-increment: s; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: #fff; border: 1px solid #E4E2DC; font-size: 15px; line-height: 1.35; }
+  li::before { content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; color: #fff; background: #17171B; }
+  .ico { display: inline-block; vertical-align: -3px; width: 18px; height: 18px; }
+  a.btn { display: block; width: 100%; max-width: 380px; text-align: center; padding: 15px; border-radius: 12px; font-weight: 700; color: #fff; text-decoration: none; background: #17171B; }
+  small { margin-top: 14px; color: #6D6C73; font-size: 12.5px; text-align: center; max-width: 380px; line-height: 1.4; }
+</style>
+</head>
+<body>
+  <img src="icon-empleo-180.png" alt="">
+  <h1>Agenda</h1>
+  <p>Ponla en tu pantalla de inicio y entra directo, sin pasar por Futari.</p>
+  <ol>
+    <li><span>Toca <b>Compartir</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg> abajo en Safari.</span></li>
+    <li><span>Baja y elige <b>Agregar a inicio</b>.</span></li>
+    <li><span>Deja el nombre «Agenda» y toca <b>Agregar</b>.</span></li>
+  </ol>
+  <a class="btn" href="./?open=postulaciones">Abrir ahora</a>
+  <small>La primera vez que abras el ícono, el iPhone puede pedirte entrar con tu correo y contraseña (cada ícono guarda su sesión aparte).</small>
+</body>
+</html>

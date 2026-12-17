@@ -15,6 +15,7 @@ import { mascotaHTML } from './admin-pet.js';
 import { preguntaHTML } from './admin-pregunta.js';
 import { vacAdminCard } from './vacations.js';
 import { plataAdminCard } from './plata.js';
+import { empleoAdminCard } from './empleo.js';
 import { skinAdminCard } from './settings.js';
 import { ligaAdminCard } from './liga.js';
 import { spAdminCard } from './sorpresa.js';
@@ -267,7 +268,7 @@ function labGame(id) {
 }
 
 function testsHTML() {
-  return `${vacAdminCard()}${plataAdminCard()}${skinAdminCard()}
+  return `${vacAdminCard()}${plataAdminCard()}${empleoAdminCard()}${skinAdminCard()}
     ${giftAdminCards()}
     ${labHTML()}
     <div class="glass stack"><span class="label">🔔 Notificaciones</span>

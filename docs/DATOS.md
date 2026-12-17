@@ -13,6 +13,8 @@ couples/nosotros/<colección>/<id>    todo lo compartido (una colección por sec
 private/<uid>/gifts/<id>             ideas de regalo: solo las ve su dueño
 private/<uid>/regalitos/r-<año>-<dd> regalitos del adviento que planea cada uno (1.17.0, ver docs/ADVIENTO.md)
 private/<uid>/plata/<id>             💼 Mi plata (1.63.0): finanzas personales de cada uno (cfg, m-, l-, c-, f-, sched; ver docs/MIPLATA.md)
+private/<uid>/empleo/<id>            🧭 Postulaciones (1.71.0): búsqueda de trabajo de cada uno (cfg, a-, t-, v-, r-, q-, st, sched; ver docs/POSTULACIONES.md)
+private/<uid>/empleocv/<cv>-<n>      Archivos de los CV de Postulaciones en pedazos de base64 (no se escucha: se lee al abrirlos)
 adminlogs/nosotros/<colección>/<id>  registros de Administración (1.12.1): los dos escriben, solo el dueño lee y borra
 ```
 

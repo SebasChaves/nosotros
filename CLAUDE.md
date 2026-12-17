@@ -24,6 +24,7 @@ Lee estos documentos antes de cambiar algo:
 | [docs/FRUTA.md](docs/FRUTA.md) | Juego Pura fruta (combinar 3): motor, niveles, especiales, datos y calibración |
 | [docs/PARADA.md](docs/PARADA.md) | Juego La parada (sorpresa del dueño, todavía sin regalar) |
 | [docs/MIPLATA.md](docs/MIPLATA.md) | 💼 Mi plata: mini-app de finanzas personales del dueño (aparte de Gastos, con estilos y datos propios en `private/<uid>/plata`), préstamos, tarjetas, pagos y avisos |
+| [docs/POSTULACIONES.md](docs/POSTULACIONES.md) | 🧭 Postulaciones: mini-app de búsqueda de trabajo del dueño (aparte, estilos propios «tablero de trabajo», datos en `private/<uid>/empleo`), recordatorios con campana propia, plantillas de correo, CV en archivo, IA para leer ofertas |
 | [docs/VACACIONES.md](docs/VACACIONES.md) | Vacaciones del trabajo: saldo, acreditación, solicitudes, feriados; solo el dueño la ve hasta compartirla en Administración |
 | [docs/ADVIENTO.md](docs/ADVIENTO.md) | Calendario de adviento (15 nov – 31 dic): casillas, llenarle casillas a la pareja, datos y avisos |
 | [docs/PENDIENTES.md](docs/PENDIENTES.md) | Cosas pospuestas, ideas, servicios externos y trampas conocidas (iPhone/Android) |
@@ -49,6 +50,12 @@ Calendario, Buscador ni Gastos (única excepción, pedida por el dueño en 1.65.
 pagó él, sin copiarlos), y **no le apliques el look de Futari ni de Scrapbook**: tiene sus propios estilos (`.mp-`;
 desde 1.64.0 «fintech oscuro», siempre oscuro, con letra Inter) y su configuración guiada (`plata-intro.js`).
 Ver [docs/MIPLATA.md](docs/MIPLATA.md).
+
+**🧭 Postulaciones** (1.71.0, `empleo.js` + `empleo.css`) es otra **app aparte**, como Mi plata, para la búsqueda de trabajo
+del dueño: mismas reglas (solo él la ve hasta dársela en Administración → Pruebas; datos en `private/<uid>/empleo`, los
+archivos del CV en `private/<uid>/empleocv`; sin mención en `version.json` ni en la guía; sin conexión con Inicio, «Hoy»,
+la campana de Futari, Calendario ni Gastos). Tiene **su propia campana** (Agenda) y su look «tablero de trabajo» (claro,
+`.ep-`, letra Geist): **no le apliques el de Futari, Scrapbook ni Mi plata**. Ver [docs/POSTULACIONES.md](docs/POSTULACIONES.md).
 
 **Diseño «Scrapbook»** (1.35.0, Ajustes → Tu estilo → Diseño): el que eligió la pareja; cambia **toda la app**, con modo
 claro y oscuro, y es para los dos. «El de siempre» sigue siendo el predeterminado y no se quita. **Pantallas nuevas:

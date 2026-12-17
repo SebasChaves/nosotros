@@ -21,7 +21,8 @@
 // v15: bitácora en KV (avisos programados «nlog:<día>», respaldo «blog:<día>», errores «elog:<día>») y POST /bitacora.
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
 // v26: Mi plata (plata.js): 9:00 aviso de pagos personales que se acercan, leyendo private/<uid>/plata/sched.
-const WORKER_VERSION = 26; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+// v27: Postulaciones (empleo.js): 9:00 aviso de sus recordatorios (private/<uid>/empleo/sched) y POST /oferta (leer una oferta con IA).
+const WORKER_VERSION = 27; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -37,7 +38,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     if (req.method === 'GET') return json({ ok: true, service: 'futari-push', version: WORKER_VERSION, ready: !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.FIREBASE_PROJECT_ID && env.ALLOWED_UIDS), scheduled: !!env.FIREBASE_SA });
-    if (req.method !== 'POST' || !['/notify', '/diagnostico', '/link', '/chef', '/respaldo', '/bitacora'].includes(url.pathname)) return json({ error: 'not-found' }, 404);
+    if (req.method !== 'POST' || !['/notify', '/diagnostico', '/link', '/chef', '/oferta', '/respaldo', '/bitacora'].includes(url.pathname)) return json({ error: 'not-found' }, 404);
 
     // 1. ¿Quién pide? Sesión de Firebase válida y de la pareja
     let who;
@@ -65,6 +66,11 @@ export default {
     if (url.pathname === '/chef') { // «Pregúntale al chef» (recipes.js): arma una receta con IA
       let b3; try { b3 = await req.json(); } catch { return json({ error: 'bad-json' }, 400); }
       try { return json(await chef(env, b3)); }
+      catch (e) { const m = String(e.message || e); return json({ error: m.startsWith('no-ai') ? 'no-ai' : /limit|429|quota|neurons/i.test(m) ? 'limit' : 'ai', detail: m.slice(0, 300) }, m.startsWith('no-ai') ? 501 : 502); }
+    }
+    if (url.pathname === '/oferta') { // Postulaciones (empleo.js): «Llenar con IA» lee el texto de una oferta de trabajo
+      let b6; try { b6 = await req.json(); } catch { return json({ error: 'bad-json' }, 400); }
+      try { return json(await readJob(env, String(b6.text || ''))); }
       catch (e) { const m = String(e.message || e); return json({ error: m.startsWith('no-ai') ? 'no-ai' : /limit|429|quota|neurons/i.test(m) ? 'limit' : 'ai', detail: m.slice(0, 300) }, m.startsWith('no-ai') ? 501 : 502); }
     }
     if (url.pathname === '/link') { // abre un enlace corto de Google Maps (maps.app.goo.gl) y devuelve a dónde lleva
@@ -315,6 +321,56 @@ async function chef(env, b) {
     messages: [{ role: 'system', content: CHEF_SYSTEM + '\nResponde SOLO con un objeto JSON con las claves name, emoji, min, servings, ingredients, steps, tips. Sin texto antes ni después.' }, { role: 'user', content: user }] });
   const raw = res?.response ?? res;
   return { recipe: cleanRecipe(typeof raw === 'object' ? raw : firstJson(raw)), engine: 'workers-ai' };
+}
+
+/* ---------- Leer una oferta de trabajo (Postulaciones, v27) ----------
+   Mismo motor que el chef: Claude si hay ANTHROPIC_API_KEY, si no Workers AI. Devuelve { job: { company, role, mode, place,
+   salary, src, contact, email, link, summary, reqs[] }, engine }. No guarda nada. */
+const JOB_SCHEMA = { type: 'object', additionalProperties: false, required: ['company', 'role', 'mode', 'place', 'salary', 'src', 'contact', 'email', 'link', 'summary', 'reqs'],
+  properties: { company: { type: 'string' }, role: { type: 'string' }, mode: { type: 'string' }, place: { type: 'string' }, salary: { type: 'string' }, src: { type: 'string' },
+    contact: { type: 'string' }, email: { type: 'string' }, link: { type: 'string' }, summary: { type: 'string' }, reqs: { type: 'array', items: { type: 'string' } } } };
+const JOB_SYSTEM = `Lees ofertas de trabajo pegadas por una persona en Costa Rica y sacas los datos para anotar su postulación. Escribe en español.
+Devuelve:
+- company: nombre de la empresa que contrata (si es una agencia de reclutamiento y se sabe el cliente, el cliente; si no, la agencia). Cadena vacía si no aparece.
+- role: el puesto, corto (ej. «Desarrollador backend semi-senior»)
+- mode: exactamente «Remoto», «Híbrido», «Presencial» o cadena vacía si no lo dice
+- place: ciudad o provincia, corto (cadena vacía si no lo dice)
+- salary: el salario o rango tal como lo dice, con moneda (cadena vacía si no lo dice; no lo inventes)
+- src: exactamente una de «LinkedIn», «Correo», «Referido», «Página de la empresa», «Bolsa de empleo», «Reclutador» si se nota de dónde viene; si no, cadena vacía
+- contact: nombre de la persona de contacto o reclutador (cadena vacía si no hay)
+- email: correo para postularse (cadena vacía si no hay)
+- link: enlace para postularse si aparece en el texto (cadena vacía si no hay)
+- summary: 1 o 2 frases sobre el puesto y la empresa
+- reqs: hasta 8 requisitos principales, cortos
+No inventes datos que no estén en el texto.`;
+function cleanJob(j) {
+  if (!j || typeof j !== 'object') throw new Error('bad-job');
+  const s = (v, n) => String(v ?? '').trim().slice(0, n);
+  const out = { company: s(j.company, 60), role: s(j.role, 80), mode: ['Remoto', 'Híbrido', 'Presencial'].includes(s(j.mode, 20)) ? s(j.mode, 20) : '', place: s(j.place, 60), salary: s(j.salary, 60),
+    src: s(j.src, 30), contact: s(j.contact, 60), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s(j.email, 80)) ? s(j.email, 80) : '', link: /^https?:\/\//i.test(s(j.link, 400)) ? s(j.link, 400) : '',
+    summary: s(j.summary, 400), reqs: (Array.isArray(j.reqs) ? j.reqs : []).map(x => s(x, 120)).filter(Boolean).slice(0, 8) };
+  if (!out.company && !out.role) throw new Error('bad-job');
+  return out;
+}
+async function readJob(env, text) {
+  const user = `Oferta de trabajo:\n${text.slice(0, 12000)}`;
+  if (text.trim().length < 40) throw new Error('bad-job');
+  if (env.ANTHROPIC_API_KEY) {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+      body: JSON.stringify({ model: env.CHEF_MODEL || 'claude-opus-5-5', max_tokens: 4000, fallbacks: 'default', system: JOB_SYSTEM,
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: JOB_SCHEMA } }, messages: [{ role: 'user', content: user }] }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`claude ${r.status} ${d?.error?.message || ''}`);
+    if (d.stop_reason === 'refusal') throw new Error('refusal');
+    const t = (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+    return { job: cleanJob(firstJson(t)), engine: 'claude' };
+  }
+  if (!env.AI) throw new Error('no-ai: falta el binding «AI» (Workers AI) en Cloudflare');
+  const res = await env.AI.run(env.CHEF_CF_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', { max_tokens: 1200,
+    messages: [{ role: 'system', content: JOB_SYSTEM + '\nResponde SOLO con un objeto JSON con las claves company, role, mode, place, salary, src, contact, email, link, summary, reqs. Sin texto antes ni después.' }, { role: 'user', content: user }] });
+  const raw = res?.response ?? res;
+  return { job: cleanJob(typeof raw === 'object' ? raw : firstJson(raw)), engine: 'workers-ai' };
 }
 
 /* ---------- Enlaces de mapas ---------- */
@@ -665,6 +721,19 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
       if (!due.length) continue;
       const when = n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`;
       add(u, 'plata', { title: due.length === 1 ? '💼 Se acerca un pago' : `💼 Se acercan ${due.length} pagos`, body: due.map(i => `${i.e || '💳'} ${i.n} ${when(inDays(i.d))}`).join(' · '), url: './?open=plata', tag: `plata-${today}` });
+    }
+  }
+
+  // 3g. Postulaciones (empleo.js, v27): a las 9:00, a quien tenga recordatorios que empiezan hoy (entrevista mañana u hoy,
+  //   seguimiento, días sin postular, meta de la semana, próximo paso o uno propio). La app mantiene al día
+  //   private/<uid>/empleo/sched = { items: [{ d, l, n? }] }: l es un texto neutro; n (con la empresa) solo si lo prendió. Lee 2 docs.
+  if (onTheHour && hour === 9) {
+    const sch = await db.getRoot(members.map(u => `private/${u}/empleo/sched`));
+    for (const u of members) {
+      const due = (sch[`private/${u}/empleo/sched`]?.items || []).filter(i => i?.d === today && (i.l || i.n));
+      if (!due.length) continue;
+      const txt = [...new Set(due.map(i => String(i.n || i.l).slice(0, 60)))];
+      add(u, 'empleo', { title: due.length === 1 ? '🧭 Postulaciones: tienes algo pendiente' : `🧭 Postulaciones: ${due.length} pendientes`, body: txt.join(' · '), url: './?open=empleo', tag: `empleo-${today}` });
     }
   }
 

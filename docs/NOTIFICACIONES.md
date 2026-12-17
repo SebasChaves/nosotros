@@ -158,6 +158,15 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
 - Probado con `runSchedule(..., { dryRun: true })` contra el emulador. **Hay que pegarlo en Cloudflare**; mientras tanto solo
   avisa la campana de la app. Ver docs/MIPLATA.md.
 
+### Postulaciones (v27, app 1.71.0)
+
+- A las 9:00 lee `private/<uid>/empleo/sched` de cada uno (2 lecturas al día) y manda un aviso, tipo `empleo`, `?open=empleo`,
+  etiqueta `empleo-<día>`, con los recordatorios que empiezan ese día (entrevista, seguimiento, días sin postular, meta,
+  próximo paso, los propios). Texto neutro, sin la empresa, salvo que se prenda en Postulaciones → Ajustes.
+- `POST /oferta` (`readJob`): lee el texto de una oferta de trabajo con IA (mismo motor que `/chef`) y devuelve los datos.
+- Probado en seco con `TEST_FIRESTORE` contra el emulador. **Hay que pegarlo en Cloudflare** (incluye la v26). Ver
+  docs/POSTULACIONES.md.
+
 ### Capítulo nuevo de una serie (v24, app 1.53.0)
 
 - A las 18:00 consulta `shows` con `nextEp == hoy` (1 consulta al día) y a los dos les manda «📺 Hoy sale capítulo de «X»»
