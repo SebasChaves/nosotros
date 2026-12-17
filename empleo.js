@@ -18,7 +18,7 @@
 //   q-…     pregunta de entrevista { q, a, tag, at }
 //   st      recordatorios automáticos pospuestos o hechos { snooze: { clave: 'AAAA-MM-DD' }, done: { clave: ms } }
 //   sched   lo que lee el Worker a las 9:00: { items: [{ d, l, n? }], at }
-import { setDoc, deleteDoc, writeBatch, getDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { setDoc, deleteDoc, writeBatch, getDoc, getDocFromCache } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, auth, esc, paint, on, onShow, expose, go, gates, gateOn, uid, privRef, todayKey, dayKey, parseDate, write, warn,
          partnerUid, nameOf, coupleRef, ask } from './core.js';
 import { isOwner } from './gifts.js';
@@ -328,6 +328,7 @@ function boardHTML() {
 function detailHTML() {
   const a = appById(cur); if (!a) return cur === justMade ? '' : '<p class="ep-empty">Esa postulación ya no está.</p>';
   const tk = todayKey(), v = a.cv ? cvById(a.cv) : null, sg = stageOf(a.stage);
+  prefetchCvs([v]);
   const ints = [...(a.ints || [])].sort((x, y) => (x.d + (x.h || '')) < (y.d + (y.h || '')) ? -1 : 1);
   const log = [...(a.log || [])].sort((x, y) => (y.d || '') < (x.d || '') ? -1 : (y.d || '') > (x.d || '') ? 1 : (y.at || 0) - (x.at || 0));
   const showOffer = a.offer || ['ofe', 'ace'].includes(a.stage);
@@ -429,6 +430,7 @@ function cvHTML() {
   const langs = LANGS.filter(l => all.some(v => (v.lang || 'Español') === l));
   if (cvF !== 'all' && !langs.includes(cvF)) cvF = 'all';
   const V = cvF === 'all' ? all : all.filter(v => (v.lang || 'Español') === cvF);
+  prefetchCvs(all);
   return `${sec('Tus versiones', `<button class="ep-link" onclick="epCv()">+ Agregar</button>`)}
     ${langs.length > 1 ? `<div class="ep-chips">${chip(cvF === 'all', `Todos ${mono(all.length)}`, `epCvF('all')`)}${langs.map(l => chip(cvF === l, `${esc(l)} ${mono(all.filter(v => (v.lang || 'Español') === l).length)}`, `epCvF('${l}')`)).join('')}</div>` : ''}
     ${V.length ? V.map(v => { const used = A.filter(a => a.cv === v.id), resp = used.filter(responded).length, isMain = v.id === m;
@@ -440,30 +442,63 @@ function cvHTML() {
     <p class="ep-note center">Los archivos se guardan en tu espacio privado. No entran en el respaldo que bajas en Ajustes de Futari: guarda también tu original.</p>`;
 }
 const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
-const blobs = new Map();
-async function cvBlob(v) {
-  const k = `${v.id}:${v.file?.at}`; if (blobs.has(k)) return blobs.get(k);
-  const parts = await Promise.all(Array.from({ length: v.file.parts || 1 }, (_, i) => getDoc(privRef('empleocv', `${v.id}-${i}`))));
-  const s = parts.map(p => p.data()?.d || '').join(''); if (!s) throw new Error('vacío');
-  const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  const b = new Blob([u8], { type: v.file.type || 'application/pdf' }); blobs.set(k, b); return b;
+/* Archivos de los CV (1.73.0, arreglo «se queda en Abriendo…» del iPhone):
+   - Se bajan ANTES del toque (al pintar Tus CV o la hoja de correo) y quedan en memoria: así abrir y compartir pasan dentro
+     del mismo toque. Si se bajaban después, el iPhone ya no dejaba abrir ni compartir (se pierde el permiso del toque).
+   - Cada pedazo se lee primero de la caché del teléfono y, si no está, del servidor con un tiempo máximo: al volver de
+     ver un PDF la conexión de Firebase puede quedar dormida y la lectura esperaba para siempre.
+   - Si todavía no estaba listo, se baja y sale un mensaje con el botón para abrir o compartir (un toque nuevo). */
+const blobs = new Map(), loading = new Map();
+const blobKey = v => `${v.id}:${v.file?.at}`;
+const cvReady = v => blobs.get(blobKey(v)) || null;
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('tardó')), ms))]);
+async function readPart(id) {
+  const r = privRef('empleocv', id);
+  try { const c = await getDocFromCache(r); if (c.exists()) return c; } catch {}
+  return withTimeout(getDoc(r), 15000);
 }
-async function epCvOpen(id) {
+function cvBlob(v) {
+  const k = blobKey(v); if (blobs.has(k)) return Promise.resolve(blobs.get(k));
+  if (loading.has(k)) return loading.get(k);
+  const p = (async () => {
+    const parts = await Promise.all(Array.from({ length: v.file.parts || 1 }, (_, i) => readPart(`${v.id}-${i}`)));
+    const s = parts.map(x => x.data()?.d || '').join(''); if (!s) throw new Error('vacío');
+    const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const b = new Blob([u8], { type: v.file.type || 'application/pdf' }); blobs.set(k, b); return b;
+  })().finally(() => loading.delete(k));
+  loading.set(k, p); return p;
+}
+// Baja en segundo plano los CV que se pueden abrir desde la pantalla actual
+function prefetchCvs(list) { setTimeout(() => { for (const v of list) if (v?.file && !cvReady(v)) cvBlob(v).catch(() => {}); }, 300); }
+const cvFile = (v, b) => new File([b], v.file.name, { type: v.file.type || 'application/pdf' });
+function openBlob(v, b) {
+  const url = URL.createObjectURL(b), x = document.createElement('a');
+  x.href = url; x.download = v.file.name; document.body.appendChild(x); x.click(); x.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+const cvErr = () => epToast(navigator.onLine ? 'No se pudo bajar el archivo. Prueba de nuevo.' : 'Para abrirlo la primera vez necesitas internet');
+// Prepara el archivo y deja el botón listo en el mensaje (para que el toque de abrir o compartir sea nuevo)
+async function prepare(v, label, fn) {
+  epToast('Preparando el archivo…', null, null, true);
+  try { await cvBlob(v); epToast('Tu CV está listo', fn, label); }
+  catch (e) { console.error(e); cvErr(); }
+}
+function epCvOpen(id) {
   const v = cvById(id); if (!v?.file) return epToast('Ese CV no tiene archivo');
-  epToast('Abriendo…');
-  try {
-    const b = await cvBlob(v), url = URL.createObjectURL(b), x = document.createElement('a');
-    x.href = url; x.download = v.file.name; x.target = '_blank'; x.rel = 'noopener'; document.body.appendChild(x); x.click(); x.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch (e) { console.error(e); epToast(navigator.onLine ? 'No se pudo abrir el archivo' : 'Para abrirlo la primera vez necesitas internet'); }
+  const b = cvReady(v); if (!b) return prepare(v, 'Abrir', () => epCvOpen(id));
+  try { openBlob(v, b); } catch (e) { console.error(e); epToast('No se pudo abrir el archivo'); }
 }
-async function epCvShare(id) {
+let sharing = false;
+function epCvShare(id) {
   const v = cvById(id); if (!v?.file) return;
-  try {
-    const f = new File([await cvBlob(v)], v.file.name, { type: v.file.type || 'application/pdf' });
-    if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], title: v.file.name });
-    else epCvOpen(id);
-  } catch (e) { if (e?.name !== 'AbortError') { console.error(e); epToast('No se pudo compartir'); } }
+  const b = cvReady(v); if (!b) return prepare(v, 'Compartir', () => epCvShare(id));
+  const f = cvFile(v, b);
+  if (!navigator.canShare?.({ files: [f] })) return openBlob(v, b);
+  if (sharing && Date.now() - sharing < 30000) return epToast('Termina primero de compartir el anterior');
+  sharing = Date.now();
+  navigator.share({ files: [f], title: v.file.name })
+    .catch(e => { if (e?.name !== 'AbortError') { console.error(e); epToast(e?.name === 'NotAllowedError' ? 'Toca Compartir otra vez' : 'No se pudo compartir'); } })
+    .finally(() => { sharing = false; });
 }
 
 /* ---------- Preguntas de entrevista ---------- */
@@ -548,11 +583,13 @@ const sheetOpen = () => !!sel('#epSheet.show');
 function openEp(html, keep = false) { const sh = $('epSheet'); if (!sh) return; if (!keep) $('epSheetBody').innerHTML = ''; paint('epSheetBody', html); sh.classList.add('show'); if (!keep) sh.querySelector('.ep-panel').scrollTop = 0; }
 function epClose() { $('epSheet')?.classList.remove('show'); draft = null; confirmFn = null; }
 function epBack() { if (sheetOpen()) return epClose(); if (PARENT[tab]) return epTab(PARENT[tab]); if (tab !== 'home') return epTab('home'); go('s-more'); }
-function epToast(text, undo) {
+// undo = función del botón (por defecto «Deshacer»; label cambia el texto); sticky = no se esconde solo (hasta el siguiente)
+function epToast(text, undo, label = 'Deshacer', sticky = false) {
   const t = $('epToast'); if (!t) return;
   clearTimeout(toastT); undoFn = undo || null;
-  t.innerHTML = `<span>${esc(text)}</span>${undo ? '<button onclick="epUndo()">Deshacer</button>' : ''}`;
-  t.classList.add('show'); toastT = setTimeout(() => { t.classList.remove('show'); undoFn = null; }, undo ? 5500 : 2600);
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? `<button onclick="epUndo()">${esc(label || 'Deshacer')}</button>` : ''}`;
+  t.classList.add('show');
+  if (!sticky) toastT = setTimeout(() => { t.classList.remove('show'); undoFn = null; }, undo ? 6500 : 2600);
 }
 function epUndo() { const f = undoFn; undoFn = null; $('epToast')?.classList.remove('show'); f?.(); }
 function confirmEp(text, ok, fn) {
@@ -765,6 +802,7 @@ function epMail(id, kind) {
 }
 function mailSheet(first) {
   const d = draft, a = appById(d.app), t = tpls().find(x => x.id === d.tpl) || {}, v = a?.cv ? cvById(a.cv) : null;
+  if (first) prefetchCvs([v]);
   openEp(`<div class="ep-sh"><b class="ep-shT">Correo · ${esc(a?.co || '')}</b>
     <div class="ep-chips">${tpls().sort((x, y) => (x.at || 0) - (y.at || 0)).map(x => chip(d.tpl === x.id, `${esc(x.e || '✉️')} ${esc(x.n)}`, `epMailTpl('${x.id}')`)).join('')}</div>
     ${field('Para', inp('epMTo', a?.cm, 'correo@empresa.com', 'inputmode="email" autocomplete="off" data-fresh'))}
@@ -792,13 +830,20 @@ function epMailOpen() {
   const to = val('epMTo').trim();
   location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(val('epMS'))}&body=${encodeURIComponent(val('epMB'))}`;
 }
-async function epMailShare() {
+// Sin esperas antes de navigator.share (el iPhone exige que pase dentro del toque): el CV ya se bajó al abrir la hoja
+function epMailShare() {
   const d = draft, a = appById(d?.app), v = a?.cv ? cvById(a.cv) : null, text = val('epMB'), title = val('epMS');
-  try {
-    let data = { title, text };
-    if (d?.cv && v?.file) { const f = new File([await cvBlob(v)], v.file.name, { type: v.file.type || 'application/pdf' }); if (navigator.canShare?.({ files: [f], text })) data = { files: [f], title, text }; }
-    if (navigator.share) await navigator.share(data); else epMailCopy();
-  } catch (e) { if (e?.name !== 'AbortError') { console.error(e); epToast('No se pudo compartir'); } }
+  if (!navigator.share) return epMailCopy();
+  let data = { title, text };
+  if (d?.cv && v?.file) {
+    const b = cvReady(v); if (!b) return prepare(v, 'Compartir', epMailShare);
+    const f = cvFile(v, b); if (navigator.canShare?.({ files: [f], text })) data = { files: [f], title, text };
+  }
+  if (sharing && Date.now() - sharing < 30000) return epToast('Termina primero de compartir el anterior');
+  sharing = Date.now();
+  navigator.share(data)
+    .catch(e => { if (e?.name !== 'AbortError') { console.error(e); epToast(e?.name === 'NotAllowedError' ? 'Toca Compartir otra vez' : 'No se pudo compartir'); } })
+    .finally(() => { sharing = false; });
 }
 function epMailDone() {
   const d = draft, a = appById(d?.app); if (!a) return epClose();

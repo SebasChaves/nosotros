@@ -217,6 +217,13 @@ la pareja (`money.js`, docs/GASTOS.md).
   Más dice «Puedes gastar ₡…». Consola sin errores nuevos.
 - Ojo: Futari tiene una clase global `.lock` (fija a pantalla completa); por eso las filas usan `.mp-lk` y `.mp-cr`.
 
+## Actualización sola (1.73.0, lo pidió el dueño)
+
+- Dentro de Mi plata (y de Postulaciones) no salen la barra «Hay una versión nueva» ni Novedades: se recarga sola cuando
+  hay versión nueva y no se está usando (sin la hoja ni la configuración guiada abiertas, sin escribir y 15 s sin tocar, o
+  en segundo plano) y vuelve a Mi plata. Una sola vez por versión (`sessionStorage futari-silent`). Ver app.js (`APART`) y
+  docs/POSTULACIONES.md.
+
 ## Pendiente / ideas
 
 - Transferencias entre cuentas (por ahora: ajustar el saldo de cada una).

@@ -147,6 +147,24 @@ nota reinicia el seguimiento. «Listo» guarda `st.done[clave]`, «Después» `s
 - Filtro por idioma en Tus CV (Todos · Español · Inglés · Otro, con cuántos hay): solo aparece si hay CV en más de un idioma.
 - Probado en el emulador con tres CV (dos en español y uno en inglés): marcar el principal, el filtro y la postulación nueva.
 
+## Arreglo «se queda en Abriendo…» (1.73.0, lo reportó el dueño en iPhone)
+
+- Causa: el archivo del CV se bajaba de Firestore **después** del toque. En iPhone, abrir o compartir tienen que pasar dentro
+  del toque (si hay una espera antes, se pierde el permiso), y al volver de ver un PDF la conexión de Firebase podía quedar
+  dormida y la lectura (`getDoc`) esperaba para siempre.
+- Arreglo: los archivos se bajan **antes** (`prefetchCvs` al pintar Tus CV, el detalle de una postulación y la hoja de
+  correo) y quedan en memoria; cada pedazo se lee primero de la caché del teléfono y, si no está, del servidor con un máximo
+  de 15 s. Abrir y compartir ya no esperan nada. Si el archivo no estaba listo, sale «Preparando el archivo…» y luego
+  «Tu CV está listo» con el botón Abrir o Compartir (un toque nuevo). Abrir ya no usa `target=_blank` (en la app instalada
+  del iPhone abría una ventana que no podía leer el archivo). No se deja compartir otro mientras el anterior sigue abierto.
+- Probado en el emulador: abrir y compartir dos CV seguidos, y el caso sin el archivo listo. **Falta confirmarlo en el iPhone.**
+
+## Actualización sola (1.73.0, lo pidió el dueño)
+
+- Dentro de Mi plata y Postulaciones no salen la barra «Hay una versión nueva» ni Novedades: la app se recarga sola cuando
+  hay versión nueva y no se está usando (sin hojas abiertas, sin escribir y 15 s sin tocar, o en segundo plano) y vuelve a
+  la misma sección. Novedades salen al volver a Futari. En el resto de Futari todo sigue igual. Ver app.js (`APART`).
+
 ## Pendiente / ideas
 
 - Mover tarjetas arrastrándolas en el tablero.

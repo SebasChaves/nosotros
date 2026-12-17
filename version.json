@@ -1,7 +1,8 @@
 {
-  "version": "1.72.0",
+  "version": "1.73.0",
   "notes": ["🔧 Mejoras y arreglos."],
   "history": [
+    { "version": "1.73.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.72.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.71.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.70.0", "notes": ["🔧 Mejoras y arreglos."] },

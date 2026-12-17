@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail,
   from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { onSnapshot, disableNetwork, enableNetwork, query, where, documentId, getDocs, waitForPendingWrites } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, auth, db, go, esc, openSheet, configured, placeTabPill, coupleRef, col, privCol, COLLECTIONS, PRIVATE, toast, expose, rerender, rerenderAll,
-         partnerUid, profile, uid, ask, inBar, setBar, barIds, dayKey, EMU, dataReady, vnum, logHooks } from './core.js';
+         partnerUid, profile, uid, ask, inBar, setBar, barIds, dayKey, EMU, dataReady, vnum, logHooks, screenHooks } from './core.js';
 if (EMU) window.__S = S; // solo emulador: para las pruebas automáticas
 import './home.js';
 import './decide.js';
@@ -59,7 +59,7 @@ import { startPresence } from './presence.js';
 import { maybeStartTour, resetTourCheck } from './tour.js';
 
 // Versión de esta copia de la app. Súbela junto con version.json y la caché de sw.js al publicar.
-export const APP_VERSION = '1.72.0';
+export const APP_VERSION = '1.73.0';
 window.FUTARI_VERSION = APP_VERSION; // lo guarda el registro de ingresos (panel de administración)
 
 // Si la app estuvo abierta hace poco (Android la cierra sola al salir), se vuelve rápido a la misma pantalla.
@@ -297,9 +297,33 @@ function afterIn() {
   setInterval(checkUpdate, 30 * 60000);
 }
 const getVersion = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
+/* Apps aparte (Mi plata y Postulaciones, 1.73.0, lo pidió el dueño): ahí no sale la barra de «Hay una versión nueva» ni
+   Novedades; la app se actualiza sola cuando no se está escribiendo nada ni hay una hoja abierta (al recargar vuelve a la
+   misma sección, por RESUME_KEY). En el resto de Futari todo sigue igual. */
+const APART = ['s-plata', 's-empleo'];
+const inApart = () => APART.includes(document.querySelector('.screen.active')?.id);
+let newVersion = null, lastTouch = Date.now(), silentT = null;
+addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
+addEventListener('input', () => { lastTouch = Date.now(); }, true);
+const apartBusy = () => !!document.querySelector('#mpSheet.show, #epSheet.show, #mpIntro:not(.off)') ||
+  !!document.activeElement?.matches?.('input, textarea, select') || Date.now() - lastTouch < 15000;
+function silentUpdate() {
+  clearTimeout(silentT);
+  if (!newVersion || !inApart()) return;
+  if (!document.hidden && apartBusy()) { silentT = setTimeout(silentUpdate, 10000); return; }
+  // Una sola vez por versión: si después de recargar sigue la vieja (la caché), no se recarga en bucle
+  try { if (sessionStorage.getItem('futari-silent') === newVersion) return; sessionStorage.setItem('futari-silent', newVersion); } catch {}
+  $('updateBar')?.remove();
+  (async () => { try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch {} location.reload(); })();
+}
+screenHooks.push(id => { if (APART.includes(id)) { $('updateBar')?.remove(); if (newVersion) silentT = setTimeout(silentUpdate, 3000); } });
+addEventListener('visibilitychange', () => { if (inApart()) { if (newVersion) silentUpdate(); else if (!document.hidden) checkUpdate(); } });
 async function checkUpdate() {
   let v; try { v = await getVersion(); } catch { return; }
-  if (!v?.version || v.version === APP_VERSION || $('updateBar')) return;
+  if (!v?.version || v.version === APP_VERSION) return;
+  newVersion = v.version;
+  if (inApart()) return silentUpdate();
+  if ($('updateBar')) return;
   const bar = document.createElement('div'); bar.className = 'update-bar'; bar.id = 'updateBar'; bar.setAttribute('role', 'status');
   bar.innerHTML = `<span style="font-size:20px">✨</span><div class="grow"><b style="display:block">Hay una versión nueva</b><span class="tiny muted">${esc((v.notes || [])[0] || 'Mejoras y arreglos')}</span></div>
     <button class="btn small" onclick="updateNow(this)">Actualizar</button><button class="x" aria-label="Después" onclick="this.parentElement.remove()">✕</button>`;
@@ -317,7 +341,7 @@ const newsSeen = () => { try { return localStorage.getItem('futari-version') ===
 let newsBusy = false;
 async function showNews(seen, tries = 0) {
   if (newsSeen() || newsBusy) return; // ya se vieron (o ya están en pantalla): no repetir
-  if ($('lockScreen') || $('tour') || document.querySelector('.dialog') || $('sheet')?.classList.contains('show') || document.hidden) {
+  if ($('lockScreen') || $('tour') || document.querySelector('.dialog') || $('sheet')?.classList.contains('show') || document.hidden || inApart()) {
     if (tries < 600) setTimeout(() => showNews(seen, tries + 1), 1000);
     return;
   }
