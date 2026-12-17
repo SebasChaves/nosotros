@@ -159,6 +159,11 @@ nota reinicia el seguimiento. «Listo» guarda `st.done[clave]`, «Después» `s
   del iPhone abría una ventana que no podía leer el archivo). No se deja compartir otro mientras el anterior sigue abierto.
 - Probado en el emulador: abrir y compartir dos CV seguidos, y el caso sin el archivo listo. **Falta confirmarlo en el iPhone.**
 
+- **1.74.0:** al reemplazar el archivo de un CV, los pedazos se llaman igual (`<id>-0`…) y el teléfono seguía abriendo la copia
+  vieja de su caché (lo reportó el dueño). Ahora cada pedazo de la caché solo sirve si su `at` coincide con `file.at`; si no,
+  se pide al servidor (y sin internet avisa en vez de abrir el viejo). Probado en el emulador cambiando el archivo desde
+  «otro dispositivo».
+
 ## Actualización sola (1.73.0, lo pidió el dueño)
 
 - Dentro de Mi plata y Postulaciones no salen la barra «Hay una versión nueva» ni Novedades: la app se recarga sola cuando

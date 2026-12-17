@@ -452,16 +452,20 @@ const blobs = new Map(), loading = new Map();
 const blobKey = v => `${v.id}:${v.file?.at}`;
 const cvReady = v => blobs.get(blobKey(v)) || null;
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('tardó')), ms))]);
-async function readPart(id) {
+// at = cuándo se subió el archivo (v.file.at). Al reemplazar un CV los pedazos se llaman igual (<id>-0, <id>-1…), así que la
+// copia del teléfono puede ser del archivo viejo: solo sirve si su «at» coincide; si no, se pide al servidor (1.74.0).
+async function readPart(id, at) {
   const r = privRef('empleocv', id);
-  try { const c = await getDocFromCache(r); if (c.exists()) return c; } catch {}
-  return withTimeout(getDoc(r), 15000);
+  try { const c = await getDocFromCache(r); if (c.exists() && (!at || c.data()?.at === at)) return c; } catch {}
+  const s = await withTimeout(getDoc(r), 15000);
+  if (at && s.data()?.at !== at) throw new Error('archivo viejo'); // sin internet solo hay la copia vieja: mejor avisar que abrir otra
+  return s;
 }
 function cvBlob(v) {
   const k = blobKey(v); if (blobs.has(k)) return Promise.resolve(blobs.get(k));
   if (loading.has(k)) return loading.get(k);
   const p = (async () => {
-    const parts = await Promise.all(Array.from({ length: v.file.parts || 1 }, (_, i) => readPart(`${v.id}-${i}`)));
+    const parts = await Promise.all(Array.from({ length: v.file.parts || 1 }, (_, i) => readPart(`${v.id}-${i}`, v.file.at)));
     const s = parts.map(x => x.data()?.d || '').join(''); if (!s) throw new Error('vacío');
     const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const b = new Blob([u8], { type: v.file.type || 'application/pdf' }); blobs.set(k, b); return b;
