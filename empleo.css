@@ -225,6 +225,10 @@ html:not([data-ts="n"]) #s-empleo .ep-body, html:not([data-ts="n"]) #s-empleo .e
 #s-empleo .ep-cv { gap: 10px; }
 #s-empleo .ep-file { flex: none; width: 40px; height: 48px; border-radius: 6px; display: grid; place-items: center; font-family: var(--ep-mono); font-size: 11px; font-weight: 600; color: var(--ep-neg);
   background: #FDF2F2; border: 1px solid #F6D4D4; }
+#s-empleo .ep-cv { position: relative; }
+#s-empleo .ep-cv.main { border-color: color-mix(in srgb, var(--ep-acc) 45%, #fff); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ep-acc) 25%, #fff), var(--ep-shadow); }
+#s-empleo .ep-main { position: absolute; top: -9px; right: 12px; background: var(--ep-acc); color: #fff; font-family: var(--ep-mono); font-size: 10.5px; font-weight: 600;
+  letter-spacing: .04em; padding: 2px 8px; border-radius: 6px; }
 #s-empleo .ep-cv .ep-amain small { color: var(--ep-mut); font-size: 12.5px; }
 
 /* Comparar ofertas */

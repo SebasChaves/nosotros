@@ -51,6 +51,9 @@ const byPre = p => ALL().filter(x => x.id.startsWith(p + '-'));
 const apps = () => byPre('a');
 const tpls = () => byPre('t');
 const cvs = () => byPre('v');
+// CV principal (1.72.0): cfg.mainCv; si no hay y solo existe uno, ese. Va primero en las listas y es el que se elige solo en una postulación nueva.
+const mainCv = () => { const id = cfg().mainCv; return id && cvs().some(v => v.id === id) ? id : cvs().length === 1 ? cvs()[0].id : ''; };
+const cvsSorted = () => { const m = mainCv(); return cvs().sort((x, y) => (y.id === m) - (x.id === m) || (y.at || 0) - (x.at || 0)); };
 const rems = () => byPre('r');
 const qs = () => byPre('q');
 const appById = id => apps().find(a => a.id === id) || null;
@@ -59,7 +62,7 @@ const st = () => ALL().find(x => x.id === 'st') || {};
 const hasData = () => ALL().some(x => /^[atvrq]-/.test(x.id));
 export const cfg = () => {
   const c = ALL().find(x => x.id === 'cfg') || {};
-  return { stages: c.stages?.length ? c.stages : STAGES0, gap: c.gap ?? 5, goal: c.goal ?? 3, fu: c.fu ?? 10, cold: c.cold ?? 30, detail: !!c.detail, me: c.me || {} };
+  return { stages: c.stages?.length ? c.stages : STAGES0, gap: c.gap ?? 5, goal: c.goal ?? 3, fu: c.fu ?? 10, cold: c.cold ?? 30, detail: !!c.detail, me: c.me || {}, mainCv: c.mainCv || '' };
 };
 const stages = () => cfg().stages;
 const stageOf = id => stages().find(s => s.id === id) || STAGES0.find(s => s.id === id) || { id, n: 'Sin etapa', c: 'slate', k: 'act' };
@@ -162,7 +165,7 @@ function syncSched() {
 }
 
 /* ---------- Estado de la pantalla ---------- */
-let tab = 'home', cur = null, justMade = null, listF = 'act', listV = 'list', listQ = '', qF = 'all', draft = null, toastT = null, undoFn = null, confirmFn = null, enter = true;
+let tab = 'home', cur = null, justMade = null, cvF = 'all', listF = 'act', listV = 'list', listQ = '', qF = 'all', draft = null, toastT = null, undoFn = null, confirmFn = null, enter = true;
 const TITLES = { home: 'Inicio', apps: 'Postulaciones', agenda: 'Agenda', mas: 'Más', app: 'Postulación', tpl: 'Plantillas', cv: 'Tus CV', qs: 'Preguntas',
   ofe: 'Ofertas', stats: 'Estadísticas', ajustes: 'Ajustes' };
 const PARENT = { app: 'apps', tpl: 'mas', cv: 'mas', qs: 'mas', ofe: 'mas', stats: 'mas', ajustes: 'mas' };
@@ -421,13 +424,18 @@ function fillTpl(txt, a) {
 const MAXF = 4 * 1024 * 1024, CH = 900000;
 const kb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 function cvHTML() {
-  const V = cvs().sort((x, y) => (y.at || 0) - (x.at || 0)), A = apps();
+  const all = cvsSorted(), A = apps(), m = mainCv();
+  // Filtro por idioma (1.72.0): solo si hay CV en más de un idioma
+  const langs = LANGS.filter(l => all.some(v => (v.lang || 'Español') === l));
+  if (cvF !== 'all' && !langs.includes(cvF)) cvF = 'all';
+  const V = cvF === 'all' ? all : all.filter(v => (v.lang || 'Español') === cvF);
   return `${sec('Tus versiones', `<button class="ep-link" onclick="epCv()">+ Agregar</button>`)}
-    ${V.length ? V.map(v => { const used = A.filter(a => a.cv === v.id), resp = used.filter(responded).length;
-      return `<section class="ep-card ep-cv"><div class="ep-row start"><span class="ep-file">${v.file ? esc((v.file.name.split('.').pop() || 'pdf').slice(0, 4).toUpperCase()) : '🔗'}</span>
+    ${langs.length > 1 ? `<div class="ep-chips">${chip(cvF === 'all', `Todos ${mono(all.length)}`, `epCvF('all')`)}${langs.map(l => chip(cvF === l, `${esc(l)} ${mono(all.filter(v => (v.lang || 'Español') === l).length)}`, `epCvF('${l}')`)).join('')}</div>` : ''}
+    ${V.length ? V.map(v => { const used = A.filter(a => a.cv === v.id), resp = used.filter(responded).length, isMain = v.id === m;
+      return `<section class="ep-card ep-cv${isMain ? ' main' : ''}">${isMain ? '<span class="ep-main">★ Principal</span>' : ''}<div class="ep-row start"><span class="ep-file">${v.file ? esc((v.file.name.split('.').pop() || 'pdf').slice(0, 4).toUpperCase()) : '🔗'}</span>
         <div class="ep-amain"><b>${esc(v.n)}</b><span>${esc([v.lang, v.file ? `${v.file.name} · ${kb(v.file.size)}` : 'Solo enlace'].filter(Boolean).join(' · '))}</span>${v.note ? `<small>${esc(v.note)}</small>` : ''}</div></div>
         <p class="ep-note">${used.length ? `La mandaste a ${used.length} ${used.length === 1 ? 'empresa' : 'empresas'} · te respondieron ${resp}` : 'Todavía no la mandas a ninguna.'}</p>
-        <div class="ep-row gap">${v.file ? `<button class="ep-mini dark" onclick="epCvOpen('${v.id}')">Abrir</button><button class="ep-mini" onclick="epCvShare('${v.id}')">Compartir</button>` : ''}${v.link ? `<a class="ep-mini" href="${esc(linkOf(v.link))}" target="_blank" rel="noopener">Enlace</a>` : ''}<button class="ep-mini" onclick="epCv('${v.id}')">Editar</button></div></section>`; }).join('')
+        <div class="ep-row gap">${v.file ? `<button class="ep-mini dark" onclick="epCvOpen('${v.id}')">Abrir</button><button class="ep-mini" onclick="epCvShare('${v.id}')">Compartir</button>` : ''}${v.link ? `<a class="ep-mini" href="${esc(linkOf(v.link))}" target="_blank" rel="noopener">Enlace</a>` : ''}<button class="ep-mini" onclick="epCv('${v.id}')">Editar</button>${isMain || all.length < 2 ? '' : `<button class="ep-mini" onclick="epCvMain('${v.id}')">☆ Hacer principal</button>`}</div></section>`; }).join('')
       : `<section class="ep-card"><p class="ep-note">Guarda aquí tu CV (PDF o Word, hasta 4 MB) y sus versiones (en inglés, para backend…). Desde el teléfono lo puedes compartir directo al correo o a WhatsApp, y en cada postulación anotas cuál mandaste para saber cuál te funciona mejor.</p><button class="ep-btn" onclick="epCv()">Agregar mi CV</button></section>`}
     <p class="ep-note center">Los archivos se guardan en tu espacio privado. No entran en el respaldo que bajas en Ajustes de Futari: guarda también tu original.</p>`;
 }
@@ -557,7 +565,7 @@ const saveApp = (id, patch) => write(setDoc(privRef('empleo', id), { ...patch, u
 /* ---------- Postulación: nueva y editar ---------- */
 function epNew(pre) {
   if (!gateOn('s-empleo')) return warn('Postulaciones sin permiso', 'empleo: epNew');
-  draft = { id: null, stage: 'env', src: '', mode: '', cv: cvs().length === 1 ? cvs()[0].id : '', stars: 0, pre: pre || null };
+  draft = { id: null, stage: 'env', src: '', mode: '', cv: mainCv(), stars: 0, pre: pre || null };
   appSheet(true);
 }
 function epEdit(id) {
@@ -566,7 +574,7 @@ function epEdit(id) {
   appSheet(true);
 }
 function appSheet(first) {
-  const d = draft, a = d.id ? appById(d.id) : d.pre || {}, tk = todayKey(), V = cvs();
+  const d = draft, a = d.id ? appById(d.id) : d.pre || {}, tk = todayKey(), V = cvsSorted(), m = mainCv();
   openEp(`<div class="ep-sh"><b class="ep-shT">${d.id ? 'Editar postulación' : 'Nueva postulación'}</b>
     ${d.id ? '' : `<button class="ep-ai" onclick="epAi()"><span>✨</span><div><b>Llenar con IA</b><small>Pega el texto de la oferta y se llenan la empresa, el puesto y lo demás</small></div></button>`}
     ${field('Empresa', `${inp('epCo', a.co, 'Ej.: Acme', 'autocomplete="off" oninput="epDup()" maxlength="60"')}<div id="epDupBox" class="ep-dup"></div>`)}
@@ -577,7 +585,7 @@ function appSheet(first) {
     ${field('Modalidad', `<div class="ep-chips">${MODES.map(m => chip(d.mode === m, m, `epPick('mode','${m}')`)).join('')}</div>`)}
     <div class="ep-row gap">${field('Lugar', inp('epPlace', a.place, 'Ej.: Heredia', 'maxlength="60"'))}${field('Salario', inp('epSal', a.sal, 'Ej.: ₡1.500.000', 'maxlength="40"'))}</div>
     ${field('Enlace de la oferta', inp('epLink', a.link, 'https://…', 'inputmode="url" autocomplete="off" maxlength="400"'))}
-    ${field('CV que mandaste', V.length ? `<div class="ep-chips wrap">${chip(!d.cv, 'Ninguno', `epPick('cv','')`)}${V.map(v => chip(d.cv === v.id, `📄 ${esc(v.n)}`, `epPick('cv','${v.id}')`)).join('')}</div>` : `<p class="ep-note">Agrega tu CV en Más → Tus CV para anotar cuál mandaste.</p>`)}
+    ${field('CV que mandaste', V.length ? `<div class="ep-chips wrap">${chip(!d.cv, 'Ninguno', `epPick('cv','')`)}${V.map(v => chip(d.cv === v.id, `${v.id === m ? '★' : '📄'} ${esc(v.n)}`, `epPick('cv','${v.id}')`)).join('')}</div>` : `<p class="ep-note">Agrega tu CV en Más → Tus CV para anotar cuál mandaste.</p>`)}
     ${field('Qué tanto te interesa', `<div class="ep-starpick big">${[1, 2, 3].map(n => `<button class="${d.stars >= n ? 'on' : ''}" onclick="epPick('stars',${d.stars === n ? 0 : n})" aria-label="Interés ${n}">★</button>`).join('')}</div>`)}
     <details class="ep-more" ${a.cn || a.cm || a.ct ? 'open' : ''}><summary>Contacto (opcional)</summary>
       ${field('Nombre', inp('epCn', a.cn, 'Quién te atiende', 'maxlength="60"'))}<div class="ep-row gap">${field('Correo', inp('epCm', a.cm, 'correo@empresa.com', 'inputmode="email" autocomplete="off" maxlength="80"'))}${field('Teléfono', inp('epCt', a.ct, '', 'inputmode="tel" maxlength="30"'))}</div></details>
@@ -891,6 +899,12 @@ async function epCvSave() {
   write(b.commit());
   epClose(); epToast(f ? 'CV guardado' : 'Guardado');
 }
+function epCvMain(id) {
+  const v = cvById(id); if (!v) return;
+  const before = cfg().mainCv;
+  saveCfg({ mainCv: id }); epToast(`«${v.n}» es tu CV principal`, () => saveCfg({ mainCv: before }));
+}
+function epCvF(l) { cvF = l; render(); }
 function epCvDel() {
   const v = cvById(draft?.id); if (!v) return epClose();
   confirmEp(`¿Borrar «${v.n}»${v.file ? ' y su archivo' : ''}? No se puede deshacer.`, 'Borrar', () => {
@@ -1024,7 +1038,7 @@ function epRemDel() {
 }
 
 /* ---------- Ajustes: configuración y etapas ---------- */
-const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('empleo', 'cfg'), { stages: c.stages, gap: c.gap, goal: c.goal, fu: c.fu, cold: c.cold, detail: c.detail, me: c.me, ...patch, at: Date.now() }, { merge: true })); };
+const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('empleo', 'cfg'), { stages: c.stages, gap: c.gap, goal: c.goal, fu: c.fu, cold: c.cold, detail: c.detail, me: c.me, mainCv: c.mainCv, ...patch, at: Date.now() }, { merge: true })); };
 function epCfg(k, v) { saveCfg({ [k]: k === 'detail' ? !!v : Number(v) || 0 }); epToast('Listo'); }
 function epMeSave() { saveCfg({ me: { name: val('epMeN').trim().slice(0, 60), tel: val('epMeT').trim().slice(0, 30), web: val('epMeW').trim().slice(0, 120) } }); epToast('Guardado'); }
 function epStageEdit(id) {
@@ -1085,7 +1099,7 @@ async function epAiGo() {
     const notes = [j.summary, j.reqs?.length ? 'Requisitos:\n' + j.reqs.map(x => '• ' + x).join('\n') : ''].filter(Boolean).join('\n\n');
     const mode = MODES.find(m => norm(m) === norm(j.mode)) || '';
     const src = SRCS.find(s => norm(s) === norm(j.src)) || keep.src || '';
-    draft = { id: null, stage: keep.stage || 'env', src, mode: mode || keep.mode || '', cv: keep.cv || (cvs().length === 1 ? cvs()[0].id : ''), stars: keep.stars || 0,
+    draft = { id: null, stage: keep.stage || 'env', src, mode: mode || keep.mode || '', cv: keep.cv || mainCv(), stars: keep.stars || 0,
       pre: { co: j.company || '', role: j.role || '', place: j.place || '', sal: j.salary || '', link: link || j.link || '', cn: j.contact || '', cm: j.email || '', notes } };
     appSheet(true);
     epToast('Listo: revisa lo que llené');
@@ -1145,6 +1159,6 @@ async function empleoShare(onv) {
 
 expose({ epTab, epBack, epClose, epUndo, epConfirmOk, epNew, epEdit, epSave, epDel, epOpen, epStar, epPick, epDup, epStage, epStageSet, epStageQuick,
   epInt, epIntSave, epIntDel, epNext, epNextSave, epNextClear, epNextDone, epNote, epNoteSave, epLogDel, epMail, epMailCv, epMailTpl, epMailCopy, epMailOpen, epMailShare, epMailDone,
-  epTpl, epTplSave, epTplDel, epIns, epSeed, epSeedTpl, epSeedQs, epCv, epCvSave, epCvDel, epCvOpen, epCvShare, epQ, epQSave, epQDel, epPractice, epOffer, epOfferSave,
+  epTpl, epTplSave, epTplDel, epIns, epSeed, epSeedTpl, epSeedQs, epCv, epCvSave, epCvDel, epCvOpen, epCvShare, epCvMain, epCvF, epQ, epQSave, epQDel, epPractice, epOffer, epOfferSave,
   epRemDone, epSnooze, epSnoozeSet, epRem, epRemSave, epRemUndone, epRemDel, epCfg, epMeSave, epStageEdit, epStageSave, epStageDel, epAi, epAiGo, epCsv,
   epList, epView, epQuery, epQF, openEmpleo, empleoShare, empSub });

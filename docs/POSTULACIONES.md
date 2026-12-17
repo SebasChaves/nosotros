@@ -139,6 +139,14 @@ nota reinicia el seguimiento. «Listo» guarda `st.done[clave]`, «Después» `s
   aviso de las 9:00 (necesita el Worker v27), el ícono «Agenda» del iPhone, la letra Geist sin internet, «Llenar con IA»
   con el Worker real.
 
+## CV principal y filtro por idioma (1.72.0, lo pidió el dueño)
+
+- `cfg.mainCv` = id del CV principal (botón «☆ Hacer principal» en Tus CV, con Deshacer). Si no hay ninguno marcado y solo
+  existe un CV, ese cuenta como principal. Sale primero con la etiqueta «★ Principal», va primero (con ★) en «CV que
+  mandaste» y queda elegido solo en cada postulación nueva (también al «Llenar con IA»). Si se borra, no queda ninguno.
+- Filtro por idioma en Tus CV (Todos · Español · Inglés · Otro, con cuántos hay): solo aparece si hay CV en más de un idioma.
+- Probado en el emulador con tres CV (dos en español y uno en inglés): marcar el principal, el filtro y la postulación nueva.
+
 ## Pendiente / ideas
 
 - Mover tarjetas arrastrándolas en el tablero.
