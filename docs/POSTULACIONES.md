@@ -170,6 +170,22 @@ nota reinicia el seguimiento. «Listo» guarda `st.done[clave]`, «Después» `s
   hay versión nueva y no se está usando (sin hojas abiertas, sin escribir y 15 s sin tocar, o en segundo plano) y vuelve a
   la misma sección. Novedades salen al volver a Futari. En el resto de Futari todo sigue igual. Ver app.js (`APART`).
 
+## Enviar postulaciones con Claude (desde diciembre 2026)
+
+El dueño trabaja con Claude desde este repositorio para buscar ofertas, adaptar el CV y postularse; la app es donde queda
+el control.
+
+- **El CV adaptado se arma fuera del repositorio**, en una carpeta privada del dueño, que tiene su propio `LEEME.md` con el
+  proceso: CV maestro, plantilla HTML, exportación a PDF y una carpeta por oferta. **Nada de eso entra al repo** (es público,
+  regla 3): ni el CV, ni el teléfono o el correo, ni las ofertas.
+- Claude llena los formularios de postulación y **se detiene antes de enviar**: el dueño revisa y da el visto bueno.
+  Aceptar términos y condiciones y enviar solo van con su visto bueno.
+- **Cada postulación enviada se anota en la app.** El dueño inicia sesión en la app real y Claude crea la postulación:
+  etapa, fecha, fuente, modalidad, enlace y, en Notas, lo que piden, lo que le falta y las preguntas pendientes. Es uso
+  normal pedido por el dueño, no una prueba. Los cambios de código se siguen probando en el emulador (regla 2).
+- «CV que mandaste» solo apunta a un CV de «Tus CV». Si la versión adaptada no está subida, va «Ninguno» y la nota dice
+  cuál fue.
+
 ## Pendiente / ideas
 
 - Mover tarjetas arrastrándolas en el tablero.
