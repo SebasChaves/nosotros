@@ -6,7 +6,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 // Versión de la guía: si alguien ya vio una anterior, le sale una vez «Lo nuevo» (NEW_STEPS) en vez de la completa.
-const TOUR_VERSION = 46;
+const TOUR_VERSION = 47;
 const PET = { screen: 's-home', tab: 'home', emoji: '🐣', title: 'Su mascota',
   text: 'Adopten un huevo en Inicio. Come cada día que <b>los dos</b> hacen algo en Futari:', list: ['Nace a los 3 días y crece hasta leyenda 👑', 'Si un día no come se pone triste, pero no pierde lo que creció', 'Ganan monedas 🪙 para comprarle ropa y detalles', '4 juegos para competir por el récord'] };
 const SNAPS = { screen: 's-home', tab: 'home', emoji: '📸', title: 'Historias',
@@ -130,6 +130,9 @@ const PETHOUSE = { screen: 's-pet', emoji: '🏠', title: 'La casa de su mascota
 const PETGAMES = { screen: 's-pet', emoji: '🎮', title: 'Cuatro juegos nuevos con su mascota',
   text: 'En su mascota → <b>🎮 Juegos</b>:', list: ['🎈 Globos: revienten los globos antes de que se escapen (¡sin tocar la bomba!)', '🥤 ¿Dónde está?: sigan el vaso donde se escondió', '🎵 Repite conmigo: repitan la secuencia, cada vez más larga', '🍰 Torre de pastel: apilen pisos; al final se la come', 'Dan monedas como los demás y cada uno tiene su récord: ¡compitan!'] };
 
+const MEJENGASTOS = { screen: 's-money', emoji: '⚽', title: 'Mejengas en Gastos',
+  text: 'En Gastos hay una tarjeta nueva, <b>⚽ Mejengas</b>:', list: ['Anoten la cancha, lo de comer y tomar, los tacos o el torneo, y de cuál partido fue', 'Vean cuánto se va al mes, en el año y por partido', 'Si falta anotar la cancha de un partido, ahí les aparece', 'Por defecto lo paga quien juega y no se divide (se puede cambiar en cada gasto)'] };
+
 // gate: el paso solo sale a quien ya ve esa sección (Vacaciones empieza solo para el dueño)
 const VACWORK = { screen: 's-vac', gate: 's-vac', emoji: '💼', title: 'Vacaciones del trabajo',
   text: 'En Más → <b>Vacaciones</b> llevan la cuenta de sus días:', list: ['Pongan cuántos días tienen y cada cuánto se acreditan', 'Pidan vacaciones y márquenlas como aprobadas o no: salen solas en el calendario', 'Les dice cuántos días les quedarían, los feriados y los puentes que vienen', 'Historial de cada año'] };
@@ -158,7 +161,7 @@ const STEPS = () => [
 ];
 // Solo lo nuevo, para quien ya conocía la app
 // Lo nuevo de cada versión de la guía; a quien se saltó varias le salen todas las que no vio
-const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS], 38: [PELIS2], 39: [CARRO], 40: [TALLER], 41: [CARREP], 42: [CARRO4], 43: [BORROSA], 44: [MASFACIL], 45: [VIAJES2], 46: [VIAJEPRESU] };
+const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS], 38: [PELIS2], 39: [CARRO], 40: [TALLER], 41: [CARREP], 42: [CARRO4], 43: [BORROSA], 44: [MASFACIL], 45: [VIAJES2], 46: [VIAJEPRESU], 47: [MEJENGASTOS] };
 // Pasos con gate (secciones que no todos ven todavía): salen cuando la persona ya ve la sección y no lo ha visto
 // (prefs.tourGates.<gate>), sin importar la versión. Los demás, por versión.
 const gateSeen = g => !!profile(uid()).prefs?.tourGates?.[g];

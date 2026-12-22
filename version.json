@@ -1,7 +1,8 @@
 {
-  "version": "1.74.0",
-  "notes": ["🔧 Mejoras y arreglos."],
+  "version": "1.75.0",
+  "notes": ["⚽ Gastos ahora tiene su parte de Mejengas: anoten la cancha, lo de después del partido, los tacos o el torneo, y vean cuánto se va al mes y por partido.", "🏟️ Si una mejenga terminó y falta anotar la cancha, Gastos se los recuerda ahí mismo."],
   "history": [
+    { "version": "1.75.0", "notes": ["⚽ Gastos ahora tiene su parte de Mejengas: anoten la cancha, lo de después del partido, los tacos o el torneo, y vean cuánto se va al mes y por partido.", "🏟️ Si una mejenga terminó y falta anotar la cancha, Gastos se los recuerda ahí mismo."] },
     { "version": "1.74.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.73.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.72.0", "notes": ["🔧 Mejoras y arreglos."] },

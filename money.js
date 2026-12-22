@@ -15,6 +15,7 @@ import { $, S, db, esc, icon, paint, on, expose, toast, openSheet, closeSheet, w
 import { EXPENSE_CATS, CURRENCIES } from './data.js';
 import { backBar } from './lists.js';
 import { notify, meForPartner } from './push.js';
+import { mejengasCard } from './money-mejengas.js';
 
 const owedPart = e => e.type === 'settle' ? e.amount : e.split === 'none' ? 0 : (e.split === 'full' ? e.amount : e.amount / 2);
 // Positivo: tu pareja te debe. Negativo: tú le debes.
@@ -42,7 +43,7 @@ const keepSplit = s => { try { localStorage.setItem('futari-split', s); } catch 
 
 /* ---------- Datos de apoyo ---------- */
 const cfg = () => S.data.money.find(d => d.id === 'cfg') || {};
-const outing = () => { const o = S.data.money.find(d => d.id === 'out'); return o?.active ? o : null; };
+export const outing = () => { const o = S.data.money.find(d => d.id === 'out'); return o?.active ? o : null; };
 const goals = () => S.data.money.filter(d => d.kind === 'goal').sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || a.at - b.at);
 const spends = () => S.data.expenses.filter(e => e.type !== 'settle');
 const shiftKey = (k, n) => { const d = parseDate(k); d.setDate(d.getDate() + n); return dayKey(d); };
@@ -50,7 +51,7 @@ const shiftKey = (k, n) => { const d = parseDate(k); d.setDate(d.getDate() + n);
 export const weekStart = (k = todayKey()) => { const d = parseDate(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); };
 const weekCats = () => cfg().weekCats?.length ? cfg().weekCats : GUSTOS;
 const spentIn = (from, to, cats) => spends().filter(e => e.date >= from && e.date <= to && (!cats || cats.includes(e.cat))).reduce((s, e) => s + e.amount, 0);
-function weekState(k = todayKey()) {
+export function weekState(k = todayKey()) {
   const from = weekStart(k), to = shiftKey(from, 6), budget = Number(cfg().week) || 0, spent = spentIn(from, to, weekCats());
   const daysLeft = Math.max(0, Math.round((parseDate(to) - parseDate(k)) / 864e5) + 1);
   return { from, to, budget, spent, left: budget - spent, pct: budget ? spent / budget : 0, daysLeft };
@@ -132,6 +133,7 @@ function render() {
       ${o ? outingBanner(o) : `<button class="btn ghost" onclick="startOuting()">🎉 Salimos: sumar lo de esta salida</button>`}
       <div class="row" style="justify-content:center;gap:18px;flex-wrap:wrap"><button class="link" onclick="bankTutorial()">⚡ Que se anote desde el aviso del banco</button><button class="link" onclick="moneyTour()">📖 Cómo funciona</button></div></div>
     ${goalsCard()}
+    ${mejengasCard()}
     <div class="glass stack" style="gap:6px"><div class="row"><span class="label">📊 Esta semana vs. la pasada</span></div>
       ${GUSTOS.map(c => `<div class="row small"><span>${catOf(c).join(' ')}</span><span><b class="num">${fmtMoney(now[c])}</b> <span class="muted">· antes ${fmtMoney(prev[c])}</span> ${diff(now[c], prev[c])}</span></div>`).join('')}
       <div class="row small" style="border-top:1px solid var(--line);padding-top:6px"><span>Todo</span><span><b class="num">${fmtMoney(nowT)}</b> <span class="muted">· antes ${fmtMoney(prevT)}</span> ${diff(nowT, prevT)}</span></div></div>
@@ -239,6 +241,7 @@ function qsSave(cat) {
   // ⛽ con el carro configurado (car.js): por defecto lo paga el dueño del carro y no se divide, salvo que lo cambiaran aquí
   const car = cat === '⛽' && S.data.car?.find(d => d.id === 'cfg');
   if (car) { if (!Q.setPaid) Q.paidBy = car.owner || car.by || Q.paidBy; if (!Q.setSplit) Q.split = 'none'; }
+  if (cat === '⚽' && !Q.setSplit) Q.split = 'none'; // mejengas: tampoco se divide (money-mejengas.js)
   const data = { desc: (Q.desc || '').trim() || catOf(cat)[1], amount, paidBy: Q.paidBy, split: Q.split, cat, date: Q.date, tripId: Q.tripId || null, createdAt: Date.now(), by: uid(), quick: true, ...(Q.items?.length ? { items: Q.items } : {}),
     ...(o ? { outing: o.oid, outName: o.name } : {}), ...(car ? { car: { k: 'gas' } } : {}) };
   write(setDoc(r, data)); markActive();
@@ -247,7 +250,7 @@ function qsSave(cat) {
   setTimeout(() => afterSpend(data, before), 600);
 }
 // Avisos suaves: salida que pasó su límite y presupuesto de la semana al 80 % o pasado
-function afterSpend(e, before) {
+export function afterSpend(e, before) {
   const o = outing();
   if (o && e.outing === o.oid && o.limit && !o.warned) {
     const total = spends().filter(x => x.outing === o.oid).reduce((s, x) => s + x.amount, 0);
@@ -594,6 +597,7 @@ async function syncOutNotif() {
       actions: [{ action: 'gasto', title: '＋ Anotar gasto' }], data: { url: './?open=gasto' } });
   } catch (e) { console.warn('outing notif', e); }
 }
+on('mejengas', () => { if ($('s-money').classList.contains('active')) render(); });
 on('expenses trips money', () => { render(); rollWeek(); syncOutFab(); syncOutNotif(); });
 expose({ exConv, exCurChange, exRateTyped, editExpense, mvFilter, openExpense, saveExpense, settleUp, delExpense, quickSpend, qsKey, qsAdd, qsToggle, qsMore, qsBack, qsFreq, qsRepeat, qsSave, qsDescIn,
   startOuting, saveOuting, endOuting, budgetSheet, saveBudget, goalSheet, saveGoal, goalAdd, saveGoalAdd, goalStar, goalDel,
