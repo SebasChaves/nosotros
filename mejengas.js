@@ -18,7 +18,6 @@ import { backBar } from './lists.js';
 import { placeField, initPlace, getPlace } from './location.js';
 import { isOwner } from './gifts.js';
 import { notify, meForPartner } from './push.js';
-import { canchaPaid } from './money-mejengas.js';
 
 const COLORS = [['#E63946', 'Rojo'], ['#2F6FED', 'Azul'], ['#1E9E5A', 'Verde'], ['#F4B400', 'Amarillo'], ['#7B2FF7', 'Morado'], ['#111827', 'Negro'], ['#F5F5F5', 'Blanco'], ['#FF7A1A', 'Naranja']];
 const MOMENTS = [['card', '🟨', 'Tarjeta'], ['save', '🧤', 'Atajadón'], ['hurt', '🤕', 'Lesión'], ['funny', '😂', 'Jugada chistosa'], ['wow', '💥', 'Jugadón']];
@@ -147,7 +146,6 @@ function render() {
       <span class="small">${esc(m.teamA)} vs ${esc(m.teamB)}${m.place ? ` · 📍 ${esc(m.place.name)}` : ''}</span>
       ${m.date === todayKey() && !live ? `<button class="btn small" onclick="mjStart('${m.id}')">▶️ Empezar el marcador</button>` : ''}</div>`).join('')}` : ''}
     <div class="glass stack"><div class="row"><span class="label">📊 ${esc(playerName())} en la cancha</span><button class="link" onclick="mjCfg()">Ajustes</button></div>
-      <button class="link" style="text-align:left" onclick="mjMoney()">💸 Cuánto se va en mejengas</button>
       <div class="mj-kpis"><div><b class="num">${st.pj}</b><span class="tiny muted">jugados</span></div><div><b class="num">${st.g}</b><span class="tiny muted">✅ ganados</span></div>
         <div><b class="num">${st.e}</b><span class="tiny muted">🤝 empates</span></div><div><b class="num">${st.p}</b><span class="tiny muted">❌ perdidos</span></div></div>
       <div class="row"><span class="small">⚽ <b>${plural(st.goals, 'gol', 'goles')}</b>${st.pj ? ` · ${(st.goals / st.pj).toFixed(1)} por partido` : ''}</span><span class="small">📈 Mejor racha: ${st.bestRun}</span></div>
@@ -281,7 +279,7 @@ function mjSummary(id, fresh = []) {
     <div class="chips scroll">${[...Array(10)].map((_, i) => `<button class="chip ${m.rating === i + 1 ? 'on' : ''}" onclick="mjRate('${m.id}',${i + 1})">${i + 1}</button>`).join('')}</div>
     <label class="f" for="mjPlay">🎬 Jugada de la noche</label><input id="mjPlay" maxlength="100" value="${esc(m.play || '')}" placeholder="Ej: el globito del minuto 34" onchange="mjPlaySave('${m.id}',this.value)">
     <label class="btn ghost">${icon('photo')} ${m.photo ? 'Cambiar la foto' : 'Agregar una foto'}<input type="file" accept="image/*" hidden onchange="mjPhoto(this,'${m.id}')"></label>
-    ${m.cost && !canchaPaid(m) ? `<button class="btn ghost" onclick="mjCost('${m.id}')">💸 Anotar la cancha en Gastos (${m.cost})</button>` : ''}
+    ${m.cost && !m.costDone ? `<button class="btn ghost" onclick="mjCost('${m.id}')">💸 Anotar la cancha en Gastos (${m.cost})</button>` : ''}
     <div class="row" style="gap:8px"><button class="btn ghost" style="flex:1" onclick="closeSheet()">Cerrar</button><button class="btn ghost danger" onclick="closeSheet();mjDel('${m.id}')">Borrar</button></div></div>`);
   loadPhotos($('sheet'));
 }
@@ -307,7 +305,9 @@ async function mjPhoto(input, id) {
   setTimeout(() => mjSummary(id), 300);
 }
 function mjCost(id) {
-  closeSheet(); setTimeout(() => window.mjSpend(id), 350);
+  const m = matches().find(x => x.id === id); if (!m) return;
+  write(updateDoc(ref('mejengas', id), { costDone: true })); closeSheet();
+  setTimeout(() => window.quickSpend?.({ amount: m.cost, desc: `Cancha ⚽${m.place ? ' ' + m.place.name : ''}` }), 350);
 }
 
 /* ---------- Ajustes ---------- */

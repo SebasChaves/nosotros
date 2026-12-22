@@ -31,6 +31,7 @@ gates['notif:plata'] = plataOn;
 /* ---------- Datos ---------- */
 const CATS0 = [['comida', '🍽️', 'Comida'], ['super', '🛒', 'Súper'], ['transp', '🚗', 'Transporte'], ['casa', '🏠', 'Casa'], ['serv', '💡', 'Servicios'],
   ['subs', '📱', 'Suscripciones'], ['gustos', '🎉', 'Gustos'], ['salud', '💊', 'Salud'], ['ropa', '👕', 'Ropa'], ['regalos', '🎁', 'Regalos'],
+  ['mejenga', '⚽', 'Mejengas'],
   ['prest', '🏦', 'Préstamos'], ['otros', '📦', 'Otros']].map(([id, e, n]) => ({ id, e, n, b: 0 }));
 const INCS0 = [['salario', '💼', 'Salario'], ['extra', '✨', 'Extra'], ['devol', '↩️', 'Devoluciones']].map(([id, e, n]) => ({ id, e, n }));
 const ACCS0 = [{ id: 'efe', e: '💵', n: 'Efectivo' }, { id: 'deb', e: '🏧', n: 'Débito' }];
@@ -38,8 +39,11 @@ const ALL = () => S.priv.plata || [];
 const byPre = p => ALL().filter(x => x.id.startsWith(p));
 // Categorías que usan los gastos que vienen del Carro de Futari (1.65.0): se agregan solas si no están
 const CAR_CATS = [{ id: 'gas', e: '⛽', n: 'Gasolina', b: 0 }, { id: 'carro', e: '🚗', n: 'Carro', b: 0 }];
+// ⚽ Mejengas (1.75.1): a quien ya tenía sus categorías guardadas se le agrega sola hasta la próxima vez que guarde
+// (saveCfg pone mej: true), así se puede borrar o renombrar como cualquiera
+const MEJ = { id: 'mejenga', e: '⚽', n: 'Mejengas', b: 0 };
 export const cfg = () => {
-  const c = ALL().find(x => x.id === 'cfg') || {}, cats = c.cats || CATS0;
+  const c = ALL().find(x => x.id === 'cfg') || {}, own = c.cats || CATS0, cats = c.mej || own.some(x => x.id === MEJ.id || /mejenga/i.test(x.n)) ? own : [...own, MEJ];
   return { cats: [...cats, ...CAR_CATS.filter(k => !cats.some(x => x.id === k.id))], incs: c.incs || INCS0, accs: c.accs || ACCS0, warn: c.warn ?? 3,
     car: c.car !== false, carAcc: c.carAcc || null };
 };
@@ -694,7 +698,7 @@ function mpSavAcc(id) { if (!draft) return; draft.acc = id; document.querySelect
 const mpSavDel = id => delDoc(id, 'Ahorro');
 
 /* ---------- Categorías y cuentas ---------- */
-const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('plata', 'cfg'), { cats: c.cats, incs: c.incs, accs: c.accs, warn: c.warn, car: c.car, carAcc: c.carAcc, ...patch, at: Date.now() }, { merge: true })); };
+const saveCfg = patch => { const c = cfg(); write(setDoc(privRef('plata', 'cfg'), { cats: c.cats, incs: c.incs, accs: c.accs, warn: c.warn, car: c.car, carAcc: c.carAcc, mej: true, ...patch, at: Date.now() }, { merge: true })); };
 function mpCat(id, t) {
   const key = t === 'i' ? 'incs' : 'cats', x = id ? cfg()[key].find(c => c.id === id) : null;
   draft = { kind: 'cat', id, t };

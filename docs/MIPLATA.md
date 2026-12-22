@@ -115,7 +115,7 @@ la pareja (`money.js`, docs/GASTOS.md).
 
 | id | Qué es |
 |---|---|
-| `cfg` | `{ cats: [{id,e,n,b}], incs: [{id,e,n}], accs: [{id,e,n,bal?,balTs?}], warn, car, carAcc?, avgInc?, setupAt? }` — categorías de gasto (b = tope del mes), de ingreso, cuentas (con saldo opcional, 1.68.0) y días de aviso. Si no existe, valen las de fábrica (`CATS0`, `INCS0`, `ACCS0`, 3 días) |
+| `cfg` | `{ cats: [{id,e,n,b}], incs: [{id,e,n}], accs: [{id,e,n,bal?,balTs?}], warn, car, carAcc?, avgInc?, setupAt? }` — categorías de gasto (b = tope del mes), de ingreso, cuentas (con saldo opcional, 1.68.0) y días de aviso. Si no existe, valen las de fábrica (`CATS0`, `INCS0`, `ACCS0`, 3 días). `mej`: ya se le agregó ⚽ Mejengas (1.75.1) |
 | `m-…` | Movimiento `{ t, amt, cat, acc, date, note, pay?, abono?, at, editedAt? }`. `t`: `g` gasto, `i` ingreso, `p` pago de tarjeta. `acc`: id de una cuenta de `cfg.accs` o de una tarjeta (`c-…`). `pay = { k: 'l'|'c'|'f', id, per: 'AAAA-MM' }` si salió de «Pagar» |
 | `l-…` | Préstamo `{ n, e, bal, orig, cuota, abono, day, from, at }`. `bal` = saldo hoy; `abono` = lo que baja el saldo cada cuota (sin intereses ni seguros; vacío = la cuota) |
 | `c-…` | Tarjeta `{ n, e, cut, due, limit, color, bal0, cyc0, cutAt, balTs, from, at }` (`color` = clave de `GRADS`) |

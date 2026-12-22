@@ -61,7 +61,6 @@ manifest.json   PWA (nombre, íconos, colores)
 | `settings.js` | Pantalla **Más** (mosaico de secciones) y **Ajustes** por apartados (1.41.0): la lista `SECS()` (Ustedes, Tu estilo, Tu Inicio, Tu menú, Notificaciones, PIN, Respaldo, Ideas de la ruleta, Privacidad, Ayuda) y cada uno abre su pantalla (`setSec`); `openSettings('menu')` abre directo un apartado. Un apartado nuevo se agrega a `SECS()` con su resumen de una línea |
 | `lists.js` | Bucket list, súper y la función `backBar()` (barra superior con botón Volver) |
 | `money.js` | Gastos: anotar rápido, salida en curso, presupuesto semanal, alcancías, aviso del banco y balance (ver docs/GASTOS.md) |
-| `money-mejengas.js` | ⚽ Mejengas en Gastos (1.75.0): tarjeta, anotar por tipo y partido, canchas sin anotar y detalle. Ver docs/GASTOS.md |
 | `car.js` | 🚗 Carro (`s-car`, 1.55.0): ficha, tanqueadas, préstamo, vencimientos y (1.56.0) mantenimiento, servicios del taller y citas (planes de `events` con `car`); sus pagos son gastos de `expenses` (`car: {...}`), sus fechas salen en el calendario (`carItemsFor`) y en los avisos del dueño (`carAlerts`). Ver docs/CARRO.md |
 | `car-report.js` | 📊 Reportes del carro (1.57.0): vista a pantalla completa con costo real mes a mes, en qué se va, rendimiento km/L, ₡/km, tanqueadas del año y préstamo; usa las barras de `money-charts.js`. Ver docs/CARRO.md |
 | `places.js` | Restaurantes (ubicación, cerca de mí, Google Maps/Waze, calificaciones, visitas) |

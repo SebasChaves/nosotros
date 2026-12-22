@@ -77,16 +77,6 @@ Categoría **⛽ Gasolina** (`EXPENSE_CATS`, no está en el presupuesto de gusto
 y por defecto los paga el dueño del carro sin dividir (también al tocar ⛽ en «Anotar rápido», si nadie cambió «Pagó» o
 «➗» en esa hoja). Ver docs/CARRO.md.
 
-## Mejengas (1.75.0, `money-mejengas.js`)
-
-Tarjeta «⚽ Mejengas» en Gastos: este mes, el año, promedio por partido (gasto del año ÷ partidos terminados del año), en
-qué se va, y las canchas de partidos terminados con `cost` sin anotar («Anotar» / «Ya está» = `costDone`). «Ver detalle»
-(`mjMoney`): mes a mes, por tipo y la lista. Son gastos normales con categoría **⚽ Mejengas** y `mj: { k, m? }`; por
-defecto paga el que juega (`playerUid`) y no se divide, y no cuenta en el presupuesto de gustos (se puede sumar en
-«Cambiar»). «Anotar la cancha en Gastos» del resumen del partido abre el mismo formulario (`mjSpend(id)`). Una cancha
-cuenta como anotada mientras exista su gasto: si lo borran, se vuelve a pedir. Las de antes («Cancha ⚽ …» en otra
-categoría) también suman en la tarjeta.
-
 ## Falta probar en el teléfono
 
 Los dos atajos del banco con mensajes reales de su banco (el formato de cada banco cambia: si `parseBank` no saca el
