@@ -243,6 +243,18 @@ la pareja (`money.js`, docs/GASTOS.md).
 - Probado en el emulador (390×844): los tres accesos, abono mayor que el corte, Deshacer, segundo abono, pasarse del saldo,
   dos tarjetas, sin tarjetas, sugerencias por categoría y en fijos, y editar sin que cambie la cuenta. Sin errores en consola.
 
+## También (o solo) en Gastos de Futari (1.77.0, lo pidió el dueño)
+
+- Al anotar un gasto: **¿Dónde lo anoto?** Solo aquí · En los dos · Solo Futari (`whereHTML`, `saveFut`). Siempre empieza en
+  «Solo aquí» y no recuerda la última: lo de Mi plata es privado y no debe pasar a Futari sin querer.
+- En Futari queda un gasto normal de `expenses` que pagó uno mismo (`spendFromPlata` de money.js, en el mismo lote): con su
+  categoría de Futari (sugerida por `FUT_CAT`), cómo se divide (`debtTxt`) y sumado al viaje o la salida en curso. La hoja
+  avisa que la pareja lo ve. El movimiento de aquí guarda `fut` = id del gasto; editar o borrar uno no cambia el otro
+  (lo dice la hoja). Deshacer sí quita los dos.
+- **Gasolina (⛽):** ya vuelve sola de Futari (`extMovs`), así que «En los dos» no crea otro movimiento: guarda la cuenta en
+  `x-<id>`. «Solo Futari» la guarda con `hide: true`.
+- Solo sale si la moneda de Futari es CRC (Mi plata es solo en colones).
+
 ## Pendiente / ideas
 
 - Transferencias entre cuentas (de cuenta a tarjeta ya está, 1.76.0; entre cuentas, por ahora ajustar el saldo de cada una).

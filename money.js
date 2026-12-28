@@ -29,7 +29,7 @@ const QUICK_CATS = ['🍽️', '🎬', '🎉', '🛒', '📦'];
 const GUSTOS = ['🍽️', '🎬', '🎉'];
 const SPLITS = { half: 'A medias: el otro debe la mitad', full: 'El otro debe todo', none: 'Nadie debe: cada quien lo suyo' };
 // Cómo quedan las cuentas de un gasto, dicho claro: quién le debe cuánto a quién (desde mi lado si me toca)
-function debtTxt(split, paidBy, amount) {
+export function debtTxt(split, paidBy, amount) {
   const other = paidBy === uid() ? partnerUid() : uid();
   if (split === 'none' || !other) return 'Nadie debe nada';
   const owes = split === 'full' ? amount : amount / 2;
@@ -37,7 +37,7 @@ function debtTxt(split, paidBy, amount) {
   return other === uid() ? `Le debes${m} a ${nameOf(paidBy)}` : `${nameOf(other)} te debe${m}`;
 }
 // La última forma de dividir que eligieron en este teléfono queda como la de siempre
-const lastSplit = () => { try { return localStorage.getItem('futari-split') || 'half'; } catch { return 'half'; } };
+export const lastSplit = () => { try { return localStorage.getItem('futari-split') || 'half'; } catch { return 'half'; } };
 const keepSplit = s => { try { localStorage.setItem('futari-split', s); } catch {} };
 
 /* ---------- Datos de apoyo ---------- */
@@ -245,6 +245,16 @@ function qsSave(cat) {
   closeSheet(); Q = null; navigator.vibrate?.(12);
   undoBar(`Anotado ${fmtMoney(amount)} en ${catOf(cat)[1]}${o ? ' · ' + o.name : ''}${car ? ` · pagó ${data.paidBy === uid() ? 'tú' : nameOf(data.paidBy)}` : ''} · ${debtTxt(data.split, data.paidBy, amount)}`, () => write(deleteDoc(r)), { undoneMsg: 'Listo, no se anotó' });
   setTimeout(() => afterSpend(data, before), 600);
+}
+// Un gasto anotado desde Mi plata (plata.js, 1.77.0): lo pagó uno mismo. Se suma al lote «b» para que quede en los dos lados
+// o en ninguno. Igual que «Anotar rápido»: se suma al viaje o la salida en curso y revisa el presupuesto de la semana.
+export function spendFromPlata(b, { desc, amount, split, cat, date }) {
+  const o = date === todayKey() ? outing() : null, r = newRef('expenses'), before = weekState(), car = cat === '⛽' && S.data.car?.find(d => d.id === 'cfg');
+  const data = { desc: (desc || '').trim().slice(0, 60) || catOf(cat)[1], amount, paidBy: uid(), split, cat, date, tripId: tripNow(date)?.id || null, createdAt: Date.now(), by: uid(), quick: true,
+    ...(o ? { outing: o.oid, outName: o.name } : {}), ...(car ? { car: { k: 'gas' } } : {}) };
+  b.set(r, data); keepSplit(split); markActive();
+  setTimeout(() => afterSpend(data, before), 600);
+  return r;
 }
 // Avisos suaves: salida que pasó su límite y presupuesto de la semana al 80 % o pasado
 function afterSpend(e, before) {

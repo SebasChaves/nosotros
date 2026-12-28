@@ -21,6 +21,8 @@ import { $, S, db, esc, paint, on, onShow, expose, go, gates, gateOn, uid, privR
          partnerUid, nameOf, coupleRef, ask } from './core.js';
 import { isOwner } from './gifts.js';
 import { notify } from './push.js';
+import { EXPENSE_CATS } from './data.js';
+import { spendFromPlata, debtTxt, lastSplit } from './money.js';
 import { openIntro, introOpen, introBack, introSkipped } from './plata-intro.js';
 
 export const plataShared = () => !!S.settings.features?.plata?.on;
@@ -505,25 +507,43 @@ function mpAdd(t = 'g') {
 function mpEdit(id) {
   const m = movs().find(x => x.id === id); if (!m) return mpToast('Ese movimiento ya no está');
   if (m.ext) return extSheet(m);
-  draft = { id, t: m.t, cat: m.cat || '', acc: m.acc || '', date: m.date, pay: m.pay || null };
+  draft = { id, t: m.t, cat: m.cat || '', acc: m.acc || '', date: m.date, pay: m.pay || null, fut: m.fut || null };
   movSheet(true, m);
+}
+/* ---------- También (o solo) en Gastos de Futari (1.77.0, lo pidió el dueño) ----------
+   Al anotar un gasto se elige dónde: solo aquí (siempre empieza así: lo de Mi plata es privado), en los dos o solo en
+   Futari. En Futari queda un gasto normal que pagó uno mismo; el movimiento de aquí guarda fut = su id. La gasolina (⛽)
+   ya vuelve sola de Futari (extMovs), así que no se copia: se le pone la cuenta, o se esconde si era solo para Futari. */
+const FUT_CAT = { comida: '🍽️', super: '🛒', transp: '🚗', carro: '🚗', gas: '⛽', casa: '🏠', serv: '🏠', regalos: '🎁', gustos: '🎉' };
+const futOk = () => (S.settings.currency || 'USD') === 'CRC';
+const futCat = d => d.fcat || (d.cat ? FUT_CAT[d.cat] || '📦' : '');
+function whereHTML(d) {
+  if (d.id || d.t !== 'g' || !futOk()) return '';
+  const w = d.where || 'mp', pn = partnerUid() ? nameOf(partnerUid()) || 'tu pareja' : '', sp = d.fsplit || lastSplit();
+  const seg = `<div class="mp-seg">${[['mp', 'Solo aquí'], ['both', 'En los dos'], ['fut', 'Solo Futari']].map(([k, n]) => `<button class="${w === k ? 'on p' : ''}" onclick="mpPick('where','${k}')">${n}</button>`).join('')}</div>`;
+  return field('¿Dónde lo anoto?', seg) + (w === 'mp' ? '' : `
+    ${pn ? field('En Futari se divide', `<div class="mp-chips wrap">${['half', 'full', 'none'].map(k => `<button class="mp-chip ${sp === k ? 'on' : ''}" onclick="mpPick('fsplit','${k}')">${esc(debtTxt(k, uid(), 0))}</button>`).join('')}</div>`) : ''}
+    ${field('Categoría en Futari', `<div class="mp-chips">${EXPENSE_CATS.map(([e, n]) => `<button class="mp-chip ${futCat(d) === e ? 'on' : ''}" onclick="mpPick('fcat','${e}')">${e} ${n}</button>`).join('')}</div>`)}
+    <p class="mp-note">${pn ? `${esc(pn)} lo ve en Gastos con el monto, la fecha y la nota` : 'Queda en Gastos de Futari'}${w === 'fut' ? '. Aquí no se anota ni baja tus cuentas.' : '; con qué pagaste, no.'}</p>`);
 }
 const segHTML = t => `<div class="mp-seg"><button class="${t === 'g' ? 'on' : ''}" onclick="mpT('g')">Gasto</button><button class="${t === 'i' ? 'on i' : ''}" onclick="mpT('i')">Ingreso</button>${cards().length ? `<button class="${t === 'p' ? 'on p' : ''}" onclick="mpT('p')">A la tarjeta</button>` : ''}</div>`;
 function movSheet(first, m) {
   const d = draft, c = cfg(), list = d.t === 'i' ? c.incs : c.cats, accs = byUse(d.t === 'g' ? [...c.accs, ...cards()] : c.accs);
-  const usual = d.t === 'g' && !d.id ? usualMovs() : [];
+  const usual = d.t === 'g' && !d.id ? usualMovs() : [], where = !d.id && d.t === 'g' && futOk() ? d.where || 'mp' : 'mp', onlyFut = where === 'fut';
   const tk = todayKey(), yd = yesterday();
   openMp(`<div class="mp-sh"><b class="mp-shT">${d.id ? 'Editar movimiento' : 'Anotar'}</b>
     ${d.t === 'p' ? `<p class="mp-note">💳 Pago de ${esc(accName(d.pay?.id) || 'tarjeta')} (no cuenta como gasto: solo baja lo que debes).</p>`
       : d.id ? `<div class="mp-seg"><button class="${d.t === 'g' ? 'on' : ''}" onclick="mpT('g')">Gasto</button><button class="${d.t === 'i' ? 'on i' : ''}" onclick="mpT('i')">Ingreso</button></div>` : segHTML(d.t)}
     ${amtIn('mpAmt', first && m ? m.amt : null)}
+    ${whereHTML(d)}
     ${usual.length ? field('Lo de siempre', `<div class="mp-chips">${usual.map((u, i) => `<button class="mp-chip" onclick="mpUsual(${i})">${esc(catOf('g', u.cat).e)} ${esc(u.note || catOf('g', u.cat).n)} · ${crc(u.amt)}</button>`).join('')}</div>`) : ''}
-    ${d.t === 'p' ? '' : `<div class="mp-grid">${list.map(x => `<button class="${d.cat === x.id ? 'on' : ''}" onclick="mpPick('cat','${x.id}')"><span>${esc(x.e)}</span>${esc(x.n)}</button>`).join('')}</div>`}
-    ${field(d.t === 'i' ? 'Entró a' : 'Pagué con', `<div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${d.acc === a.id ? 'on' : ''}" onclick="mpPick('acc','${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div>`)}
+    ${d.t === 'p' || onlyFut ? '' : `<div class="mp-grid">${list.map(x => `<button class="${d.cat === x.id ? 'on' : ''}" onclick="mpPick('cat','${x.id}')"><span>${esc(x.e)}</span>${esc(x.n)}</button>`).join('')}</div>`}
+    ${onlyFut ? '' : field(d.t === 'i' ? 'Entró a' : 'Pagué con', `<div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${d.acc === a.id ? 'on' : ''}" onclick="mpPick('acc','${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div>`)}
     ${field('Fecha', `<div class="mp-chips"><button class="mp-chip ${d.date === tk ? 'on' : ''}" onclick="mpPick('date','${tk}')">Hoy</button><button class="mp-chip ${d.date === yd ? 'on' : ''}" onclick="mpPick('date','${yd}')">Ayer</button><input type="date" class="mp-in sm" id="mpDate" data-fresh value="${d.date}" onchange="mpPick('date',this.value)"></div>`)}
     ${field('Nota (opcional)', `<input class="mp-in" id="mpNote" maxlength="80" placeholder="${d.t === 'i' ? 'Ej.: quincena' : 'Ej.: almuerzo con el equipo'}" value="${first && m ? esc(m.note || '') : ''}">`)}
+    ${m?.fut || d.fut ? '<p class="mp-note">También está en Gastos de Futari: si lo cambias o borras aquí, allá se queda igual.</p>' : ''}
     ${d.pay && d.pay.k === 'l' ? `<p class="mp-note">Es la cuota de un préstamo: si lo borras, el saldo del préstamo vuelve a subir.</p>` : ''}
-    <button class="mp-btn" onclick="mpSave()">${d.id ? 'Guardar' : 'Anotar'}</button>
+    <button class="mp-btn" onclick="mpSave()">${d.id ? 'Guardar' : { mp: 'Anotar', both: 'Anotar en los dos', fut: 'Anotar en Futari' }[where]}</button>
     ${d.id ? `<button class="mp-btn danger" onclick="mpDel('${d.id}')">Borrar</button>` : ''}</div>`, !first);
   if (first && !d.id) setTimeout(() => $('mpAmt')?.focus(), 250);
 }
@@ -547,12 +567,25 @@ function mpSave() {
   const d = draft; if (!d) return;
   const amt = num(val('mpAmt'));
   if (!amt) return mpToast('Escribe el monto');
-  if (d.t !== 'p' && !d.cat) return mpToast(d.t === 'i' ? 'Elige de dónde viene' : 'Elige una categoría');
+  const where = !d.id && d.t === 'g' && futOk() ? d.where || 'mp' : 'mp';
+  if (where === 'fut' && !futCat(d)) return mpToast('Elige la categoría de Futari');
+  if (d.t !== 'p' && !d.cat && where !== 'fut') return mpToast(d.t === 'i' ? 'Elige de dónde viene' : 'Elige una categoría');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return mpToast('Elige la fecha');
+  if (where !== 'mp') return saveFut(d, where, amt);
   const id = d.id || newId('m'), old = d.id ? movs().find(x => x.id === d.id) : null;
-  const doc = strip({ t: d.t, amt, cat: d.t === 'p' ? null : d.cat, acc: d.acc || null, date: d.date, note: val('mpNote').trim().slice(0, 80), pay: d.pay || null, abono: old?.abono, at: old?.at || Date.now(), editedAt: old ? Date.now() : undefined });
+  const doc = strip({ t: d.t, amt, cat: d.t === 'p' ? null : d.cat, acc: d.acc || null, date: d.date, note: val('mpNote').trim().slice(0, 80), pay: d.pay || null, abono: old?.abono, fut: old?.fut, at: old?.at || Date.now(), editedAt: old ? Date.now() : undefined });
   write(setDoc(privRef('plata', id), doc));
   mpClose(); mpToast(old ? 'Guardado' : `${d.t === 'i' ? 'Ingreso' : 'Gasto'} anotado: ${crc(amt)}`, old ? null : () => write(deleteDoc(privRef('plata', id))));
+}
+function saveFut(d, where, amt) {
+  const b = writeBatch(db), note = val('mpNote').trim().slice(0, 80), cat = futCat(d), both = where === 'both', id = newId('m');
+  const r = spendFromPlata(b, { desc: note || (both && cat === '📦' ? catOf('g', d.cat).n : ''), amount: amt, split: d.fsplit || lastSplit(), cat, date: d.date }), x = privRef('plata', 'x-' + r.id);
+  // Con lo del carro prendido, la gasolina de Futari ya sale aquí sola: no se anota dos veces
+  const comesBack = cat === '⛽' && cfg().car, own = both && !comesBack;
+  if (own) b.set(privRef('plata', id), { t: 'g', amt, cat: d.cat, acc: d.acc || null, date: d.date, note, pay: null, fut: r.id, at: Date.now() });
+  if (cat === '⛽') b.set(x, both && comesBack ? { acc: d.acc || null, hide: false, at: Date.now() } : { hide: true, at: Date.now() });
+  write(b.commit()); mpClose();
+  mpToast(`Anotado ${both ? 'aquí y en Futari' : 'en Gastos de Futari'}: ${crc(amt)}`, () => { const u = writeBatch(db); u.delete(r); if (own) u.delete(privRef('plata', id)); if (cat === '⛽') u.delete(x); write(u.commit()); });
 }
 function mpDel(id) {
   const m = movs().find(x => x.id === id); if (!m) return;
