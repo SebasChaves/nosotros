@@ -55,7 +55,7 @@ export const cfg = () => {
 const carExp = e => e && e.type !== 'settle' && (e.car || e.cat === '⛽') && e.paidBy === uid() && Number(e.amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '');
 const extMovs = () => {
   const c = cfg(); if (!c.car) return [];
-  const ov = Object.fromEntries(byPre('x-').map(x => [x.id, x])), acc0 = c.carAcc || c.accs[0]?.id || null;
+  const ov = Object.fromEntries(byPre('x-').map(x => [x.id, x])), acc0 = c.carAcc || mainAcc();
   return (S.data.expenses || []).filter(carExp).map(e => {
     const id = 'x-' + e.id, o = ov[id] || {};
     return { id, ext: true, t: 'g', amt: Number(e.amount), cat: e.car?.k === 'gas' || (!e.car && e.cat === '⛽') ? 'gas' : 'carro', acc: o.acc || acc0, date: e.date, note: e.desc || (e.car?.k === 'gas' ? 'Gasolina' : 'Carro'), at: e.createdAt || Date.parse(e.date), hide: !!o.hide };
@@ -127,7 +127,8 @@ export function cardState(c) {
   const after = movs().filter(m => (m.at || 0) > ts);
   const spent = after.filter(m => m.t === 'g' && m.acc === c.id), paid = after.filter(m => m.t === 'p' && m.pay?.id === c.id);
   const debt = (c.bal0 || 0) + (c.cyc0 || 0) + sum(spent) - sum(paid);
-  const cycle = (c.cutAt === cutK ? c.cyc0 || 0 : 0) + sum(spent.filter(m => m.date > cutK));
+  // Lo que se abonó de más (después de cubrir el corte) baja lo del ciclo: nunca se cobra más de lo que se debe (1.76.0)
+  const cycle = Math.min((c.cutAt === cutK ? c.cyc0 || 0 : 0) + sum(spent.filter(m => m.date > cutK)), Math.max(0, debt));
   const stmt = Math.max(0, debt - Math.max(0, cycle));
   const cutYm = cutK.slice(0, 7), payK = Number(c.due) > Number(c.cut) ? dueIn(cutYm, c.due) : dueIn(addYm(cutYm, 1), c.due);
   return { debt, cycle, stmt, cutK, payK, nextCut: dueIn(addYm(cutYm, 1), c.cut), free: c.limit ? c.limit - debt : null };
@@ -149,6 +150,34 @@ function spendable() {
   const crd = cards().filter(c => Number(c.limit) > 0).map(c => ({ c, st: cardState(c) }));
   return { on: accs.length > 0, accs, crd, tot: sum(accs, x => x.v) + sum(crd, x => Math.max(0, x.st.free)) };
 }
+/* ---------- Con qué suele pagar (1.76.0, lo pidió el dueño: «siempre viene en efectivo, que casi no uso») ----------
+   Se aprende de lo anotado (no se guarda nada nuevo): lo de ese mismo pago fijo, luego lo de esa categoría y luego lo de
+   todos los días; lo reciente pesa más. Una cuenta sin saldo, si hay otras con saldo, casi no cuenta: suele ser Efectivo,
+   que salía elegido solo. */
+const mainAcc = () => { const a = cfg().accs; return (a.find(hasBal) || a[0])?.id || ''; };
+const weakAcc = id => { const L = cfg().accs, a = L.find(x => x.id === id); return !!a && !hasBal(a) && L.some(hasBal); };
+function accScores(L) { const o = {}; L.slice(0, 15).forEach((m, i) => { o[m.acc] = (o[m.acc] || 0) + (weakAcc(m.acc) ? .2 : 1) / (1 + i * .15); }); return o; }
+const topAcc = L => Object.entries(accScores(L)).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+function usualAcc(t, cat, pay) {
+  const ok = new Set([...cfg().accs, ...(t === 'g' ? cards() : [])].map(a => a.id));
+  const L = byPre('m-').filter(m => m.t === t && ok.has(m.acc)).sort((a, b) => (b.at || 0) - (a.at || 0));
+  return (pay && topAcc(L.filter(m => m.pay?.k === pay.k && m.pay.id === pay.id && !weakAcc(m.acc)))) || (cat && topAcc(L.filter(m => m.cat === cat))) || topAcc(L.filter(m => t === 'p' || !m.pay)) || mainAcc();
+}
+// Las cuentas que más usa, primero
+function byUse(list) { const o = accScores(byPre('m-').sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 60)); return [...list].sort((a, b) => (o[b.id] || 0) - (o[a.id] || 0) || weakAcc(a.id) - weakAcc(b.id)); }
+// «Lo de siempre»: gastos anotados 2 veces o más en los últimos 4 meses (misma nota, o misma categoría sin nota)
+function usualMovs() {
+  const from = dayKey(new Date(Date.now() - 120 * 864e5)), G = {}, cats = cfg().cats;
+  for (const m of byPre('m-').sort((a, b) => (b.at || 0) - (a.at || 0))) {
+    const note = (m.note || '').trim();
+    if (m.t !== 'g' || m.pay || m.date < from || /^ajuste/i.test(note) || (!note && m.cat === 'otros') || !cats.some(c => c.id === m.cat)) continue;
+    (G[m.cat + '|' + note.toLowerCase()] ||= []).push(m);
+  }
+  return Object.values(G).filter(L => L.length > 1).sort((a, b) => b.length - a.length || (b[0].at || 0) - (a[0].at || 0)).slice(0, 6)
+    .map(L => ({ cat: L[0].cat, note: (L[0].note || '').trim(), amt: L[0].amt, acc: topAcc(L.filter(m => accOf(m.acc))) || usualAcc('g', L[0].cat) }));
+}
+// Cuándo se paga lo que se compre desde hoy (pago del corte que sigue)
+const payAfter = c => { const nc = cardState(c).nextCut, y = nc.slice(0, 7); return Number(c.due) > Number(c.cut) ? dueIn(y, c.due) : dueIn(addYm(y, 1), c.due); };
 const cardCut = c => { const tk = todayKey(), ym = tk.slice(0, 7); let k = dueIn(ym, c.cut); if (k > tk) k = dueIn(addYm(ym, -1), c.cut); return k; };
 
 /* ---------- Pagos de un mes: préstamos, tarjetas y fijos ---------- */
@@ -299,7 +328,6 @@ function homeHTML() {
 // Número grande cuando alguna cuenta tiene saldo: cuánto puedes gastar y dónde está (cuenta, efectivo, tarjeta); lo apartado aparte
 function spendHero(sp, { ym, inc, out, toPay, toGet, cardPay }) {
   const sv = savs(), svTot = sum(sv, s => s.bal || 0), proj = sp.tot + sum(toGet) - sum(toPay);
-  const payAfter = c => { const nc = cardState(c).nextCut, y = nc.slice(0, 7); return Number(c.due) > Number(c.cut) ? dueIn(y, c.due) : dueIn(addYm(y, 1), c.due); };
   const row = (e, n, sub, v, click, cls = '') => `<button class="mp-wr ${cls}" ${click ? `onclick="${click}"` : 'disabled'}><span class="mp-e">${e}</span><span class="mp-grow"><b>${esc(n)}</b><small>${sub}</small></span><b class="mp-wv ${v < 0 ? 'neg' : ''}">${crc(v)}</b></button>`;
   return `<section class="mp-hero">
       <div class="mp-hero-txt"><span class="mp-k">Puedes gastar</span>
@@ -310,6 +338,7 @@ function spendHero(sp, { ym, inc, out, toPay, toGet, cardPay }) {
         ${sp.crd.map(({ c, st }) => row(esc(c.e || '💳'), c.n, `Crédito libre · lo que uses lo pagas el ${dShort(payAfter(c))}`, Math.max(0, st.free), `mpCard('${c.id}')`, 'mp-cr')).join('')}
         ${svTot ? row('🔒', sv.some(s => s.acc) ? 'Apartado en sobres' : 'Ahorros apartados', 'No lo cuento para gastar', svTot, '', 'mp-lk') : ''}
       </div>
+      ${cards().some(c => cardState(c).debt > 0) ? '<button class="mp-btn soft mp-abn" onclick="mpAbonar()">💳 Pasar plata a la tarjeta</button>' : ''}
       <div class="mp-io"><div><span><i class="mp-dot pos"></i>Entró en ${ymName(ym, false).toLowerCase()}</span><b>${crc(inc)}</b></div><div><span><i class="mp-dot neg"></i>Gastaste</span><b>${crc(out)}</b></div></div>
       ${toPay.length || toGet.length ? `<div class="mp-proj"><span>Si ${toGet.length ? `recibes ${crc(sum(toGet))} y ` : ''}pagas lo que falta (${crc(sum(toPay))})</span><b class="${proj < 0 ? 'neg' : ''}">podrías gastar ${crc(proj)}</b></div>` : ''}
       ${cardPay ? `<p class="mp-note">Pagaste ${crc(cardPay)} a tarjetas este mes (sus compras ya cuentan en tus gastos).</p>` : ''}
@@ -416,7 +445,7 @@ function cardCard(c) {
     <div class="mp-facts"><span><small>Del corte (${dShort(st.cutK)})</small><b>${crc(st.stmt)}</b></span><span><small>Pagar antes del</small><b>${dShort(st.payK)}</b></span><span><small>En este ciclo</small><b>${crc(st.cycle)}</b></span></div>
     <small class="mp-mut">Próximo corte: ${dShort(st.nextCut)} (${whenTxt(daysTo(st.nextCut))}). Lo que compres hasta ahí se paga el ${dShort(Number(c.due) > Number(c.cut) ? dueIn(st.nextCut.slice(0, 7), c.due) : dueIn(addYm(st.nextCut.slice(0, 7), 1), c.due))}.</small>
     <div class="mp-row gap">${st.stmt > 0 ? `<button class="mp-btn" onclick="mpPay('c','${c.id}','${st.payK.slice(0, 7)}')">Pagar ${crc(st.stmt)}</button>` : `<span class="mp-ok">✓ El último estado de cuenta ya está pagado${st.cycle > 0 ? ` · ${crc(st.cycle)} se cobran el ${dShort(st.nextCut)}` : ''}</span>`}
-      <button class="mp-chip" onclick="mpMovF('acc:${c.id}');mpTab('movs')">Movimientos</button></div></section>`;
+      ${st.debt > 0 ? `<button class="mp-chip pri" onclick="mpAbonar('${c.id}')">Abonar</button>` : ''}<button class="mp-chip" onclick="mpMovF('acc:${c.id}');mpTab('movs')">Movimientos</button></div></section>`;
 }
 
 /* ---------- Ajustes ---------- */
@@ -462,7 +491,7 @@ function mpToast(text, undo) {
 function mpUndo() { const f = undoFn; undoFn = null; $('mpToast')?.classList.remove('show'); f?.(); }
 const field = (label, inner) => `<label class="mp-f"><span>${label}</span>${inner}</label>`;
 const amtIn = (id, v, ph = '0') => `<div class="mp-amtin"><span>₡</span><input id="${id}" inputmode="numeric" autocomplete="off" placeholder="${ph}" value="${v ? grp(v) : ''}" oninput="mpFmt(this)"></div>`;
-function mpFmt(el, z) { const n = num(el.value); el.value = n || (z && /\d/.test(el.value)) ? grp(n) : ''; } // z: deja escribir 0 (saldo)
+function mpFmt(el, z) { const n = num(el.value); el.value = n || (z && /\d/.test(el.value)) ? grp(n) : ''; abPrev(); } // z: deja escribir 0 (saldo)
 const dayOpts = (v, max = 31) => Array.from({ length: max }, (_, i) => `<option value="${i + 1}" ${Number(v) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
 const val = id => $(id)?.value ?? '';
 const strip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -470,7 +499,7 @@ const strip = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 
 /* ---------- Movimiento: anotar y editar ---------- */
 function mpAdd(t = 'g') {
   if (!gateOn('s-plata')) return warn('Mi plata sin permiso', 'plata: mpAdd');
-  const c = cfg(); draft = { id: null, t, cat: t === 'i' ? c.incs[0]?.id : '', acc: c.accs[0]?.id || '', date: todayKey() };
+  const c = cfg(); draft = { id: null, t, cat: t === 'i' ? c.incs[0]?.id : '', acc: usualAcc(t, t === 'i' ? c.incs[0]?.id : ''), date: todayKey() };
   movSheet(true);
 }
 function mpEdit(id) {
@@ -479,13 +508,16 @@ function mpEdit(id) {
   draft = { id, t: m.t, cat: m.cat || '', acc: m.acc || '', date: m.date, pay: m.pay || null };
   movSheet(true, m);
 }
+const segHTML = t => `<div class="mp-seg"><button class="${t === 'g' ? 'on' : ''}" onclick="mpT('g')">Gasto</button><button class="${t === 'i' ? 'on i' : ''}" onclick="mpT('i')">Ingreso</button>${cards().length ? `<button class="${t === 'p' ? 'on p' : ''}" onclick="mpT('p')">A la tarjeta</button>` : ''}</div>`;
 function movSheet(first, m) {
-  const d = draft, c = cfg(), list = d.t === 'i' ? c.incs : c.cats, accs = d.t === 'g' ? [...c.accs, ...cards()] : c.accs;
+  const d = draft, c = cfg(), list = d.t === 'i' ? c.incs : c.cats, accs = byUse(d.t === 'g' ? [...c.accs, ...cards()] : c.accs);
+  const usual = d.t === 'g' && !d.id ? usualMovs() : [];
   const tk = todayKey(), yd = yesterday();
   openMp(`<div class="mp-sh"><b class="mp-shT">${d.id ? 'Editar movimiento' : 'Anotar'}</b>
     ${d.t === 'p' ? `<p class="mp-note">💳 Pago de ${esc(accName(d.pay?.id) || 'tarjeta')} (no cuenta como gasto: solo baja lo que debes).</p>`
-      : `<div class="mp-seg"><button class="${d.t === 'g' ? 'on' : ''}" onclick="mpT('g')">Gasto</button><button class="${d.t === 'i' ? 'on i' : ''}" onclick="mpT('i')">Ingreso</button></div>`}
+      : d.id ? `<div class="mp-seg"><button class="${d.t === 'g' ? 'on' : ''}" onclick="mpT('g')">Gasto</button><button class="${d.t === 'i' ? 'on i' : ''}" onclick="mpT('i')">Ingreso</button></div>` : segHTML(d.t)}
     ${amtIn('mpAmt', first && m ? m.amt : null)}
+    ${usual.length ? field('Lo de siempre', `<div class="mp-chips">${usual.map((u, i) => `<button class="mp-chip" onclick="mpUsual(${i})">${esc(catOf('g', u.cat).e)} ${esc(u.note || catOf('g', u.cat).n)} · ${crc(u.amt)}</button>`).join('')}</div>`) : ''}
     ${d.t === 'p' ? '' : `<div class="mp-grid">${list.map(x => `<button class="${d.cat === x.id ? 'on' : ''}" onclick="mpPick('cat','${x.id}')"><span>${esc(x.e)}</span>${esc(x.n)}</button>`).join('')}</div>`}
     ${field(d.t === 'i' ? 'Entró a' : 'Pagué con', `<div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${d.acc === a.id ? 'on' : ''}" onclick="mpPick('acc','${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div>`)}
     ${field('Fecha', `<div class="mp-chips"><button class="mp-chip ${d.date === tk ? 'on' : ''}" onclick="mpPick('date','${tk}')">Hoy</button><button class="mp-chip ${d.date === yd ? 'on' : ''}" onclick="mpPick('date','${yd}')">Ayer</button><input type="date" class="mp-in sm" id="mpDate" data-fresh value="${d.date}" onchange="mpPick('date',this.value)"></div>`)}
@@ -495,8 +527,22 @@ function movSheet(first, m) {
     ${d.id ? `<button class="mp-btn danger" onclick="mpDel('${d.id}')">Borrar</button>` : ''}</div>`, !first);
   if (first && !d.id) setTimeout(() => $('mpAmt')?.focus(), 250);
 }
-function mpT(t) { if (!draft) return; draft.t = t; const c = cfg(); draft.cat = t === 'i' ? c.incs[0]?.id || '' : ''; if (t === 'i' && cards().some(x => x.id === draft.acc)) draft.acc = c.accs[0]?.id || ''; movSheet(false); }
-function mpPick(k, v) { if (!draft) return; draft[k] = v; if (draft.kind) return (draft.kind === 'pay' ? paySheet : draft.kind === 'fix' ? fixSheet : null)?.(false); movSheet(false); }
+function mpT(t) {
+  if (!draft) return;
+  const a = num(val('mpAmt'));
+  if (t === 'p') { mpAbonar(null, true); if (a) mpSetAmt(a); return; }
+  if (draft.kind === 'pay') { mpAdd(t); if (a) mpSetAmt(a); return; }
+  draft.t = t; const c = cfg(); draft.cat = t === 'i' ? c.incs[0]?.id || '' : '';
+  if (!draft.id && !draft.accSet || t === 'i' && cards().some(x => x.id === draft.acc)) draft.acc = usualAcc(t, draft.cat);
+  movSheet(false);
+}
+// Repetir algo de «Lo de siempre»: deja todo puesto (se puede cambiar antes de anotar)
+function mpUsual(i) {
+  const u = usualMovs()[i]; if (!u || !draft) return;
+  Object.assign(draft, { cat: u.cat, acc: u.acc, accSet: true }); movSheet(false);
+  mpSetAmt(u.amt); const n = $('mpNote'); if (n) n.value = u.note;
+}
+function mpPick(k, v) { if (!draft) return; draft[k] = v; if (k === 'acc') draft.accSet = true; if (k === 'cat' && !draft.id && !draft.accSet) draft.acc = usualAcc(draft.t, v); if (draft.kind) return (draft.kind === 'pay' ? paySheet : draft.kind === 'fix' ? fixSheet : null)?.(false); movSheet(false); }
 function mpSave() {
   const d = draft; if (!d) return;
   const amt = num(val('mpAmt'));
@@ -527,26 +573,53 @@ function mpPay(k, id, per) {
   const it = itemsFor(per).find(i => i.k === k && i.id === id);
   const src = k === 'l' ? loans().find(x => x.id === id) : k === 'c' ? cards().find(x => x.id === id) : fixes().find(x => x.id === id);
   if (!src) return mpToast('Eso ya no está');
-  const c = cfg(), acc = k === 'f' && src.acc ? src.acc : c.accs[0]?.id || '';
+  const inc = k === 'f' && src.t === 'i';
+  const acc = k === 'f' && src.acc && !weakAcc(src.acc) ? src.acc : usualAcc(k === 'c' ? 'p' : inc ? 'i' : 'g', k === 'f' ? src.cat : '', { k, id });
+
   const tk = todayKey();
   draft = { kind: 'pay', k, id, per, acc, date: it && it.date < tk ? it.date : tk, amt: k === 'c' ? left(it || { amt: cardState(src).stmt, paid: 0, k }) : it?.amt || src.cuota || src.amt || 0 };
   paySheet(true);
 }
+// Pasar plata a la tarjeta (abono de cualquier monto, 1.76.0): desde +, Resumen o Deudas. Si ya no se debe nada del corte,
+// cuenta para el pago que sigue.
+const abPer = c => { const st = cardState(c); return (st.stmt > 0 ? st.payK : payAfter(c)).slice(0, 7); };
+function mpAbonar(id, add) {
+  if (!gateOn('s-plata')) return warn('Mi plata sin permiso', 'plata: mpAbonar');
+  const C = cards(), c = C.find(x => x.id === id) || [...C].sort((a, b) => cardState(b).debt - cardState(a).debt)[0];
+  if (!c) return mpToast('Primero agrega tu tarjeta en Deudas');
+  draft = { kind: 'pay', k: 'c', id: c.id, per: abPer(c), acc: usualAcc('p'), date: todayKey(), amt: 0, ab: true, add: !!add };
+  paySheet(true); setTimeout(() => $('mpAmt')?.focus(), 250);
+}
+function mpAbCard(id) { const c = cards().find(x => x.id === id); if (!c || !draft) return; Object.assign(draft, { id, per: abPer(c) }); paySheet(false); }
+// Cómo quedan la cuenta y la tarjeta con lo que va escribiendo
+function abPrev() {
+  const el = $('mpAbPrev'), d = draft; if (!el || d?.kind !== 'pay' || d.k !== 'c') return;
+  const c = cards().find(x => x.id === d.id), a = cfg().accs.find(x => x.id === d.acc), amt = num(val('mpAmt')); if (!c) return;
+  const debt = cardState(c).debt - amt, b = a ? accBal(a) : null, short = b !== null && amt > b;
+  el.classList.toggle('neg', short);
+  el.textContent = !amt ? `Debes ${crc(cardState(c).debt)}${b !== null ? ` · en ${a.n} tienes ${crc(b)}` : ''}.`
+    : short ? `En ${a.n} solo tienes ${crc(b)}.`
+    : `${debt >= 0 ? `Vas a deber ${crc(debt)}` : `Te quedan ${crc(-debt)} a favor`}${b !== null ? ` y en ${a.n} te quedan ${crc(b - amt)}` : ''}.`;
+}
 function paySheet(first) {
   const d = draft, src = d.k === 'l' ? loans().find(x => x.id === d.id) : d.k === 'c' ? cards().find(x => x.id === d.id) : fixes().find(x => x.id === d.id);
   if (!src) return mpClose();
-  const inc = d.k === 'f' && src.t === 'i', c = cfg(), accs = d.k === 'f' && !inc ? [...c.accs, ...cards()] : c.accs, st = d.k === 'c' ? cardState(src) : null;
-  const tk = todayKey();
-  openMp(`<div class="mp-sh"><b class="mp-shT">${inc ? 'Recibí' : 'Pagar'} · ${esc(src.e || '')} ${esc(src.n)}</b>
-    <p class="mp-note">${d.k === 'l' ? `Cuota de ${ymName(d.per, false).toLowerCase()}. Saldo hoy: ${crc(src.bal || 0)}.` : d.k === 'c' ? `Del corte del ${dShort(st.cutK)} te falta pagar ${crc(st.stmt)}; en total debes ${crc(st.debt)}.` : `${inc ? 'Ingreso' : 'Gasto'} fijo de ${ymName(d.per, false).toLowerCase()}.`}</p>
+  const inc = d.k === 'f' && src.t === 'i', c = cfg(), accs = byUse(d.k === 'f' && !inc ? [...c.accs, ...cards()] : c.accs), st = d.k === 'c' ? cardState(src) : null;
+  const tk = todayKey(), src0 = d.k === 'c' ? c.accs.find(a => a.id === d.acc) : null, ab0 = src0 ? accBal(src0) : null, all = st ? Math.min(ab0 || 0, Math.max(0, st.debt)) : 0;
+  openMp(`<div class="mp-sh"><b class="mp-shT">${d.ab ? 'Pasar a' : inc ? 'Recibí' : 'Pagar'} · ${esc(src.e || '')} ${esc(src.n)}</b>
+    ${d.add ? segHTML('p') : ''}
+    ${d.ab && cards().length > 1 ? `<div class="mp-chips wrap">${cards().map(x => `<button class="mp-chip ${x.id === d.id ? 'on' : ''}" onclick="mpAbCard('${x.id}')">${esc(`${x.e || ''} ${x.n}`)}</button>`).join('')}</div>` : ''}
+    <p class="mp-note">${d.k === 'l' ? `Cuota de ${ymName(d.per, false).toLowerCase()}. Saldo hoy: ${crc(src.bal || 0)}.` : d.k === 'c' ? (st.stmt > 0 ? `Del corte del ${dShort(st.cutK)} te falta pagar ${crc(st.stmt)}, antes del ${dShort(st.payK)}.` : `El corte del ${dShort(st.cutK)} ya está pagado: esto baja lo que se cobra el ${dShort(st.nextCut)}.`) : `${inc ? 'Ingreso' : 'Gasto'} fijo de ${ymName(d.per, false).toLowerCase()}.`}</p>
     ${amtIn('mpAmt', first ? d.amt : null)}
-    ${d.k === 'c' ? `<div class="mp-chips"><button class="mp-chip" onclick="mpSetAmt(${st.stmt})">Del corte · ${crc(st.stmt)}</button><button class="mp-chip" onclick="mpSetAmt(${Math.max(0, st.debt)})">Todo · ${crc(st.debt)}</button></div>` : ''}
+    ${d.k === 'c' ? `<div class="mp-chips wrap">${st.stmt > 0 ? `<button class="mp-chip" onclick="mpSetAmt(${st.stmt})">Del corte · ${crc(st.stmt)}</button>` : ''}${st.debt > 0 ? `<button class="mp-chip" onclick="mpSetAmt(${st.debt})">Toda la deuda · ${crc(st.debt)}</button>` : ''}${all > 0 && all < st.debt ? `<button class="mp-chip" onclick="mpSetAmt(${all})">Lo que tengo en ${esc(src0.n)} · ${crc(all)}</button>` : ''}</div>
+      <p class="mp-note" id="mpAbPrev"></p>` : ''}
     ${d.k === 'l' ? field('De eso, cuánto baja el saldo (sin intereses ni seguros)', amtIn('mpAbono', first ? src.abono || src.cuota || d.amt : null)) : ''}
-    ${field(inc ? 'Entró a' : 'Pagué con', `<div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${d.acc === a.id ? 'on' : ''}" onclick="mpPick('acc','${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div>`)}
+    ${field(inc ? 'Entró a' : d.ab ? 'Sale de' : 'Pagué con', `<div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${d.acc === a.id ? 'on' : ''}" onclick="mpPick('acc','${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div>`)}
     ${field('Fecha', `<div class="mp-chips"><button class="mp-chip ${d.date === tk ? 'on' : ''}" onclick="mpPick('date','${tk}')">Hoy</button><input type="date" class="mp-in sm" id="mpDate" data-fresh value="${d.date}" onchange="mpPick('date',this.value)"></div>`)}
-    <button class="mp-btn" onclick="mpPaySave()">${inc ? 'Listo, lo recibí' : 'Listo, lo pagué'}</button></div>`, !first);
+    <button class="mp-btn" onclick="mpPaySave()">${d.ab ? 'Pasar a la tarjeta' : inc ? 'Listo, lo recibí' : 'Listo, lo pagué'}</button></div>`, !first);
+  abPrev();
 }
-function mpSetAmt(n) { const el = $('mpAmt'); if (el) { el.value = n ? grp(n) : ''; } }
+function mpSetAmt(n) { const el = $('mpAmt'); if (el) { el.value = n ? grp(n) : ''; abPrev(); } }
 function mpPaySave() {
   const d = draft; if (!d) return;
   const amt = num(val('mpAmt')); if (!amt) return mpToast('Escribe el monto');
@@ -563,7 +636,7 @@ function mpPaySave() {
   b.set(privRef('plata', id), doc);
   write(b.commit()); mpClose();
   const done = d.k === 'l' && (src.bal || 0) - (doc.abono || 0) <= 0;
-  mpToast(done ? `🎉 ¡Terminaste de pagar ${src.n}!` : `${src.t === 'i' ? 'Recibido' : 'Pagado'}: ${crc(amt)}`, () => mpDelQuiet(id));
+  mpToast(done ? `🎉 ¡Terminaste de pagar ${src.n}!` : d.ab ? `Pasaste ${crc(amt)} a ${src.n}` : `${src.t === 'i' ? 'Recibido' : 'Pagado'}: ${crc(amt)}`, () => mpDelQuiet(id));
 }
 function mpDelQuiet(id) {
   const m = movs().find(x => x.id === id); if (!m) return;
@@ -621,11 +694,11 @@ function mpCardSave() {
 }
 function mpFix(id, t = 'g') {
   const f = id ? fixes().find(x => x.id === id) : null;
-  draft = { kind: 'fix', id: f?.id || null, t: f?.t || t, cat: f?.cat || (t === 'i' ? 'salario' : ''), acc: f?.acc || cfg().accs[0]?.id || '', vals: f || {} };
+  draft = { kind: 'fix', id: f?.id || null, t: f?.t || t, cat: f?.cat || (t === 'i' ? 'salario' : ''), acc: f?.acc || usualAcc(t, t === 'i' ? 'salario' : ''), vals: f || {} };
   fixSheet(true);
 }
 function fixSheet(first) {
-  const d = draft, c = cfg(), list = d.t === 'i' ? c.incs : c.cats, accs = d.t === 'g' ? [...c.accs, ...cards()] : c.accs, f = first ? d.vals : {};
+  const d = draft, c = cfg(), list = d.t === 'i' ? c.incs : c.cats, accs = byUse(d.t === 'g' ? [...c.accs, ...cards()] : c.accs), f = first ? d.vals : {};
   openMp(`<div class="mp-sh"><b class="mp-shT">${d.id ? 'Editar fijo' : d.t === 'i' ? 'Ingreso fijo' : 'Gasto fijo'}</b>
     <div class="mp-seg"><button class="${d.t === 'g' ? 'on' : ''}" onclick="mpFixT('g')">Gasto</button><button class="${d.t === 'i' ? 'on i' : ''}" onclick="mpFixT('i')">Ingreso</button></div>
     ${field('Nombre', `<input class="mp-in" id="mpN" maxlength="40" placeholder="${d.t === 'i' ? 'Ej.: Salario' : 'Ej.: Internet'}" value="${esc(f.n || '')}">`)}
@@ -635,7 +708,7 @@ function fixSheet(first) {
     ${field(d.t === 'i' ? 'Entra a' : 'Lo pago con', `<div class="mp-chips wrap">${accs.map(a => `<button class="mp-chip ${d.acc === a.id ? 'on' : ''}" onclick="mpPick('acc','${a.id}')">${esc(`${a.e || ''} ${a.n}`)}</button>`).join('')}</div>`)}
     <button class="mp-btn" onclick="mpFixSave()">Guardar</button>${delBtn('mpFixDel', d.id)}</div>`, !first);
 }
-function mpFixT(t) { if (!draft) return; draft.t = t; draft.cat = t === 'i' ? 'salario' : ''; if (t === 'i' && cards().some(x => x.id === draft.acc)) draft.acc = cfg().accs[0]?.id || ''; fixSheet(false); }
+function mpFixT(t) { if (!draft) return; draft.t = t; draft.cat = t === 'i' ? 'salario' : ''; if (!draft.id && !draft.accSet || t === 'i' && cards().some(x => x.id === draft.acc)) draft.acc = usualAcc(t, draft.cat); fixSheet(false); }
 function mpFixSave() {
   const d = draft; if (!d) return;
   const id = d.id || newId('f'), old = fixes().find(x => x.id === id), n = val('mpN').trim(), amt = num(val('mpAmt'));
@@ -755,7 +828,7 @@ function carHTML() {
   const c = cfg(), accs = [...c.accs, ...cards()], n = extMovs().filter(m => m.date.startsWith(thisYm())).length, hid = hiddenExt();
   return `<div class="mp-sec"><b>Del Carro de Futari</b></div>
     <section class="mp-card"><div class="mp-row"><span>Traer la gasolina y lo del carro que pago yo</span><button class="mp-sw ${c.car ? 'on' : ''}" onclick="mpCarOn(${!c.car})" role="switch" aria-checked="${c.car}" aria-label="Traer lo del carro"><i></i></button></div>
-      ${c.car ? `<div class="mp-row"><span>Se paga con</span><select class="mp-sel sm" id="mpCarAcc" data-fresh onchange="mpCarAcc(this.value)">${accs.map(a => `<option value="${a.id}" ${(c.carAcc || c.accs[0]?.id) === a.id ? 'selected' : ''}>${esc(`${a.e || ''} ${a.n}`)}</option>`).join('')}</select></div>
+      ${c.car ? `<div class="mp-row"><span>Se paga con</span><select class="mp-sel sm" id="mpCarAcc" data-fresh onchange="mpCarAcc(this.value)">${accs.map(a => `<option value="${a.id}" ${(c.carAcc || mainAcc()) === a.id ? 'selected' : ''}>${esc(`${a.e || ''} ${a.n}`)}</option>`).join('')}</select></div>
       <p class="mp-note">Las tanqueadas, la cuota del carro, marchamo, RTV, seguro y taller que anotas en Futari (Carro o Gastos) y pagaste tú salen solas en Movimientos, con «Futari», por el monto completo (${n} este mes). Se editan o borran allá. Si alguna la pagaste con otra cuenta o tarjeta, tócala y cámbiala. No anotes aquí la cuota del carro ni la gasolina a mano: se contarían dos veces.</p>
       ${hid.length ? `<button class="mp-link" onclick="mpExtRestore()">Volver a contar ${hid.length === 1 ? '1 que quitaste' : `${hid.length} que quitaste`}</button>` : ''}` : '<p class="mp-note">Apagado: lo del carro solo queda en Futari.</p>'}</section>`;
 }
@@ -812,7 +885,7 @@ async function plataShare(onv) {
   setTimeout(() => window.admRender?.(), 150);
 }
 
-expose({ mpTab, mpBack, mpClose, mpUndo, mpAdd, mpEdit, mpT, mpPick, mpSave, mpDel, mpPay, mpPaySave, mpSetAmt, mpFmt, mpLoan, mpLoanSave, mpLoanDel,
+expose({ mpAbonar, mpAbCard, mpUsual, mpTab, mpBack, mpClose, mpUndo, mpAdd, mpEdit, mpT, mpPick, mpSave, mpDel, mpPay, mpPaySave, mpSetAmt, mpFmt, mpLoan, mpLoanSave, mpLoanDel,
   mpCard, mpCardSave, mpCardDel, mpFix, mpFixT, mpFixSave, mpFixDel, mpCat, mpCatSave, mpCatDel, mpAcc, mpAccSave, mpAccDel, mpWarn, mpMovYm, mpPagosYm, mpMovF,
   openPlata, plataShare, plataSub, mpColor, mpIntro, mpExtAcc, mpExtHide, mpExtRestore, mpCarOn, mpCarAcc, mpSav, mpSavSave, mpSavMove, mpSavDel, mpSavAcc });
 // Para la configuración guiada (plata-intro.js)

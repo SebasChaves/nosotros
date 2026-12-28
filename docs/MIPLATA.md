@@ -84,7 +84,7 @@ la pareja (`money.js`, docs/GASTOS.md).
 - Se ven en Movimientos con la etiqueta «Futari». Al tocarlos, hoja de solo lectura: se puede cambiar **con qué se pagó** y
   «No contarlo en Mi plata». Eso es lo único que se guarda: `private/<uid>/plata/x-<id>` = `{ acc, hide }`.
 - Ajustes → «Del Carro de Futari»: prender/apagar (`cfg.car`, prendido por defecto) y la cuenta o tarjeta por defecto
-  (`cfg.carAcc`; si no, la primera cuenta). Si es una tarjeta, suben lo que se debe y el ciclo, como cualquier compra (solo los
+  (`cfg.carAcc`; si no, la primera cuenta con saldo). Si es una tarjeta, suben lo que se debe y el ciclo, como cualquier compra (solo los
   gastos creados después de poner el saldo de la tarjeta, por `createdAt`).
 - Como la cuota del carro ya llega sola, **no** se agrega el préstamo del carro en Mi plata ni se anota la gasolina a mano
   (se contaría dos veces). Lo dice la nota de Ajustes.
@@ -224,9 +224,28 @@ la pareja (`money.js`, docs/GASTOS.md).
   en segundo plano) y vuelve a Mi plata. Una sola vez por versión (`sessionStorage futari-silent`). Ver app.js (`APART`) y
   docs/POSTULACIONES.md.
 
+## Pasar plata a la tarjeta y «con qué suelo pagar» (1.76.0, lo pidió el dueño)
+
+- **Abonar cualquier monto** (`mpAbonar(id, add)`, usa `paySheet` con `draft.ab`): desde + → «A la tarjeta», el botón de
+  Resumen «💳 Pasar plata a la tarjeta» (si se debe algo) y «Abonar» en cada tarjeta de Deudas. Montos rápidos: del corte,
+  toda la deuda y «lo que tengo en <cuenta>»; `abPrev()` dice cómo van a quedar la cuenta y la tarjeta (avisa si no alcanza,
+  no lo impide). Si queda algo del corte cuenta para ese pago; si no, para el que sigue (`abPer`). Es un movimiento `t: 'p'`
+  de siempre.
+- **Arreglo:** lo que se abona de más después de cubrir el corte baja lo del ciclo (`cycle` nunca pasa de la deuda). Antes
+  decía «₡117.100 se cobran el…» debiendo ₡89.800.
+- **Cuenta sugerida** (`usualAcc`): se aprende de los movimientos (no se guarda nada): la de ese mismo pago, la de esa
+  categoría o la de todos los días; lo reciente pesa más. Una cuenta **sin saldo** cuando otras sí tienen casi no cuenta
+  (`weakAcc`): era Efectivo, que salía elegido solo por ser la primera. Al elegir categoría cambia la cuenta, salvo que ya
+  la haya tocado (`draft.accSet`) o esté editando. Las cuentas salen ordenadas por uso (`byUse`).
+- **«Lo de siempre»** (`usualMovs`): gastos anotados 2 veces o más en 4 meses (misma nota, o misma categoría sin nota; sin
+  los pagos fijos ni los «Ajuste»), hasta 6; un toque llena monto (el último), categoría, cuenta y nota.
+- **Lo del carro** sin cuenta elegida sale con la primera cuenta con saldo (`mainAcc`), ya no con Efectivo.
+- Probado en el emulador (390×844): los tres accesos, abono mayor que el corte, Deshacer, segundo abono, pasarse del saldo,
+  dos tarjetas, sin tarjetas, sugerencias por categoría y en fijos, y editar sin que cambie la cuenta. Sin errores en consola.
+
 ## Pendiente / ideas
 
-- Transferencias entre cuentas (por ahora: ajustar el saldo de cada una).
+- Transferencias entre cuentas (de cuenta a tarjeta ya está, 1.76.0; entre cuentas, por ahora ajustar el saldo de cada una).
 - Gráficos mes contra mes (como `money-charts.js`, pero con sus propios estilos).
 - Pago mínimo de la tarjeta, intereses del préstamo calculados con la tasa.
 - Importar el estado de cuenta o el aviso del banco (como el atajo de Gastos).

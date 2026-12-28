@@ -201,6 +201,9 @@ html:not([data-ts="n"]) #s-plata .mp-body, html:not([data-ts="n"]) #s-plata .mp-
 #s-plata .mp-seg, #s-plata .pi-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: rgba(255,255,255,.05); border: 1px solid var(--mp-line); border-radius: 16px; padding: 4px; }
 #s-plata .mp-seg button, #s-plata .pi-seg button { min-height: 40px; border-radius: 12px; font-weight: 600; color: var(--mp-mut); font-size: 14px; }
 #s-plata .mp-seg button.on { background: color-mix(in srgb, var(--mp-neg) 20%, transparent); color: #FFC2CC; }
+#s-plata .mp-seg button.on.p { background: color-mix(in srgb, var(--mp-acc) 24%, transparent); color: #D6D0FF; }
+#s-plata .mp-btn.mp-abn { min-height: 46px; margin-top: 10px; }
+#s-plata #mpAbPrev.neg { color: var(--mp-neg); }
 #s-plata .mp-seg button.on.i { background: color-mix(in srgb, var(--mp-pos) 18%, transparent); color: #9DF5D2; }
 #s-plata .pi-seg button.on { background: var(--mp-text); color: #0B0C12; }
 #s-plata .mp-add3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
