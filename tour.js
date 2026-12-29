@@ -6,7 +6,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 
 // Versión de la guía: si alguien ya vio una anterior, le sale una vez «Lo nuevo» (NEW_STEPS) en vez de la completa.
-const TOUR_VERSION = 47;
+const TOUR_VERSION = 48;
 const PET = { screen: 's-home', tab: 'home', emoji: '🐣', title: 'Su mascota',
   text: 'Adopten un huevo en Inicio. Come cada día que <b>los dos</b> hacen algo en Futari:', list: ['Nace a los 3 días y crece hasta leyenda 👑', 'Si un día no come se pone triste, pero no pierde lo que creció', 'Ganan monedas 🪙 para comprarle ropa y detalles', '4 juegos para competir por el récord'] };
 const SNAPS = { screen: 's-home', tab: 'home', emoji: '📸', title: 'Historias',
@@ -103,6 +103,8 @@ const MUSICA = { screen: 's-music', emoji: '🎵', title: 'Su playlist suena má
   text: 'En Más → <b>Su playlist</b>:', list: ['▶ «Escuchar todas»: los adelantos seguidos, sin salir de Futari', '💌 Todas sus dedicatorias, con reacciones y «responder con otra canción»', '🎮 Adivina la canción: 5 segundos y eligen cuál es (da monedas a la mascota)', '🎵 La canción del día, en «Para hoy» de Inicio', '📸 Pónganle canción a un momento o a un viaje'] };
 const INICIO2 = { screen: 's-home', emoji: '🏠', title: 'Inicio más ordenado',
   text: 'Menos scroll para lo de todos los días:', list: ['📸 Las historias son circulitos arriba', '💞 El contador y su mascota van juntos', '✅ «Para hoy»: ánimo, pregunta, ¿Qué respondería?, foto y reto en filas; toquen una para responder ahí mismo', '👉 Abajo, «Más para ustedes»: deslicen de lado para ver gastos, ideas, la liga y lo que viene', 'En Ajustes → Tu Inicio siguen eligiendo qué se ve'] };
+const UNOAUNO = { screen: 's-home', tab: 'home', emoji: '📌', title: '«Para hoy», una cosa a la vez',
+  text: 'Para que no se les olvide nada, en Inicio:', list: ['👉 Lo siguiente que te falta sale ya abierto: ánimo, pregunta, ¿Qué respondería? y foto', '⏭️ Al terminar una sale la otra, o toca «Dejar para después»', '✅ Lo que ya hiciste se junta en una línea; tócala para verlo', '🔔 En la noche, un aviso te dice qué te falta (se apaga en Ajustes → Notificaciones)'] };
 const APRENDE = { screen: 's-settings', emoji: '🧠', title: 'Futari aprende de ustedes',
   text: 'En Ajustes → <b>🧠 Lo que Futari sabe</b>:', list: ['🔔 Avisos a tu hora: el adviento, la racha y el diario llegan cuando sueles usar la app', '💬 Que salgan más de las preguntas que más disfrutan', '🏠 Inicio ordenado por lo que más tocas', '✨ Nueva tarjeta «Para ustedes» con ideas de restaurantes, recetas, pelis y citas', 'Todo viene apagado (menos las ideas) y se puede borrar'] };
 const ADIVINA = { screen: 's-home', emoji: '🔮', title: '«¿Qué respondería?» creció',
@@ -158,7 +160,7 @@ const STEPS = () => [
 ];
 // Solo lo nuevo, para quien ya conocía la app
 // Lo nuevo de cada versión de la guía; a quien se saltó varias le salen todas las que no vio
-const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS], 38: [PELIS2], 39: [CARRO], 40: [TALLER], 41: [CARREP], 42: [CARRO4], 43: [BORROSA], 44: [MASFACIL], 45: [VIAJES2], 46: [VIAJEPRESU], 47: [] }; // 47 salió en 1.75.0 y se quitó en 1.75.1: lo próximo va en 48
+const NEW_BY_VERSION = { 2: [PET, SNAPS, GUESS, WEEK, NOTIFS, GESTURES], 3: [CRAVINGS, MENU], 4: [GASTOS], 5: [CHAT, COOKED, TRAVEL, VACATIONS, EASIER], 6: [FRUTA], 7: [CALNOTIF], 8: [PHOTOSAVE], 9: [ADVENT], 10: [ALERTS], 11: [VACWORK], 12: [REGALITOS], 13: [SORPRESA, DIARIO], 14: [MEJENGAS], 15: [REGALITOS2], 16: [REGALITOS3], 17: [TOQUE, LEJOS], 18: [PET2], 19: [DISFRAZ], 20: [PETGAMES], 21: [PETHOUSE], 22: [PETBATH], 23: [SCRAP], 24: [LAGUNA], 25: [PET3D], 26: [PETWALK], 27: [PETBIG], 28: [AIRBNB], 29: [AUTO], 30: [PREGUNTA], 31: [ADIVINA], 32: [APRENDE], 33: [INICIO2], 34: [MUSICA], 35: [SUGERENCIA], 36: [REGALITOS4], 37: [CONTADOR_DIS], 38: [PELIS2], 39: [CARRO], 40: [TALLER], 41: [CARREP], 42: [CARRO4], 43: [BORROSA], 44: [MASFACIL], 45: [VIAJES2], 46: [VIAJEPRESU], 47: [], 48: [UNOAUNO] }; // 47 salió en 1.75.0 y se quitó en 1.75.1
 // Pasos con gate (secciones que no todos ven todavía): salen cuando la persona ya ve la sección y no lo ha visto
 // (prefs.tourGates.<gate>), sin importar la versión. Los demás, por versión.
 const gateSeen = g => !!profile(uid()).prefs?.tourGates?.[g];

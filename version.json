@@ -1,8 +1,8 @@
 {
-  "version": "1.77.0",
-  "latest": "1.78.0",
-  "notes": ["🔧 Mejoras y arreglos."],
+  "version": "1.79.0",
+  "notes": ["📌 «Para hoy» les muestra una cosa a la vez, ya abierta: ánimo, pregunta, ¿Qué respondería? y foto. Al terminar una sale la siguiente.", "✅ Lo que ya hicieron se junta en una sola línea.", "🔔 En la noche, el aviso les dice qué les falta de hoy (se apaga en Ajustes → Notificaciones)."],
   "history": [
+    { "version": "1.79.0", "notes": ["📌 «Para hoy» les muestra una cosa a la vez, ya abierta: ánimo, pregunta, ¿Qué respondería? y foto. Al terminar una sale la siguiente.", "✅ Lo que ya hicieron se junta en una sola línea.", "🔔 En la noche, el aviso les dice qué les falta de hoy (se apaga en Ajustes → Notificaciones)."] },
     { "version": "1.78.0", "notes": [] },
     { "version": "1.77.0", "notes": ["🔧 Mejoras y arreglos."] },
     { "version": "1.76.0", "notes": ["🔧 Mejoras y arreglos."] },

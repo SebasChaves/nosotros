@@ -12,7 +12,7 @@ export const NOTIF_TYPES = [['snaps', '📸 Historias y respuestas'], ['reacts',
   ['thinks', '❤️ «Pensando en ti»'], ['question', '💬 Pregunta del día (cuando tu pareja responde, reacciona o comenta)'], ['surprise', '🎁 Sorpresas y regalos en Futari'], ['sorpresa', '⚡ Momento sorpresa (a su hora y cuando tu pareja sube la suya)'], ['diary', '📖 Diario de los dos (lo que escribe tu pareja y recordatorio en la noche)'], ['mejenga', '⚽ Mejengas (agendadas, cuando empieza y el resultado final)'], ['songs', '🎵 Canciones dedicadas'], ['coupons', '🎟️ Cupones nuevos, canjeados y cumplidos'],
   // Programados: los manda el Worker solo (notificaciones/worker.js → scheduled)
   ['cravings', '🍓 Antojos (nuevos, urgentes y cumplidos)'], ['arrows', '🏹 Flechas (reto del día)'], ['bus', '🚏 La parada (reto del día y duelos)'], ['fruta', '🍍 Pura fruta (reto del día y duelos)'], ['pet', '🐾 Su mascota (compras, récords, nacimiento)'], ['money', '💸 Gastos (salidas, presupuesto y resumen del domingo)'], ['car', '🚗 Carro (fechas que vencen y cuota del préstamo, al dueño del carro)'], ['grocery', '🛒 Cuando tu pareja va al súper'], ['vacations', '🏖️ Vacaciones y días libres que pone tu pareja'], ['trips', '✈️ Viajes (lugares por conocer y lo que falta antes de salir)'], ['shows', '🎬 Series: cuando tu pareja avanza en una que ven por separado o sale un capítulo nuevo'], ['guess', '🔮 ¿Qué respondería tu pareja? (respuestas, reacciones y comentarios)'], ['decide', '🎲 Decidir juntos (te toca votar y en qué coincidieron)'], ['advent', '🎄 Calendario de adviento (casilla del día y lo que te deja tu pareja)'], ['plata', '💼 Mi plata: pagos que se acercan (solo tú, sin montos)'], ['empleo', '🧭 Postulaciones: entrevistas, seguimientos y tus recordatorios (solo tú, a las 9:00)'],
-  ['streak', '🔥 Racha en peligro y mascota con hambre (en la noche)'], ['reminders', '🔔 Recordatorios del día'], ['events', '📅 Planes del calendario (nuevos, cambios y recordatorio antes)'], ['dates', '🎂 Fechas especiales (el día antes y el mismo día)'], ['week', '📊 Resumen de la semana (domingo en la noche)']];
+  ['hoy', '📌 Lo que te falta de hoy: pregunta, foto… (en la noche)'], ['streak', '🔥 Racha en peligro y mascota con hambre (en la noche)'], ['reminders', '🔔 Recordatorios del día'], ['events', '📅 Planes del calendario (nuevos, cambios y recordatorio antes)'], ['dates', '🎂 Fechas especiales (el día antes y el mismo día)'], ['week', '📊 Resumen de la semana (domingo en la noche)']];
 
 export const pushConfigured = () => !!(PUSH.url && PUSH.publicKey);
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -192,6 +192,7 @@ const OPEN = {
   empleo: () => window.openEmpleo?.('agenda'), // aviso de Postulaciones: su Agenda (la campana propia)
   postulaciones: () => window.openEmpleo?.('home'), // ícono «Agenda» del iPhone (postulaciones.html)
   settings: () => go('s-settings'),
+  hoy: () => { go('s-home'); setTimeout(() => window.hubPending?.(), 300); },
   question: () => { go('s-home'); window.focusQuestion?.(); },
   guess: () => { go('s-home'); window.focusGuess?.(); },
   sorpresa: () => { go('s-home'); setTimeout(() => document.querySelector('.sp-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); },

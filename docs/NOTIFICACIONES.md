@@ -83,7 +83,8 @@ de solo lectura** y manda, según la hora de Costa Rica (`TIME_ZONE`):
 
 | Hora | Aviso | Tipo (Ajustes) |
 |---|---|---|
-| 20:00 | «🐱 Mochi tiene hambre» / «🔥 Su racha de N días se acaba hoy» a quien aún no hizo nada hoy (si hay racha o mascota) | `streak` |
+| 20:00 | «🐱 Mochi tiene hambre» / «🔥 Su racha de N días se acaba hoy» a quien aún no hizo nada hoy (si hay racha o mascota), con lo que le falta | `streak` |
+| 20:00 | «📌 Te faltan la pregunta y la foto de hoy» a quien ya hizo algo (la racha no peligra) pero le falta lo de «Para hoy». Desde `WORKER_VERSION` 28 | `hoy` |
 | el minuto exacto del recordatorio (o 8:00) | recordatorios 🔔 de hoy no hechos, a quien le toca | `reminders` |
 | `remind` minutos antes de la hora del plan (o 8:00 ese día / 9:00 la víspera si no tiene hora) | «📅 Cena con mis papás · En 1 hora · a las 19:00»: planes del calendario (`events`, también los que se repiten), a quien es el plan (`who`). Desde `WORKER_VERSION` 14 | `events` |
 | 8:00 / 9:00 | «Hoy es…» / «Mañana es…»: fechas especiales, aniversarios y mesiversarios | `dates` |
@@ -140,6 +141,16 @@ llenó esa casilla, dice que hay algo de ella sin decir qué. Ver docs/ADVIENTO.
 - Lecturas: cada 15 minutos lee la pareja, `push` y `profiles` (unas 500 al día), dentro del plan gratis.
 - Probado con `runSchedule(..., { dryRun: true })` contra el emulador (Ana con horas aprendidas, Beto con las de siempre).
   **Hay que pegarlo en Cloudflare**; mientras tanto, todo sigue a las horas de siempre.
+
+### Lo que falta de hoy (v28, app 1.79.0)
+
+- Antes, con mandar un corazón ya no llegaba nada en la noche. Ahora, a la hora **pm** de cada uno, sale **un solo aviso**: el de la
+  racha si no hizo nada (con la lista de lo que le falta) o, si ya hizo algo, «📌 Te faltan…» (tipo `hoy`, `?open=hoy`, que abre
+  en Inicio lo primero que falta). Cuenta la pregunta, ¿Qué respondería? y la foto del día; el ánimo no.
+- No pide lo que esa persona escondió en Ajustes → Tu Inicio (`prefs.home`; la foto va con la pregunta). Si apagó el aviso de
+  racha, le llega el de lo que falta. 1 lectura más por aviso (`guess/<hoy>`).
+- Probado con `runSchedule(..., { dryRun: true })` contra el emulador. **Hay que pegarlo en Cloudflare**; mientras tanto sigue
+  el aviso de antes.
 
 ### Carro (v25, app 1.55.0)
 

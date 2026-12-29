@@ -22,7 +22,7 @@
 // v16: calendario de adviento (aviso de la casilla del día a las 8:00, del 1 al 24 de diciembre) y «advent» en el respaldo.
 // v26: Mi plata (plata.js): 9:00 aviso de pagos personales que se acercan, leyendo private/<uid>/plata/sched.
 // v27: Postulaciones (empleo.js): 9:00 aviso de sus recordatorios (private/<uid>/empleo/sched) y POST /oferta (leer una oferta con IA).
-const WORKER_VERSION = 27; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
+const WORKER_VERSION = 28; // súbelo al cambiar este archivo (la app lo muestra en el diagnóstico)
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -474,7 +474,8 @@ export function evOccurs(ev, key) {
 // Corre cada minuto. Lee Firestore con una cuenta de servicio de solo lectura y decide qué avisar según la hora local:
 //   al minuto exacto del recordatorio (o 8:00 si no tiene hora) los recordatorios de hoy
 //   planes del calendario: X minutos antes (remind), o 8:00 / la víspera 9:00 si no tienen hora
-//   20:00 racha en peligro / mascota con hambre (a quien todavía no ha hecho nada hoy)
+//   20:00 racha en peligro / mascota con hambre (a quien todavía no ha hecho nada hoy) o, si ya hizo algo, lo que le falta
+//         de «Para hoy» (pregunta, ¿Qué respondería?, foto; v28). Un solo aviso por persona
 //   8:00 «Hoy es…» y 9:00 «Mañana es…» para fechas especiales, aniversarios y mesiversarios
 //   domingo 19:00 resumen de la semana (lunes a domingo), como el de week.js en la app
 //   al minuto exacto las notas del frasco programadas (showDay/showTime)
@@ -556,18 +557,30 @@ export async function runSchedule(env, when = Date.now(), { dryRun = false } = {
       if (!both(k)) break;
       streak++; k = shift(k, -1);
     }
+    // Lo que le falta a cada uno de «Para hoy» (v28, app 1.79.0). Lo que escondió en Tu Inicio no se le pide
+    const guess = (await db.getMany([`guess/${today}`]))[`guess/${today}`], D = days[today] || {};
+    const DAILY = [['question', 'la pregunta', 'respondió la pregunta', u => D.answers?.answers?.[u]], ['guess', '«¿Qué respondería?»', 'respondió «¿Qué respondería?»', u => guess?.[u]], ['question', 'la foto', 'subió su foto', u => D.daily?.[u]]];
+    const shows = (u, card) => !(profiles.find(d => d.id === u)?.prefs?.home || []).some(c => c.id === card && c.on === false);
+    const list = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}` : a[0] || '';
     const pet = await db.get('pet/main');
     const species = { '🐱': 'gatito', '🐶': 'perrito', '🐰': 'conejito', '🦊': 'zorrito', '🐼': 'panda', '🐧': 'pingüino', '🐻': 'osito', '🐨': 'koala', '🐹': 'hámster', '🦦': 'nutria' };
     const petName = pet ? (!pet.hatchedAt ? 'El huevo' : pet.name || `Su ${species[pet.species] || 'mascota'}`) : '';
     for (const u of members) {
-      if (curMin !== pmOf(u) || did(today, u)) continue;
+      if (curMin !== pmOf(u)) continue;
       const other = members.find(x => x !== u), otherDid = did(today, other);
-      if (!streak && !pet) continue; // no hay nada en juego
+      const miss = DAILY.filter(([card, , , done]) => shows(u, card) && !done(u));
+      if (did(today, u) || (!streak && !pet) || !wants(u, 'streak')) { // la racha no peligra (o no quiere ese aviso): solo lo que falta
+        if (!miss.length) continue;
+        const theirs = miss.filter(([, , , done]) => done(other)).map(x => x[2]);
+        add(u, 'hoy', { title: `📌 ${miss.length > 1 ? 'Te faltan' : 'Te falta'} ${list(miss.map(x => x[1]))} de hoy`, body: theirs.length ? `${nameFor(u, other)} ya ${list(theirs)}. Hazlo tú para verlo 👀` : 'Un minuto y quedas al día 💞', url: './?open=hoy', tag: 'hoy' });
+        continue;
+      }
       const title = pet ? `${pet.hatchedAt ? pet.species : '🥚'} ${petName} tiene hambre` : `🔥 Su racha de ${streak} ${streak === 1 ? 'día' : 'días'} se acaba hoy`;
       const parts = [];
       if (pet && streak) parts.push(`Llevan ${streak} ${streak === 1 ? 'día' : 'días'} seguidos.`);
       parts.push(otherDid ? `${nameFor(u, other)} ya hizo lo suyo; solo faltas tú.` : 'Hagan algo hoy en Futari: un corazón, su ánimo o una historia.');
-      add(u, 'streak', { title, body: parts.join(' '), url: './?open=pet', tag: 'streak' });
+      if (miss.length) parts.push(`${miss.length > 1 ? 'Te faltan' : 'Te falta'} ${list(miss.map(x => x[1]))}.`);
+      add(u, 'streak', { title, body: parts.join(' '), url: miss.length ? './?open=hoy&n=streak' : './?open=pet', tag: 'streak' });
     }
   }
 

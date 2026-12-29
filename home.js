@@ -274,12 +274,12 @@ function renderHome() {
 /* ---------- Inicio compacto (1.46.0) ----------
    Antes eran hasta 20 tarjetas grandes una debajo de otra. Ahora, por zonas:
    franja de historias · avisos del momento (ZONE_ALERT) · contador con la mascota · accesos rápidos · «Para hoy» (lo de
-   la tarjeta Hoy + una fila por cada cosa diaria, que se abre ahí mismo y muestra la tarjeta de siempre) · carrusel
+   la tarjeta Hoy + lo de cada día: lo siguiente abierto y lo demás en filas, ver hubCard) · carrusel
    «Más para ustedes» (ZONE_CAROUSEL). Ajustes → Tu Inicio sigue prendiendo, apagando y ordenando dentro de cada zona. */
 const ZONE_ALERT = ['urgent', 'cravings', 'lejos', 'sorpresa', 'mejenga'];
 const ZONE_DAILY = ['mood', 'question', 'guess', 'songday', 'challenge', 'advent'];
 const ZONE_CAROUSEL = ['tips', 'upcoming', 'money', 'memory', 'liga', 'week'];
-let curCards = {}, openRow = null;
+let curCards = {};
 // Foto de fondo del contador con su ajuste (Ajustes → Tu estilo → Ajustar la foto, 1.50.0: prefs.bgPos)
 export const bgImgStyle = (p = {}) => { const x = p.x ?? 50, y = p.y ?? 50, z = p.z ?? 1, o = p.o ?? 0.5;
   return { objectPosition: `${x}% ${y}%`, transform: z !== 1 ? `scale(${z})` : '', transformOrigin: `${x}% ${y}%`, opacity: String(o) }; };
@@ -328,33 +328,75 @@ function dailyRows(ids) {
     if (id === 'question') { // la foto del día va justo después de la pregunta (no es una tarjeta de Ajustes)
       const me = myDailyDone(), th = partnerDailyDone();
       out.push({ id: 'daily', e: '📷', t: 'Foto del día', st: pair(me, th, `esperando a ${pn}`, `${pn} ya subió la suya`),
-        body: () => `<div class="row"><span class="small muted">${me ? 'Ya subiste la tuya' : 'Sube la tuya para ver la de los dos'}</span><button class="btn small" onclick="go('s-moments');momTab('daily')">${me ? 'Ver' : 'Subir'}</button></div>` });
+        body: () => me ? `<div class="row"><span class="small muted">Ya subiste la tuya</span><button class="btn small" onclick="go('s-moments');momTab('daily')">Ver</button></div>`
+          : `<p class="small muted" style="margin:0 0 8px">${th ? `${pn} ya subió la suya: sube la tuya para verla.` : 'Una foto de lo que estás haciendo hoy.'}</p><button class="btn" onclick="go('s-moments');momTab('daily')">📷 Subir mi foto</button>` });
     }
   }
+  // La foto va de última: si ¿Qué respondería? está después de la pregunta, pasa detrás de ella
+  const d = out.findIndex(r => r.id === 'daily'), g = out.findIndex(r => r.id === 'guess');
+  if (d >= 0 && g > d) out.splice(g, 0, ...out.splice(d, 1));
   return out;
 }
+/* Una cosa a la vez (1.79.0): con todo cerrado se les olvidaba. Lo primero que falta de HUB_AUTO sale abierto y grande; al
+   hacerlo sale lo siguiente, y lo ya hecho se junta en una línea. En la pregunta y en ¿Qué respondería?, si la pareja ya
+   había respondido, se queda abierta para ver lo del otro hasta tocar «Seguir». Nada de esto se guarda (solo en memoria). */
+const HUB_AUTO = ['advent', 'mood', 'question', 'guess', 'daily'], HUB_REVEAL = ['question', 'guess'];
+const hubNew = () => ({ day: todayKey(), id: null, was: '', closed: false, skip: new Set(), showDone: false });
+let hub = null; // id = la abierta; was = cómo estaba al abrirla; closed = la cerró a mano; skip = las que dejó para después
+const rowDone = r => r.st[0] === ST.ok || r.st[0] === ST.wait; // lo mío ya está (aunque falte la pareja)
+const nextRow = rows => rows.find(r => HUB_AUTO.includes(r.id) && !rowDone(r) && !hub.skip.has(r.id));
+// Decide cuál va abierta. Devuelve true si se quedó abierta para ver las respuestas de los dos
+function syncHub(rows) {
+  if (!hub || hub.day !== todayKey()) hub = hubNew();
+  const r = rows.find(x => x.id === hub.id);
+  if (!r) hub.id = null;
+  else if (!hub.was) hub.was = rowDone(r) ? 'done' : 'todo';
+  else if (hub.was === 'todo' && rowDone(r)) {
+    if (partnerUid() && r.st[0] === ST.ok && HUB_REVEAL.includes(r.id)) return true;
+    hub.id = null; hub.closed = false;
+  }
+  if (!hub.id && !hub.closed) { const n = nextRow(rows); if (n) { hub.id = n.id; hub.was = 'todo'; } }
+  return false;
+}
+// Con la fila abierta y a la vista, lo que comentó o reaccionó la pareja cuenta como visto (campana, alerts.js)
+function hubSeen() {
+  if (document.hidden || !$('s-home').classList.contains('active')) return;
+  if (hub?.id === 'question') markTalkSeen('q', todayAnswers());
+  if (hub?.id === 'guess') markTalkSeen('g', guessDoc());
+}
 function hubCard(ids, withToday) {
-  // Con la fila abierta, lo que comentó o reaccionó la pareja cuenta como visto (campana, alerts.js)
-  if (openRow === 'question') markTalkSeen('q', todayAnswers());
-  if (openRow === 'guess') markTalkSeen('g', guessDoc());
   const t = withToday ? todayCard(true) : null, rows = dailyRows(ids);
   if (!t && !rows.length) return '';
-  const done = rows.filter(r => r.st[0] === ST.ok).length;
+  const reveal = syncHub(rows); hubSeen();
+  const cur = rows.find(r => r.id === hub.id), rest = rows.filter(r => r !== cur), todo = rest.filter(r => !rowDone(r)), done = rest.filter(rowDone);
+  const nDone = rows.filter(rowDone).length, more = !!rest.find(r => HUB_AUTO.includes(r.id) && !rowDone(r) && !hub.skip.has(r.id));
+  const item = (r, now) => `<div class="hub-item ${now ? 'open now' : ''}" data-card="${r.id === 'daily' ? 'today' : r.id}">
+      <button class="hub-row" onclick="hubToggle('${r.id}')" aria-expanded="${!!now}"><span class="e">${r.e}</span><span class="grow">${r.t}</span><span class="hub-st ${r.st[0]}">${r.st[1]}</span><span class="hub-chev" aria-hidden="true">›</span></button>
+      ${now ? `<div class="hub-body">${r.body ? r.body() : curCards[r.id]?.() || ''}</div>${reveal ? `<button class="btn small hub-go" onclick="hubNext()">${more ? 'Seguir con lo que falta →' : 'Listo ✓'}</button>` : !rowDone(r) && more ? '<button class="link hub-later" onclick="hubLater()">Dejar para después →</button>' : ''}` : ''}</div>`;
+  const allSet = rows.some(r => HUB_AUTO.includes(r.id)) && rows.every(r => !HUB_AUTO.includes(r.id) || rowDone(r));
   return `<div class="glass stack hub">
-    <div class="row"><span class="label">${icon('cal')} Para hoy${rows.length ? ` · ${done} de ${rows.length}` : ''}</span>${t ? t.pill : ''}</div>
+    <div class="row"><span class="label">${icon('cal')} Para hoy${rows.length ? ` · ${nDone} de ${rows.length}` : ''}</span>${t ? t.pill : ''}</div>
     ${t ? t.head : ''}
-    ${rows.length ? `<div class="hub-rows">${rows.map(r => `<div class="hub-item ${openRow === r.id ? 'open' : ''}" data-card="${r.id === 'daily' ? 'today' : r.id}">
-      <button class="hub-row" onclick="hubToggle('${r.id}')" aria-expanded="${openRow === r.id}"><span class="e">${r.e}</span><span class="grow">${r.t}</span><span class="hub-st ${r.st[0]}">${r.st[1]}</span><span class="hub-chev" aria-hidden="true">›</span></button>
-      ${openRow === r.id ? `<div class="hub-body">${r.body ? r.body() : curCards[r.id]?.() || ''}</div>` : ''}</div>`).join('')}</div>` : ''}
+    ${cur ? item(cur, true) : allSet ? '<p class="small center" style="margin:0">✨ Ya hiciste lo de hoy</p>' : ''}
+    ${todo.length ? `<div class="hub-rows">${todo.map(r => item(r)).join('')}</div>` : ''}
+    ${done.length ? `<div class="hub-rows"><button class="hub-row hub-done" onclick="hubDone()" aria-expanded="${hub.showDone}"><span class="grow">✅ ${plural(done.length, 'lista', 'listas')} <span class="hub-es">${done.map(r => r.e).join(' ')}</span></span><span class="hub-chev" aria-hidden="true" ${hub.showDone ? 'style="transform:rotate(90deg)"' : ''}>›</span></button>
+      ${hub.showDone ? done.map(r => item(r)).join('') : ''}</div>` : ''}
     ${t?.rows.length ? `<div>${t.rows.join('')}</div>` : t && !rows.length ? '<p class="small muted center" style="margin:0">Todo al día ✨</p>' : ''}
   </div>`;
 }
+const hubScroll = (block, ms = 60) => setTimeout(() => document.querySelector('#s-home .hub-item.open')?.scrollIntoView({ behavior: 'smooth', block }), ms);
 // Abre una fila de «Para hoy» desde fuera (avisos, campana, notificaciones)
-window.hubOpen = id => { openRow = id; renderHome(); setTimeout(() => { const el = document.querySelector('#s-home .hub-item.open'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('textarea')?.focus({ preventScroll: true }); }, 80); };
+window.hubOpen = id => { hub = { ...(hub || hubNew()), id, was: '', closed: false }; renderHome(); setTimeout(() => { const el = document.querySelector('#s-home .hub-item.open'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('textarea')?.focus({ preventScroll: true }); }, 80); };
+// Lo primero que falta (aviso de la noche, ?open=hoy)
+window.hubPending = () => { hub = hubNew(); renderHome(); hubScroll('center', 120); };
 function hubToggle(id) {
-  openRow = openRow === id ? null : id; renderHome();
-  if (openRow) setTimeout(() => document.querySelector('#s-home .hub-item.open')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+  const close = hub.id === id;
+  hub.id = close ? null : id; hub.was = ''; hub.closed = close; renderHome();
+  if (!close) hubScroll('nearest');
 }
+function hubNext() { hub.id = null; hub.closed = false; renderHome(); hubScroll('nearest'); }
+function hubLater() { if (hub.id) hub.skip.add(hub.id); hubNext(); }
+function hubDone() { hub.showDone = !hub.showDone; renderHome(); }
 function carousel(slides) {
   slides = slides.filter(([, h]) => h); if (!slides.length) return '';
   return `<div class="car-head"><span class="label">✨ Más para ustedes</span>${slides.length > 1 ? '<span class="tiny muted">desliza →</span>' : ''}</div>
@@ -364,8 +406,9 @@ function carousel(slides) {
 /* ---------- Tarjetas que no usan: se esconden solas ----------
    En este teléfono se anota la última vez que se tocó cada tarjeta (localStorage, nada se sube). Las tarjetas de
    AUTO_HIDE que no se tocan en STALE_DAYS se esconden y al final de Inicio queda «Mostrar» para traerlas de vuelta.
-   Las de avisos (urgentes, antojos, Hoy) y el contador nunca se esconden solas. */
-const AUTO_HIDE = ['tips', 'week', 'pet', 'snaps', 'money', 'memory', 'mood', 'question', 'guess', 'challenge', 'liga', 'upcoming'], STALE_DAYS = 21;
+   Las de avisos (urgentes, antojos, Hoy), el contador y lo de cada día (ánimo, pregunta, ¿Qué respondería?; 1.79.0) nunca
+   se esconden solas. */
+const AUTO_HIDE = ['tips', 'week', 'pet', 'snaps', 'money', 'memory', 'challenge', 'liga', 'upcoming'], STALE_DAYS = 21;
 const cardUse = () => { try { return JSON.parse(localStorage.getItem('futari-hc-use')) || {}; } catch { return {}; } };
 const saveUse = u => { try { localStorage.setItem('futari-hc-use', JSON.stringify(u)); } catch {} };
 const cardName = id => (HOME_CARDS.find(c => c[0] === id)?.[1] || id).replace(/^\S+\s/, '').replace(/:.*$/, '').replace(/ \(.*\)$/, '');
@@ -423,6 +466,7 @@ function quickCard() {
 // Al volver a Inicio se refresca solo esta tarjeta (lo aprendido cambia sin que cambien los datos)
 screenHooks.push(id => {
   if (id !== 's-home') return;
+  setTimeout(hubSeen, 50);
   const c = document.querySelector('#s-home [data-card="quick"]'); if (c) c.innerHTML = quickCard();
   const t = document.querySelector('#s-home [data-card="tips"]'); if (t) t.innerHTML = tipsCard(); // recomendaciones (aprende.js)
 });
@@ -482,4 +526,4 @@ setInterval(() => {
 
 on('vacations dates moments moods answers myqs places shows recipefav cooked challenges trips profiles events thinks notes coupons lists quiz daily reminders songs snaps activity pet guess cravings expenses money advent arrows bus fruta sorpresa diary liga mejengas car', renderHome);
 window.rerenderHome = () => { if ($('s-home').classList.contains('active')) renderHome(); };
-expose({ hubToggle, homeUnhide, sendThink, openFechas, setMood, skipChallenge, doneChallenge });
+expose({ hubToggle, hubNext, hubLater, hubDone, homeUnhide, sendThink, openFechas, setMood, skipChallenge, doneChallenge });
