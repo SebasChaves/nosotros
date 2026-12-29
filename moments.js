@@ -33,7 +33,8 @@ function render() {
   for (const m of items) {
     const y = m.date.slice(0, 4);
     if (y !== year) { html += `<div class="year grad-text">${y}</div>`; year = y; }
-    html += `<div class="glass moment">${m.hasPhoto ? `<img data-thumb="${m.id}" alt="${esc(m.title)}" onclick="viewPhoto(this)">` : ''}
+    const md = parseDate(m.date);
+    html += `<div class="glass moment"><span class="m-date" aria-hidden="true">${md.getDate()}<small>${md.toLocaleDateString('es', { month: 'short' }).replace('.', '')}</small></span>${m.hasPhoto ? `<img data-thumb="${m.id}" alt="${esc(m.title)}" onclick="viewPhoto(this)">` : ''}
       <div class="body"><div class="title">${esc(m.title)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}
       ${m.place ? `<button class="link place-link" onclick="showOnMap(${m.place.lat},${m.place.lng})">📍 ${esc(m.place.name)}</button>` : ''}
       ${m.song ? songChip(m.song) : ''}

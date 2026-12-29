@@ -3,7 +3,7 @@ import { setDoc, deleteDoc, writeBatch, getDocs } from 'https://www.gstatic.com/
 import { signOut } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import { $, S, db, auth, esc, icon, picon, pbadge, paint, on, onShow, expose, toast, write, ref, col, privRef, coupleRef, go, openSheet, closeSheet,
          COLLECTIONS, PRIVATE, cachePhoto, forgetPhoto, compressImage, photoError, loadPhotos, parseDate, today, dayKey, daysBetween,
-         fmtMoney, nameOf, partnerUid, partnerName, myName, profile, plural, uid, avatar, ask, inBar, gateOn, softDelete, logHooks } from './core.js';
+         fmtMoney, nameOf, partnerUid, partnerName, myName, profile, plural, uid, avatar, ask, inBar, gateOn, softDelete, logHooks, warn } from './core.js';
 import { ACCENTS, CURRENCIES, accentFromColor } from './data.js';
 import { PUSH } from './push-config.js';
 import { backBar, groceryPending } from './lists.js';
@@ -78,7 +78,7 @@ function renderMore(onlyBody = false) {
       if (!ids.length) return '';
       const shut = closed.includes(k);
       return `<button class="more-group" aria-expanded="${!shut}" onclick="moreGroup('${k}')"><span class="label">${e} ${name}</span><span class="tiny muted">${shut ? plural(ids.length, 'sección', 'secciones') : ''}<span class="chev" aria-hidden="true">▾</span></span></button>
-        ${shut ? '' : `<div class="tiles">${ids.map(tileOf).join('')}</div>`}`;
+        ${shut ? '' : `<div class="tiles" data-g="${MORE_GROUPS.findIndex(g => g[0] === k) % 3}">${ids.map(tileOf).join('')}</div>`}`;
     };
     body = `${recent.length >= 2 ? `<div class="more-recent"><span class="label">🕘 Recientes</span><div class="chips scroll">${recent.map(id => `<button class="chip" onclick="go('${id}')">${picon(sectionIcon(id), 'ic pi')}${esc(sectionName(id))}</button>`).join('')}</div></div>` : ''}
       ${giftTile() ? `<div class="tiles">${giftTile()}</div>` : ''}
@@ -160,12 +160,12 @@ function estiloHTML(prefs) {
   return `
     <div class="glass stack"><span class="label">${icon('spark')} Tu estilo</span>
       <p class="small muted" style="margin:0">Solo cambia cómo se ve la app en tu teléfono.</p>
-      ${curSkin() === 'album-scrap' ? '<p class="small" style="margin:0">🎨 Con Scrapbook los colores son rosa y menta, uno para cada uno. Para elegir tu color, usa el diseño de siempre.</p>' : `<div class="swatches">${ACCENTS.map(([k, l, a, b]) => `<button class="${accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${l}" title="${l}" onclick="setAccent('${k}')"></button>`).join('')}
+      ${curSkin() === 'album-scrap' ? '<p class="small" style="margin:0">🎨 Con Scrapbook los colores son rosa y menta, uno para cada uno. Para elegir tu color, usa otro diseño.</p>' : `<div class="swatches">${ACCENTS.map(([k, l, a, b]) => `<button class="${accent === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a},${b})" aria-label="${l}" title="${l}" onclick="setAccent('${k}')"></button>`).join('')}
         <label class="swatch-custom ${accent === 'custom' ? 'on' : ''}" title="Elegir mi color" aria-label="Elegir mi color"${accent === 'custom' ? ` style="background:linear-gradient(135deg,${esc(prefs.customAccent || '#FF5C8A')},${accentFromColor(prefs.customAccent)[1]})"` : ''}>
           <span>${accent === 'custom' ? '' : '+'}</span><input type="color" value="${esc(prefs.customAccent || '#FF5C8A')}" oninput="previewCustomAccent(this.value)" onchange="setCustomAccent(this.value)"></label></div>
       <p class="tiny muted" style="margin:0">${esc((ACCENTS.find(x => x[0] === accent) || [, 'Tu color'])[1])} · toca el último cuadro para elegir tu propio color.</p>`}
       <span class="label" style="margin-top:6px">Diseño</span>
-      <div class="chips">${SKINS.map(([k, l]) => `<button class="chip ${curSkin() === k ? 'on' : ''}" onclick="setSkin('${k}')">${l}</button>`).join('')}</div>
+      <div class="chips">${SKINS.filter(s => canSkin(s[0])).map(([k, l]) => `<button class="chip ${curSkin() === k ? 'on' : ''}" onclick="setSkin('${k}')">${l}</button>`).join('')}</div>
       <p class="tiny muted" style="margin:0">${esc(SKINS.find(s => s[0] === curSkin())[2])}</p>
       <span class="label" style="margin-top:6px">Apariencia</span>
       <div class="seg">${[['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']].map(([k, l]) => `<button class="${(prefs.theme || 'dark') === k ? 'on' : ''}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div>
@@ -304,6 +304,14 @@ function saveSettings() {
   write(setDoc(coupleRef, { start, currency: $('setCurrency').value, members: { [uid()]: { name, joined } } }, { merge: true }));
   toast('Guardado');
 }
+// Letra (oscura o blanca) que mejor se lee sobre un color, para los bloques del diseño «Mosaico» (--on1, --on2, --on3)
+function inkOn(color) {
+  const x = document.createElement('canvas').getContext('2d'); if (!x) return '#17151C';
+  x.fillStyle = color; // el canvas pasa hsl(…) a #rrggbb
+  const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(x.fillStyle.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  const L = .2126 * r + .7152 * g + .0722 * b;
+  return (L + .05) / .058 >= 1.05 / (L + .05) ? '#17151C' : '#FFFFFF';
+}
 // Aplica los colores de acento como variables CSS en <body>. Se guardan también en el teléfono para pintarlos
 // antes de que cargue la app (ver el script al inicio de index.html).
 export function applyAccent(a, custom) {
@@ -311,7 +319,7 @@ export function applyAccent(a, custom) {
   const c = a === 'custom' ? accentFromColor(custom) : ACCENTS.find(x => x[0] === a)?.slice(2);
   if (!c) return;
   document.body.dataset.accent = a;
-  const vars = { '--g1': c[0], '--g2': c[1], '--g3': c[2], '--on-grad': c[3] };
+  const vars = { '--g1': c[0], '--g2': c[1], '--g3': c[2], '--on-grad': c[3], '--on1': inkOn(c[0]), '--on2': inkOn(c[1]), '--on3': inkOn(c[2]) };
   for (const [k, v] of Object.entries(vars)) document.body.style.setProperty(k, v);
   try { localStorage.setItem('nosotros-accent', a); localStorage.setItem('futari-accent-vars', JSON.stringify(vars)); } catch {}
 }
@@ -336,43 +344,63 @@ export function applyTheme(th) {
 }
 // Color de la barra de estado del teléfono según el tema
 function themeColor() {
-  const scrap = document.body.dataset.skin === 'album-scrap', light = document.body.dataset.theme === 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', scrap ? (light ? '#D9C2A0' : '#231C17') : light ? '#FBF6F8' : '#140C1C');
+  const light = document.body.dataset.theme === 'light';
+  const [claro, oscuro] = { 'album-scrap': ['#D9C2A0', '#231C17'], mosaico: ['#F3F2F6', '#121215'] }[document.body.dataset.skin] || ['#FBF6F8', '#140C1C'];
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? claro : oscuro);
 }
 
 /* ---------- Diseño (1.35.0): «Scrapbook» o el de siempre, en toda la app y para los dos ----------
    prefs.skin = 'album-scrap' | 'clasico' (cada uno en su teléfono; el de siempre es el predeterminado). Salió de las pruebas
    de 1.27.0–1.30.0 (solo en Inicio y solo para el dueño); los valores viejos ('album', 'album-hilo', 'album-tira', 'noche',
    'arcilla', 'carta', 'sakura', 'cuaderno') cuentan como el de siempre. Se guarda también en el teléfono (futari-skin) para
-   pintarlo antes de que cargue la app (index.html, que tiene su propia lista). Respeta el tema claro/oscuro de Apariencia. */
-const SKINS = [['album-scrap', 'Scrapbook', '«Scrapbook»: papel kraft, cada tarjeta con su cartulina de color y washi tape, títulos a mano y un color para cada uno (rosa y menta). Tiene modo claro y oscuro (Apariencia).'],
+   pintarlo antes de que cargue la app (index.html, que tiene su propia lista). Respeta el tema claro/oscuro de Apariencia.
+   'mosaico' (1.80.0): solo lo tiene el dueño hasta que se lo dé a su pareja en Administración → Pruebas (features.mosaico). */
+const mosaicoShared = () => !!S.settings.features?.mosaico?.on;
+const canSkin = k => k !== 'mosaico' || isOwner() || mosaicoShared();
+const SKINS = [['mosaico', 'Mosaico', '«Mosaico»: bloques grandes con tu color en Inicio, Más y Calendario, y listas limpias en Gastos, Momentos y Súper. Usa el color que elijas arriba y tiene modo claro y oscuro (Apariencia).'],
+  ['album-scrap', 'Scrapbook', '«Scrapbook»: papel kraft, cada tarjeta con su cartulina de color y washi tape, títulos a mano y un color para cada uno (rosa y menta). Tiene modo claro y oscuro (Apariencia).'],
   ['clasico', 'El de siempre', 'El diseño de siempre de Futari.']];
-const curSkin = () => { const k = profile(uid()).prefs?.skin; return SKINS.some(s => s[0] === k) ? k : 'clasico'; };
+const curSkin = () => { const k = profile(uid()).prefs?.skin; return SKINS.some(s => s[0] === k) && canSkin(k) ? k : 'clasico'; };
+const SKIN_FONTS = { 'album-scrap': 'family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600', mosaico: 'family=Bricolage+Grotesque:opsz,wght@12..96,400..800' };
 function putSkin(k) {
   if (k && k !== 'clasico' && SKINS.some(s => s[0] === k)) {
     document.body.dataset.skin = k;
-    // Letra redondeada y letras a mano: solo se descargan con los diseños nuevos
-    if (!document.getElementById('fontSkin')) document.head.insertAdjacentHTML('beforeend', '<link id="fontSkin" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Caveat:wght@600&display=swap">');
+    // La letra de cada diseño solo se descarga cuando se usa
+    if (!document.getElementById('font-' + k)) document.head.insertAdjacentHTML('beforeend', `<link id="font-${k}" rel="stylesheet" href="https://fonts.googleapis.com/css2?${SKIN_FONTS[k]}&display=swap">`);
   } else delete document.body.dataset.skin;
   themeColor();
   try { localStorage.setItem('futari-skin', k); } catch {}
 }
 export function applySkin() {
   if (!S.me) return;
+  // Mientras no llega el doc de la pareja no se sabe si «Mosaico» está compartido: se deja el que ya estaba pintado
+  if (!Object.keys(S.settings.members || {}).length && profile(uid()).prefs?.skin === 'mosaico') return;
   putSkin(curSkin());
 }
 function setSkin(k) {
+  if (!canSkin(k)) return warn(`Diseño no disponible: ${k}`, 'settings: setSkin');
   write(setDoc(ref('profiles', uid()), { prefs: { skin: k } }, { merge: true }));
-  putSkin(k); renderSettings();
-  if (k !== 'clasico') toast('¡Listo! Toda la app en Scrapbook ✨');
+  putSkin(k); window.rerenderSettings(); window.admRender?.();
+  if (k !== 'clasico') toast(`¡Listo! Toda la app en ${SKINS.find(s => s[0] === k)[1]} ✨`);
 }
 { const k = localStorage.getItem('futari-skin'); if (SKINS.some(s => s[0] === k && k !== 'clasico')) putSkin(k); } // la letra, desde que abre
-// Administración → Pruebas: qué diseño tiene puesto cada uno (ya no hay nada que compartir)
+// Administración → Pruebas: ponerse un diseño, darle «Mosaico» a la pareja y ver cuál tiene cada uno
 export function skinAdminCard() {
   if (!isOwner()) return '';
-  const name = u => SKINS.find(s => s[0] === profile(u).prefs?.skin)?.[1] || 'El de siempre';
+  const f = S.settings.features?.mosaico || {}, pn = esc(nameOf(partnerUid()) || 'tu pareja');
+  const name = u => { const k = profile(u).prefs?.skin; return (k !== 'mosaico' || u === uid() || f.on) && SKINS.find(s => s[0] === k)?.[1] || 'El de siempre'; };
   return `<div class="glass stack"><span class="label">${icon('spark')} Diseño</span>
-    <p class="small muted" style="margin:0">Tú: <b>${esc(name(uid()))}</b>${partnerUid() ? ` · ${esc(nameOf(partnerUid()))}: <b>${esc(name(partnerUid()))}</b>` : ''}. Cada uno lo elige en Ajustes → Tu estilo → Diseño.</p></div>`;
+    <p class="small muted" style="margin:0">Tú: <b>${esc(name(uid()))}</b>${partnerUid() ? ` · ${esc(nameOf(partnerUid()))}: <b>${esc(name(partnerUid()))}</b>` : ''}. Cada uno lo elige en Ajustes → Tu estilo → Diseño.</p>
+    <span class="small"><b>El tuyo</b></span>
+    <div class="chips">${SKINS.map(([k, l]) => `<button class="chip ${curSkin() === k ? 'on' : ''}" aria-pressed="${curSkin() === k}" onclick="setSkin('${k}')">${l}</button>`).join('')}</div>
+    <label class="row" style="cursor:pointer"><span>Que ${pn} también pueda elegir Mosaico</span><input type="checkbox" ${f.on ? 'checked' : ''} onchange="mosaicoShare(this.checked)" aria-label="Dar el diseño Mosaico a tu pareja"></label>
+    <p class="tiny muted" style="margin:0">${f.on ? `${pn} lo ve entre sus diseños desde el ${esc(new Date(f.at).toLocaleDateString('es', { day: 'numeric', month: 'long' }))}.` : `🔒 Ahora solo tú ves Mosaico. Si se lo das, le aparece entre sus diseños, pero no se le cambia el que tiene.`}</p></div>`;
+}
+async function mosaicoShare(onv) {
+  const pn = nameOf(partnerUid()) || 'tu pareja';
+  if (!(await ask(onv ? `¿Darle el diseño Mosaico a ${pn}? Le aparece en Ajustes → Tu estilo para elegirlo. No le llega ningún aviso.` : `¿Quitarle Mosaico a ${pn}? Si lo tiene puesto, vuelve a «El de siempre».`, { ok: onv ? 'Dárselo' : 'Quitarlo' }))) return window.admRender?.();
+  write(setDoc(coupleRef, { features: { mosaico: { on: !!onv, at: Date.now(), by: uid() } } }, { merge: true }));
+  setTimeout(() => window.admRender?.(), 150);
 }
 darkMQ.addEventListener?.('change', () => { if ((localStorage.getItem('nosotros-theme') || 'dark') === 'auto') applyTheme('auto'); });
 function setTheme(th) { applyTheme(th); write(setDoc(ref('profiles', uid()), { prefs: { theme: th } }, { merge: true })); }
@@ -671,4 +699,4 @@ on('ideas profiles push', () => { if ($('s-settings').classList.contains('active
 onShow('s-settings', () => { sec = nextSec; nextSec = ''; renderSettings(); });
 window.rerenderSettings = () => { if ($('s-settings').classList.contains('active')) renderSettings(); };
 onShow('s-more', () => { moreQ = ''; renderMore(); });
-expose({ moreFind, moreGroup, moreSearchAll, setPresence, openBgAdjust, setBgLayout, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });
+expose({ moreFind, moreGroup, moreSearchAll, setPresence, openBgAdjust, setBgLayout, bgAdjSet, bgAdjReset, bgAdjSave, openSettings, setSec, setAuto, setQuick, usoForget, setSkin, mosaicoShare, backupHelp, autoBackupNow, autoBackups, autoBackupGet, autoBackupRestore, setTextSize, openMenuPrefs, enablePush, disablePush, testPush, setNotif, previewCustomAccent, setCustomAccent, saveNicks, setCounterUnit, saveCounter, toggleHomeCard, moveHomeCard, resetHome, saveSettings, setTheme, setSeason, setAccent, pickAvatar, removeAvatar, pickBg, removeBg, delIdea, logout, exportData, importData });

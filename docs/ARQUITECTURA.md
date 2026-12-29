@@ -150,6 +150,12 @@ evento `change`, así que no hace falta hacer nada extra.
   primera foto de todas las colecciones o a los 4 s). Juegos, mapa, ajustes y buscador no lo usan (`SKEL_SKIP`).
 - **Tamaño de letra**: `prefs.textSize` n/g/xg → `--tz` y `html[data-ts]`; zoom de CSS en pantallas, hojas y
   ventanas, menos juegos y mapa (styles.css, «Tamaño de letra»).
+- **Diseño «Mosaico»** (1.80.0): `prefs.skin` = `mosaico`. Bloques de color en Inicio, Más y Calendario, y listas sin tarjeta en Gastos,
+  Momentos y Súper (bloque al final de `styles.css`). **Solo lo tiene el dueño** hasta dárselo a la pareja en Administración → Pruebas
+  (`features.mosaico`, `canSkin()` en settings.js); si se quita, quien lo tenía vuelve a «El de siempre». Respeta el acento: los
+  bloques usan `--tile` (fondo) y `--on` (letra), con `--on1/--on2/--on3` calculadas por contraste en `applyAccent` (`inkOn`).
+  Dentro de un bloque se redefinen `--text`, `--muted`, `--soft`…, así que lo de adentro se adapta solo. En Momentos usa `.m-date`,
+  que en los otros diseños no se ve. Cada diseño descarga su letra (`SKIN_FONTS`); uno nuevo va también en la lista de `index.html`.
 - **Diseño «Scrapbook»** (1.35.0): `prefs.skin` `album-scrap` | `clasico` (el de siempre, predeterminado) →
   `body[data-skin="album-scrap"]` (`applySkin`/`putSkin` en settings.js; `futari-skin` en el teléfono para pintarlo antes de
   cargar, script de index.html; `themeColor` cambia la barra de estado). Es el bloque al final de styles.css y cambia

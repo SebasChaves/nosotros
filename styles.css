@@ -2112,3 +2112,143 @@ body[data-skin="album-scrap"] #s-home .hero:has(.bgimg) .big { color: transparen
 body[data-skin="album-scrap"] #s-home .hero::after { content: "♥"; position: absolute; top: -14px; right: 12px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
   background: var(--p1); color: #fff; font-size: 19px; border: 3px solid #fff; box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .35); transform: rotate(12deg); z-index: 3; }
 body[data-skin="album-scrap"] #s-home .hi { white-space: nowrap; }
+
+/* ===== Diseño «Mosaico» (1.80.0; Ajustes → Tu estilo → Diseño; body[data-skin="mosaico"]) =====
+   Mezcla de dos propuestas: bloques de color en Inicio, Más y Calendario, y listas limpias (sin tarjeta) en Gastos,
+   Momentos y Súper. Respeta el acento de cada uno: --g1/--g2/--g3 pintan los bloques y --on1/--on2/--on3 es el color de
+   letra que se lee encima de cada uno (los calcula applyAccent). Por ahora solo lo tiene el dueño, hasta que se lo dé a su
+   pareja en Administración → Pruebas (features.mosaico). Letra Bricolage Grotesque (se descarga solo con este diseño). */
+body[data-skin="mosaico"] {
+  --bg: #121215; --glass: #1F1F24; --glass-2: #2D2C33; --line: #36353D; --panel: #1A1A1F; --field: #2A2930; --soft: #2A2930;
+  --bar: #1F1F24; --shade: rgba(18, 18, 21, .86); --text: #F6F5F7; --muted: #ADAAB4; --radius: 26px;
+  --font: "Bricolage Grotesque", "Sora", -apple-system, sans-serif;
+  --grad: linear-gradient(var(--g1), var(--g1)); --ink: color-mix(in srgb, var(--g1) 62%, #FFFFFF); /* acento como letra */
+}
+body[data-skin="mosaico"][data-theme="light"] {
+  --bg: #F3F2F6; --glass: #FFFFFF; --glass-2: #ECEAF1; --line: #DEDBE4; --panel: #FFFFFF; --field: #F0EEF4; --soft: #F0EEF4;
+  --bar: #FFFFFF; --shade: rgba(243, 242, 246, .9); --text: #17151C; --muted: #5E5A68; --ink: color-mix(in srgb, var(--g1) 42%, #17151C);
+}
+body.xmas[data-skin="mosaico"] { --on1: #FFFFFF !important; --on2: #2A0A0E !important; --on3: #FFFFFF !important; --on-grad: #FFFFFF !important; }
+body[data-skin="mosaico"] #bgfx { background: var(--bg) !important; }
+html:has(body[data-skin="mosaico"]) { background: #121215; }
+html:has(body[data-skin="mosaico"][data-theme="light"]) { background: #F3F2F6; }
+
+/* Bloque de color: --tile (fondo) y --on (letra). Las variables de siempre se cambian adentro, así lo que lleve se adapta solo */
+body[data-skin="mosaico"] :is(#s-home .h2:not(.with-bg):not(.hl-vert), #s-home .hero:not(:has(.bgimg)), .bg-prev .h2:not(.with-bg):not(.hl-vert), .hub-item.now, #s-money > .money-card, #moreBody .tile:not(.gift-tile), .quick button .badge-ic) {
+  background: var(--tile); color: var(--on); border: 0; box-shadow: none;
+  --text: var(--on); --muted: color-mix(in srgb, var(--on) 84%, var(--tile)); --line: color-mix(in srgb, var(--on) 24%, transparent);
+  --soft: color-mix(in srgb, var(--on) 11%, transparent); --glass-2: color-mix(in srgb, var(--on) 14%, transparent); --field: color-mix(in srgb, var(--on) 11%, transparent); --ink: var(--on);
+}
+body[data-skin="mosaico"] { --tile: var(--g1); --on: var(--on1, var(--on-grad)); }
+body[data-skin="mosaico"] .hub-item.now { --tile: var(--g2); --on: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] :is(.h2, .hero, .hub-item.now, #s-money > .money-card) .btn:not(.ghost) { background: var(--on); color: var(--tile); }
+
+/* Los iconitos de color no se distinguen sobre un bloque: ahí van del color de la letra */
+body[data-skin="mosaico"] :is(#s-home .h2:not(.with-bg):not(.hl-vert), .hub-item.now, #s-money > .money-card) svg.pi.em { color: currentColor; --pi-fill: none; --pi-acc: none; }
+
+/* Tarjetas */
+body[data-skin="mosaico"] :is(.glass, .tile) { border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="mosaico"] .glass .glass:not(.hub-body > *) { background: var(--soft); border-radius: 18px; }
+body[data-skin="mosaico"] .screen { gap: 10px; }
+
+/* Letras */
+body[data-skin="mosaico"] h1, body[data-skin="mosaico"] h1.brand { font-family: var(--font); font-weight: 800; letter-spacing: -.8px; }
+body[data-skin="mosaico"] h1.brand { background: none; color: var(--text); -webkit-text-fill-color: currentColor; filter: none; }
+body[data-skin="mosaico"] .label { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 700; color: var(--text); }
+body[data-skin="mosaico"] .grad-text { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; filter: none; }
+body[data-skin="mosaico"] :is(.link, .when, .answer b, .q-tag, .q-msg b, .song-chip i) { color: var(--ink); }
+body[data-skin="mosaico"] .link { font-weight: 700; }
+
+/* Botones, chips, pestañas y campos */
+body[data-skin="mosaico"] .btn { border-radius: 26px; }
+body[data-skin="mosaico"] .btn.small { border-radius: 20px; }
+body[data-skin="mosaico"] #s-home .btn { padding-left: 8px; padding-right: 8px; gap: 6px; font-size: 14.5px; }
+body[data-skin="mosaico"] .topbar .btn.small { padding: 0 14px; white-space: nowrap; }
+body[data-skin="mosaico"] .topbar h1:not(.brand) { font-size: 25px; }
+body[data-skin="mosaico"] #s-moments > .seg button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; font-size: 14px; white-space: nowrap; }
+body[data-skin="mosaico"] .result-row .badge-ic.row-ic { display: grid; place-items: center; }
+body[data-skin="mosaico"] .btn:not(.ghost):not(.danger) { background: var(--g1); color: var(--on1, var(--on-grad)); }
+body[data-skin="mosaico"] .btn.ghost { background: var(--glass-2); border: 0; }
+body[data-skin="mosaico"] .icon-btn { border: 0; border-radius: 16px; background: var(--glass); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="mosaico"] .glass .icon-btn { background: var(--soft); }
+body[data-skin="mosaico"] .chip { border: 0; background: var(--glass); font-weight: 600; }
+body[data-skin="mosaico"] :is(.glass, .panel) .chip { background: var(--soft); }
+body[data-skin="mosaico"] .chip:is(.on, .solid) { background: var(--text); color: var(--bg); }
+body[data-skin="mosaico"] .seg { border: 0; border-radius: 24px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body[data-skin="mosaico"] .glass .seg, body[data-skin="mosaico"] .panel .seg { background: var(--soft); }
+body[data-skin="mosaico"] .seg button { border-radius: 20px; font-weight: 700; }
+body[data-skin="mosaico"] .seg button.on { background: var(--text); color: var(--bg); }
+body[data-skin="mosaico"] :is(input:not([type=checkbox]):not([type=range]):not([type=color]), textarea, select) { border-color: transparent; border-radius: 20px; }
+body[data-skin="mosaico"] .screen > input { background-color: var(--glass); }
+body[data-skin="mosaico"] input:focus-visible, body[data-skin="mosaico"] textarea:focus-visible, body[data-skin="mosaico"] select:focus-visible { outline: 2px solid var(--text); }
+body[data-skin="mosaico"] :is(input[type=checkbox], .check-btn) { border-color: var(--muted); }
+body[data-skin="mosaico"] :is(input[type=checkbox]:checked, li.done .check-btn, .check-btn.on) { border-color: transparent; }
+
+/* Barra de abajo: con nombres */
+body[data-skin="mosaico"] .tabbar { height: 70px; border: 0; border-radius: 28px; padding: 0 6px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 10px 28px -14px rgba(0, 0, 0, .55); }
+body[data-skin="mosaico"] .tabbar button { width: 56px; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 5px 0 0; }
+body[data-skin="mosaico"] .tabbar button::after { content: attr(aria-label); font-size: 11px; font-weight: 600; line-height: 14px; max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body[data-skin="mosaico"] .tabbar button.on { color: var(--text); }
+body[data-skin="mosaico"] .tabbar button.on::after { font-weight: 800; }
+body[data-skin="mosaico"] .tabbar button svg.pi { width: 22px; height: 22px; margin: 3px 0; }
+body[data-skin="mosaico"] .tabbar button.on svg.pi { color: var(--on1, var(--on-grad)); --pi-fill: none; --pi-acc: none; transform: none; }
+body[data-skin="mosaico"] .tabbar .pill { width: 56px; height: 28px; top: 12px; margin: 0; border-radius: 14px; background: var(--g1); box-shadow: none; }
+body[data-skin="mosaico"] .tabbar .dot { top: 0; right: 4px; border-color: var(--bar); }
+body[data-skin="mosaico"] .toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
+body[data-skin="mosaico"] .sheet .panel { border: 0; border-radius: 32px 32px 0 0; }
+body[data-skin="mosaico"] :is(.dialog .box, .tour .card) { border: 0; border-radius: 30px; }
+
+/* ---- Inicio: el contador en grande y lo que toca ahora, en bloques ---- */
+body[data-skin="mosaico"] #s-home .h2:not(.hl-vert) { padding: 18px; }
+body[data-skin="mosaico"] .h2-count .big { font-size: 60px; letter-spacing: -1.5px; }
+body[data-skin="mosaico"] .hl-cap .big { font-size: 44px; color: #17151C; }
+body[data-skin="mosaico"] .hl-circ .hl-photo { width: 104px; height: 104px; box-shadow: none; }
+body[data-skin="mosaico"] .hl-circ .hl-side { flex-direction: row-reverse; justify-content: space-between; }
+body[data-skin="mosaico"] .hub-item.now { border-radius: 22px; padding: 6px 14px 14px; }
+body[data-skin="mosaico"] .hub-item.now .hub-st { background: var(--soft); color: var(--on); }
+body[data-skin="mosaico"] .hub-item.now .q { font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -.3px; }
+body[data-skin="mosaico"] .quick .badge-ic { border-radius: 16px; }
+body[data-skin="mosaico"] .quick .badge-ic.pi-badge svg.pi { color: var(--on); --pi-fill: none; --pi-acc: none; }
+
+/* ---- Más: cuadritos de color, uno por grupo ---- */
+body[data-skin="mosaico"] #moreBody .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body[data-skin="mosaico"] #moreBody .tile { min-height: 98px; padding: 12px 10px; border-radius: 22px; gap: 8px; justify-content: space-between; }
+body[data-skin="mosaico"] #moreBody .more-group ~ .tiles { --tile: var(--g1); --on: var(--on1, var(--on-grad)); }
+body[data-skin="mosaico"] #moreBody .tiles[data-g="1"] { --tile: var(--g2); --on: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] #moreBody .tiles[data-g="2"] { --tile: var(--g3); --on: var(--on3, var(--on-grad)); }
+body[data-skin="mosaico"] #moreBody .tiles[data-g="0"] { --tile: var(--g1); --on: var(--on1, var(--on-grad)); }
+body[data-skin="mosaico"] #moreBody .tile b:not(.dot) { font-size: 12.5px; line-height: 1.2; letter-spacing: -.2px; hyphens: auto; overflow-wrap: break-word; }
+html:is([data-ts="g"], [data-ts="xg"]) body[data-skin="mosaico"] #moreBody .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-skin="mosaico"] #moreBody .tile .sub { display: none; }
+body[data-skin="mosaico"] #moreBody .tile .sub.alert-sub { display: block; margin: 0; font-size: 12px; color: var(--on); }
+body[data-skin="mosaico"] #moreBody .tile .badge-ic.pi-badge { width: 28px; height: 28px; background: none; box-shadow: none; }
+body[data-skin="mosaico"] #moreBody .tile .badge-ic.pi-badge svg.pi { width: 28px; height: 28px; color: var(--on); --pi-fill: none; --pi-acc: none; }
+
+/* ---- Calendario: los días con algo van pintados ---- */
+body[data-skin="mosaico"] .cal { gap: 5px; }
+body[data-skin="mosaico"] .cal button { border: 0; border-radius: 14px; background: var(--soft); font-weight: 700; }
+body[data-skin="mosaico"] .cal button.out { background: none; color: var(--muted); font-weight: 500; }
+body[data-skin="mosaico"] .cal button:not(.out):has(.dots > *) { background: var(--g2); color: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] .cal button:not(.out):has(.dots > .plan) { background: var(--g1); color: var(--on1, var(--on-grad)); }
+body[data-skin="mosaico"] .cal button:not(.out) .dots i { background: currentColor; }
+body[data-skin="mosaico"] .cal button.today { box-shadow: inset 0 0 0 2.5px var(--text); }
+body[data-skin="mosaico"] .cal button.sel { background: var(--text) !important; color: var(--bg) !important; }
+body[data-skin="mosaico"] .cal button.sel .dots i { box-shadow: none; }
+
+/* ---- Listas largas: sin tarjeta, solo líneas ---- */
+body[data-skin="mosaico"] :is(#s-money, #s-grocery) > .glass:not(.money-card) { background: none; border-radius: 0; padding: 14px 4px 16px; border-bottom: 1px solid var(--line); }
+body[data-skin="mosaico"] :is(#s-money, #s-grocery) > .glass:not(.money-card):last-child { border-bottom: 0; }
+body[data-skin="mosaico"] :is(#s-money, #s-grocery) > .glass:not(.money-card) :is(input:not([type=checkbox]), .chip:not(.on)) { background-color: var(--glass); }
+
+body[data-skin="mosaico"] :is(#s-money, #s-grocery) .list .txt { font-size: 16.5px; }
+body[data-skin="mosaico"] #s-money > .money-card .thermo i { background: var(--on); }
+body[data-skin="mosaico"] #s-money .bars .progress i { background: var(--g3); }
+/* Momentos: la fecha en un cuadrito de color al lado (moments.js pone .m-date; en los demás diseños no se ve) */
+.m-date { display: none; }
+body[data-skin="mosaico"] .moment { display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 12px; background: none; border-radius: 0; overflow: visible; margin-bottom: 8px; }
+body[data-skin="mosaico"] .moment .m-date { display: block; grid-row: 1 / span 2; width: 50px; height: 58px; box-sizing: border-box; padding-top: 9px; border-radius: 18px; text-align: center; background: var(--g1); color: var(--on1, var(--on-grad)); font-size: 22px; line-height: 23px; font-weight: 800; }
+body[data-skin="mosaico"] .moment:nth-of-type(even) .m-date { background: var(--g2); color: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] .m-date small { display: block; font-size: 13px; line-height: 16px; font-weight: 500; }
+body[data-skin="mosaico"] .moment > img { grid-column: 2; border-radius: 22px; }
+body[data-skin="mosaico"] .moment > .body { grid-column: 2; padding: 10px 2px; }
+body[data-skin="mosaico"] .moment .title { font-size: 18px; }
