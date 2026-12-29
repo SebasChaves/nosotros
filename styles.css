@@ -1522,6 +1522,7 @@ svg [style*="transform-origin"] { transform-box: view-box; }
 .out-fab-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .out-fab-txt b { font-size: 16px; } .out-fab-txt small { font-size: 12px; font-weight: 700; opacity: .85; }
 body:has(#sheet.show) .out-fab, body:has(.dialog) .out-fab { display: none; }
+body:has(:is(#s-fruta, #s-arrows, #s-bus, #s-game, #s-quiz, #s-pet).active) .out-fab.trip { display: none; } /* de viaje dura días: no tapa los juegos */
 
 /* Sin internet (v73) */
 .net-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 6px); transform: translateX(-50%); z-index: 84; pointer-events: none;

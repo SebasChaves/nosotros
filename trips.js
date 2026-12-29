@@ -9,7 +9,7 @@ import { PACKING_TPL, CURRENCIES } from './data.js';
 import { renderIdeas, renderTodo, renderBookings, renderJournal, loadWeather, weatherHTML, weatherPack, wxDay, todoLeft } from './trips-extra.js';
 import { dreamsHTML, afterDreams, dreamsPending } from './trips-dreams.js';
 import { backBar } from './lists.js';
-import { parseAmount, catOf } from './money.js';
+import { parseAmount, catOf, fmtCur, pendBanner, tripFabOff } from './money.js';
 import { renderStays, renderFlights } from './booking.js';
 import { songChip, songOptions } from './music.js';
 
@@ -292,8 +292,10 @@ function renderBudget(t) {
         <button class="btn" aria-label="Guardar presupuesto" onclick="setBudget()">${icon('check')}</button></div></div>
     ${planBox(t, hs, fl)}
     ${goalBox(t)}
-    <button class="btn" onclick="openExpense({tripId:'${t.id}',cat:'✈️'})">${icon('plus')} Agregar gasto del viaje</button>
-    <div class="glass"><ul class="list">${ex.length ? ex.map(e => `<li><span style="font-size:20px">${catOf(e.cat)[0]}</span><div class="txt">${esc(e.desc)}<span class="sub">${fmtShort(parseDate(e.date))} · pagó ${esc(nameOf(e.paidBy))}</span></div>
+    <button class="btn" onclick="quickSpend({tripId:'${t.id}'})">${icon('plus')} Anotar gasto del viaje</button>
+    <div class="row" style="justify-content:center;gap:18px;flex-wrap:wrap"><button class="link" onclick="openExpense({tripId:'${t.id}',cat:'✈️'})">Con más detalle</button>${tripOn(t) ? `<button class="link" onclick="tripFab('${t.id}')">${tripFabOff(t.id) ? 'Mostrar' : 'Esconder'} el botón flotante</button>` : ''}</div>
+    ${pendBanner()}
+    <div class="glass"><ul class="list">${ex.length ? ex.map(e => `<li><span style="font-size:20px">${e.pending ? '🕓' : catOf(e.cat)[0]}</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" onclick="openExpense({id:'${e.id}'})">${esc(e.desc)}<span class="sub">${fmtShort(parseDate(e.date))} · pagó ${esc(nameOf(e.paidBy))}</span></div>
       <b class="num">${fmtMoney(e.amount)}${e.orig ? `<small class="muted" style="display:block;font-weight:500">${esc(fmtCur(e.orig.amount, e.orig.cur))}</small>` : ''}</b></li>`).join('') : '<li class="empty">Los gastos de este viaje aparecen aquí y también en Gastos</li>'}</ul></div>`);
 }
 // Desglose del presupuesto (solo el plan, no se liga a los gastos): budgetPlan[] = { id, e, name, amount, note? }.
@@ -348,7 +350,6 @@ function bpUseSum() {
   if (t.goalId) write(updateDoc(ref('money', t.goalId), { target: v }));
   toast(`Presupuesto: ${fmtMoney(v)}`);
 }
-const fmtCur = (n, c) => { try { return new Intl.NumberFormat('es', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 }).format(n); } catch { return `${n} ${c}`; } };
 // La alcancía del viaje (si tiene): cuánto llevan ahorrado y botón para aportar
 function goalBox(t) {
   const g = t.goalId && S.data.money.find(x => x.id === t.goalId);

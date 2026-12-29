@@ -59,7 +59,7 @@ import { startPresence } from './presence.js';
 import { maybeStartTour, resetTourCheck } from './tour.js';
 
 // Versión de esta copia de la app. Súbela junto con version.json y la caché de sw.js al publicar.
-export const APP_VERSION = '1.77.0';
+export const APP_VERSION = '1.78.0';
 window.FUTARI_VERSION = APP_VERSION; // lo guarda el registro de ingresos (panel de administración)
 
 // Si la app estuvo abierta hace poco (Android la cierra sola al salir), se vuelve rápido a la misma pantalla.
@@ -320,9 +320,12 @@ screenHooks.push(id => { if (APART.includes(id)) { $('updateBar')?.remove(); if 
 addEventListener('visibilitychange', () => { if (inApart()) { if (newVersion) silentUpdate(); else if (!document.hidden) checkUpdate(); } });
 async function checkUpdate() {
   let v; try { v = await getVersion(); } catch { return; }
-  if (!v?.version || v.version === APP_VERSION) return;
-  newVersion = v.version;
+  // Versión sin aviso (docs/PUBLICAR.md): «latest» es la publicada de verdad y «version» queda en la última anunciada
+  const last = v?.latest || v?.version;
+  if (!last || last === APP_VERSION) return;
+  newVersion = last;
   if (inApart()) return silentUpdate();
+  if (v.latest) return; // llega sola la próxima vez que se abra la app (sw.js pide primero a la red)
   if ($('updateBar')) return;
   const bar = document.createElement('div'); bar.className = 'update-bar'; bar.id = 'updateBar'; bar.setAttribute('role', 'status');
   bar.innerHTML = `<span style="font-size:20px">✨</span><div class="grow"><b style="display:block">Hay una versión nueva</b><span class="tiny muted">${esc((v.notes || [])[0] || 'Mejoras y arreglos')}</span></div>

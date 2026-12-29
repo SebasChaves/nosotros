@@ -54,6 +54,14 @@ La versión se ve al final de Ajustes y en el título de Novedades.
 6. Confirmar que está en vivo (1–2 min): `https://sebaschaves.github.io/nosotros/version.json` debe mostrar la versión nueva.
 7. Contarle al usuario qué cambió y qué falta comprobar en los teléfonos.
 
+## Publicar sin avisos (1.78.0)
+
+Si el dueño pide que no salga «Hay una versión nueva» ni Novedades: sube `app.js` y `sw.js` como siempre, pero en
+`version.json` deja `version` y `notes` como estaban y pon `"latest": "X.Y.Z"` con la versión publicada, y en `history` la
+nueva con `notes: []`. No agregues paso en `tour.js`. Los teléfonos la reciben solos la próxima vez que **abren** la app (el
+service worker pide primero a la red). `version` tiene que seguir siendo la última anunciada: las copias viejas solo miran ese campo.
+**La siguiente versión normal:** sube `version` y quita `latest`.
+
 ## Notas
 
 - Archivos de diseño o maquetas sueltas (`*-futari.html`, `propuestas-diseno.html`) no son parte de la app. Hay varios

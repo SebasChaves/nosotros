@@ -6,12 +6,14 @@
 // - Presupuesto semanal para gustos (money/cfg.week, categorías weekCats) con termómetro en Inicio y en Gastos.
 // - Alcancías (money/g-<ts>): metas de ahorro; lo que sobra del presupuesto de la semana pasa solo a la elegida (cfg.goal).
 // - Resumen del domingo: tarjeta aquí y aviso del Worker (notificaciones/worker.js, tipo «money»).
-// Datos: expenses { desc, amount, paidBy, split: half|full|none, cat, date, tripId, outing, createdAt, by } ·
+// - De viaje (1.78.0): «Anotar» abre en la moneda del destino, botón flotante con lo de hoy y «Anotar después» (solo el
+//   monto; queda pending: true y se completa luego en pendSheet). Un pendiente ya cuenta en totales y balance.
+// Datos: expenses { desc, amount, paidBy, split: half|full|none, cat, date, tripId, outing, createdAt, by, orig?, pending? } ·
 //   money/cfg { week, weekCats[], goal, lastRoll } · money/out { active, oid, name, limit, startAt, by, warned } ·
 //   money/g-<ts> { kind:'goal', name, emoji, target, saved, at, by, log[{ by, amount, at, auto }] }.
 import { setDoc, deleteDoc, updateDoc, increment, arrayUnion, runTransaction, deleteField } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, icon, paint, on, expose, toast, openSheet, closeSheet, write, ref, newRef, go, IOS, ANDROID,
-         parseDate, fmtShort, todayKey, dayKey, fmtMoney, nameOf, partnerUid, partnerName, uid, ask, celebrate, markActive, undoBar, softDelete } from './core.js';
+         parseDate, fmtShort, todayKey, dayKey, fmtMoney, nameOf, partnerUid, partnerName, uid, ask, celebrate, markActive, undoBar, softDelete, warn } from './core.js';
 import { EXPENSE_CATS, CURRENCIES } from './data.js';
 import { backBar } from './lists.js';
 import { notify, meForPartner } from './push.js';
@@ -67,6 +69,8 @@ export function moneyTodayRows() {
   const tn = tripNow();
   if (tn) { const ex = S.data.expenses.filter(e => e.tripId === tn.id && e.type !== 'settle'), t = ex.reduce((s, e) => s + e.amount, 0), hoy = ex.filter(e => e.date === todayKey()).reduce((s, e) => s + e.amount, 0);
     out.push(['✈️', `<b>${esc(tn.name)}</b>: ${fmtMoney(t)}${tn.budget ? ` de ${fmtMoney(tn.budget)}` : ''}${hoy ? ` · hoy ${fmtMoney(hoy)}` : ''}`, `openTrip('${tn.id}');tripTab('money')`]); }
+  const np = pendings().length;
+  if (np) out.push(['🕓', `${np} ${np === 1 ? 'gasto' : 'gastos'} por completar`, 'openPend()']);
   if (w.budget && w.pct >= 0.8) out.push([w.pct >= 1 ? '🔴' : '🟡', w.pct >= 1 ? `Se pasaron ${fmtMoney(-w.left)} del presupuesto de la semana` : `Quedan ${fmtMoney(w.left)} del presupuesto de la semana (${w.daysLeft === 1 ? 'último día' : `${w.daysLeft} días`})`, "go('s-money')"]);
   return out;
 }
@@ -103,7 +107,7 @@ function render() {
   const seenOut = new Set();
   let lastMonth = null, list = '';
   const row = e => {
-    const [ce, cl] = e.type === 'settle' ? ['🤝', 'Pago'] : catOf(e.cat);
+    const [ce, cl] = e.type === 'settle' ? ['🤝', 'Pago'] : e.pending ? ['🕓', 'Por completar'] : catOf(e.cat);
     const trip = e.tripId && S.data.trips.find(t => t.id === e.tripId);
     return `<li ${e.type === 'settle' ? '' : `data-swr="editExpense|${e.id}"`} data-swl="delExpense|${e.id}"><span style="font-size:22px">${ce}</span><div class="txt" role="button" tabindex="0" style="cursor:pointer" ${e.type === 'settle' ? '' : `onclick="openExpense({id:'${e.id}'})"`}>${esc(e.type === 'settle' ? `${nameOf(e.paidBy)} saldó cuentas` : e.desc || cl)}
       <span class="sub">${fmtShort(parseDate(e.date))} · ${e.type === 'settle' ? '' : `pagó ${esc(nameOf(e.paidBy))} · ${esc(debtTxt(e.split || 'half', e.paidBy, e.amount))}`}${trip ? ` · ${esc(trip.name)}` : ''}${e.items?.length ? ` · 🧾 ${e.items.length}` : ''}</span></div>
@@ -131,6 +135,7 @@ function render() {
       ${w.budget ? thermo(w) : '<p class="small muted" style="margin:0">Sin presupuesto semanal todavía. Pónganlo y lo que les sobre cada semana pasa solo a su alcancía 🐷.</p>'}
       ${o ? outingBanner(o) : `<button class="btn ghost" onclick="startOuting()">🎉 Salimos: sumar lo de esta salida</button>`}
       <div class="row" style="justify-content:center;gap:18px;flex-wrap:wrap"><button class="link" onclick="bankTutorial()">⚡ Que se anote desde el aviso del banco</button><button class="link" onclick="moneyTour()">📖 Cómo funciona</button></div></div>
+    ${pendBanner()}
     ${goalsCard()}
     <div class="glass stack" style="gap:6px"><div class="row"><span class="label">📊 Esta semana vs. la pasada</span></div>
       ${GUSTOS.map(c => `<div class="row small"><span>${catOf(c).join(' ')}</span><span><b class="num">${fmtMoney(now[c])}</b> <span class="muted">· antes ${fmtMoney(prev[c])}</span> ${diff(now[c], prev[c])}</span></div>`).join('')}
@@ -166,45 +171,92 @@ function mvFilter(k, v) {
 }
 
 /* ---------- Anotar rápido ---------- */
-let Q = null; // { amt: 'texto', desc, paidBy, split, date, fromBank }
-const shown = () => Q.amt ? fmtMoney(Number(Q.amt)) : fmtMoney(0);
+let Q = null; // { amt: 'texto' (en cur), cur, rate, rateDay, rateErr, desc, paidBy, split, date, tripId, trip0 }
+const shown = () => fmtCur(Number(Q.amt || 0), Q.cur);
+const BIG_CUR = ['CRC', 'COP', 'CLP']; // monedas sin decimales: tecla 000 y botones de miles
+export const fmtCur = (n, c) => { try { return new Intl.NumberFormat('es', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n || 0); } catch { return `${n} ${c}`; } };
+const fmtOrig = e => e.orig ? fmtCur(e.orig.amount, e.orig.cur) : fmtMoney(e.amount);
 // Lo que más anotan (últimos 120 días): misma descripción, categoría y monto, al menos 2 veces
 function frequent() {
   const since = shiftKey(todayKey(), -120), cnt = new Map();
   for (const e of spends()) {
-    if (!e.desc || e.date < since || e.outing && !e.desc) continue;
-    const k = `${e.cat}|${e.desc.trim().toLowerCase()}|${e.amount}`;
+    if (!e.desc || e.pending || e.date < since || e.outing && !e.desc) continue;
+    const k = `${e.cat}|${e.desc.trim().toLowerCase()}|${e.orig ? e.orig.amount + e.orig.cur : e.amount}`;
     const c = cnt.get(k) || { n: 0, e }; c.n++; if (e.createdAt > c.e.createdAt) c.e = e; cnt.set(k, c);
   }
   return [...cnt.values()].filter(c => c.n >= 2).sort((a, b) => b.n - a.n).slice(0, 6).map(c => c.e);
 }
-const lastMine = () => [...spends()].filter(e => e.by === uid()).sort((a, b) => b.createdAt - a.createdAt)[0];
+const lastMine = () => [...spends()].filter(e => e.by === uid() && !e.pending).sort((a, b) => b.createdAt - a.createdAt)[0];
 export function quickSpend(pre = {}) {
+  const t = pre.tripId !== undefined ? S.data.trips.find(x => x.id === pre.tripId) : tripNow();
+  // Un monto que ya viene puesto (cancha, enlace, banco) está en la moneda de Ajustes, salvo que digan otra
   Q = { amt: pre.amount ? String(Math.round(pre.amount * 100) / 100) : '', desc: pre.desc || '', paidBy: uid(), split: lastSplit(), date: todayKey(), note: pre.note || '', items: pre.items || [],
-    tripId: pre.tripId !== undefined ? pre.tripId : tripNow()?.id || null };
-  paintQuick();
+    tripId: t?.id || null, trip0: pre.tripId || null, setTrip: !!pre.tripId, cur: pre.cur || (pre.amount ? home() : t?.currency || home()) };
+  qsRate(); paintQuick();
+}
+/* Moneda del viaje en «Anotar rápido»: se escribe en la del destino y se guarda convertido (orig = lo que se escribió).
+   Sin internet usa el último tipo de cambio que conozca el teléfono; si no hay ninguno, se escribe a mano. */
+function knownRate(cur) {
+  try { const c = JSON.parse(localStorage.getItem(`futari-rate-${home()}-${cur}`)); if (c?.r > 0) return { r: c.r, today: c.day === todayKey() }; } catch {}
+  const e = spends().filter(x => x.orig?.cur === cur && x.orig.rate > 0).sort((a, b) => b.createdAt - a.createdAt)[0];
+  return e ? { r: e.orig.rate, today: e.date === todayKey() } : { r: 0, today: false };
+}
+async function qsRate() {
+  const q = Q, cur = q.cur, k = cur === home() ? null : knownRate(cur);
+  q.rate = k?.r || 0; q.rateToday = !!k?.today; q.rateErr = false;
+  if (!k) return;
+  let r = 0;
+  try { r = await Promise.race([rateFor(cur), new Promise((_, no) => setTimeout(no, 7000))]); } catch {}
+  if (Q !== q || q.cur !== cur) return;
+  if (r > 0) { q.rate = r; q.rateToday = true; } else if (!q.rate) q.rateErr = true;
+  qsConv();
+}
+function convHTML() {
+  if (Q.cur === home()) return '';
+  if (!Q.rate) return Q.rateErr ? `Sin internet para el tipo de cambio: 1 ${esc(Q.cur)} = <input id="qsRateIn" inputmode="decimal" aria-label="Tipo de cambio" style="width:90px;padding:4px 8px" oninput="qsRateTyped(this.value)"> ${esc(home())}` : 'Buscando el tipo de cambio…';
+  const a = Number(Q.amt || 0);
+  return `${a ? `≈ <b>${fmtMoney(a * Q.rate)}</b> · ` : ''}1 ${esc(Q.cur)} = ${fmtMoney(Q.rate)}${Q.rateToday ? '' : ' (último guardado)'}`;
+}
+function qsConv() { const el = $('qsConv'); if (el) { el.innerHTML = convHTML(); el.hidden = !el.innerHTML; } }
+function qsRateTyped(v) {
+  const r = Number(String(v).replace(',', '.')); if (!Q || !(r > 0)) { if (Q) Q.rate = 0; return; }
+  Q.rate = r;
+  try { localStorage.setItem(`futari-rate-${home()}-${Q.cur}`, JSON.stringify({ day: '', r })); } catch {}
+}
+const qsCurs = () => [...new Set([S.data.trips.find(t => t.id === Q.tripId)?.currency, Q.cur, home(), 'USD'].filter(Boolean))];
+// Al cambiar de viaje o de día, la moneda lo sigue solo si todavía no han escrito nada
+function qsFollowCur() { if (Q.setCur || Q.amt) return; Q.cur = S.data.trips.find(t => t.id === Q.tripId)?.currency || home(); qsRate(); }
+// De viaje (o a una semana de salir) deja guardado el tipo de cambio, para poder anotar sin internet
+let ratePre = 0;
+function preRate() {
+  const k = todayKey(), t = tripNow() || S.data.trips.find(x => x.start && x.start > k && x.start <= shiftKey(k, 7));
+  if (!t?.currency || t.currency === home() || Date.now() - ratePre < 30 * 60000) return;
+  ratePre = Date.now(); rateFor(t.currency).catch(() => {});
 }
 // Viaje en curso (Viajes): lo que se anota rápido se suma a ese viaje, salvo que lo quiten con el chip ✈️
 const tripNow = (k = todayKey()) => (S.data.trips || []).find(t => t.start && t.start <= k && (t.end || t.start) >= k);
 function paintQuick() {
-  const p = partnerUid(), o = outing(), fr = frequent(), last = lastMine(), crc = (S.settings.currency || 'USD') === 'CRC';
+  const p = partnerUid(), o = outing(), fr = frequent(), last = lastMine(), crc = BIG_CUR.includes(Q.cur), foreign = Q.cur !== home() || (S.data.trips.find(t => t.id === Q.tripId)?.currency || home()) !== home();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', crc ? '000' : '.', '0', '⌫'];
   openSheet(`<div class="stack qs" style="gap:10px">
     <div class="qs-amt" id="qsAmt" aria-live="polite">${shown()}</div>
+    <p class="tiny muted center" id="qsConv" style="margin:-8px 0 0" ${convHTML() ? '' : 'hidden'}>${convHTML()}</p>
     ${Q.note ? `<p class="tiny muted center" style="margin:-6px 0 0">${esc(Q.note)}</p>` : ''}
     <input id="qsDesc" maxlength="60" placeholder="¿En qué? (opcional)" aria-label="Descripción" value="${esc(Q.desc)}" oninput="qsDescIn(this.value)">
     ${o ? `<div class="qs-out">🎉 Se suma a <b>${esc(o.name)}</b></div>` : ''}
-    ${fr.length || last ? `<div class="qs-chips">${last ? `<button class="chip" onclick="qsRepeat()">↺ Repetir: ${esc(last.desc || catOf(last.cat)[1])} ${fmtMoney(last.amount)}</button>` : ''}${fr.map((e, i) => `<button class="chip" onclick="qsFreq(${i})">${catOf(e.cat)[0]} ${esc(e.desc)} ${fmtMoney(e.amount)}</button>`).join('')}</div>` : ''}
-    <div class="qs-plus">${(crc ? [1000, 5000, 10000] : [1, 5, 10]).map(n => `<button class="chip" onclick="qsAdd(${n})">+${fmtMoney(n)}</button>`).join('')}</div>
+    ${fr.length || last ? `<div class="qs-chips">${last ? `<button class="chip" onclick="qsRepeat()">↺ Repetir: ${esc(last.desc || catOf(last.cat)[1])} ${esc(fmtOrig(last))}</button>` : ''}${fr.map((e, i) => `<button class="chip" onclick="qsFreq(${i})">${catOf(e.cat)[0]} ${esc(e.desc)} ${esc(fmtOrig(e))}</button>`).join('')}</div>` : ''}
+    <div class="qs-plus">${(crc ? [1000, 5000, 10000] : [1, 5, 10]).map(n => `<button class="chip" onclick="qsAdd(${n})">+${esc(fmtCur(n, Q.cur))}</button>`).join('')}</div>
     <div class="qs-keys">${keys.map(k => `<button onclick="qsKey('${k}')" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>
     <p class="tiny muted center" style="margin:0">Toca la categoría y queda anotado</p>
     <div class="qs-cats">${QUICK_CATS.map(c => `<button class="btn ${GUSTOS.includes(c) ? '' : 'ghost'}" onclick="qsSave('${c}')">${catOf(c)[0]}<small>${catOf(c)[1]}</small></button>`).join('')}
       <button class="btn ghost" onclick="qsMore()">⋯<small>Más</small></button></div>
+    ${Q.tripId ? '<button class="btn ghost small" onclick="qsLater()">🕓 Anotar después (solo el monto)</button>' : ''}
     <div class="qs-opts">
+      ${foreign ? `<button class="chip on" onclick="qsToggle('cur')" aria-label="Moneda: ${esc(Q.cur)}. Tocar para cambiarla">💱 ${esc(Q.cur)}</button>` : ''}
       <button class="chip" onclick="qsToggle('paid')">💳 Pagó ${Q.paidBy === uid() ? 'yo' : esc(nameOf(p))}</button>
       <button class="chip" onclick="qsToggle('split')">➗ ${esc(debtTxt(Q.split, Q.paidBy, 0))}</button>
       <button class="chip" onclick="qsToggle('date')">📅 ${Q.date === todayKey() ? 'Hoy' : Q.date === shiftKey(todayKey(), -1) ? 'Ayer' : fmtShort(parseDate(Q.date))}</button>
-      ${(tn => tn ? `<button class="chip ${Q.tripId ? 'on' : ''}" onclick="qsToggle('trip')">✈️ ${Q.tripId ? esc(tn.name) : 'Sin viaje'}</button>` : '')(tripNow(Q.date) || S.data.trips.find(t => t.id === Q.tripId))}
+      ${(tn => tn ? `<button class="chip ${Q.tripId ? 'on' : ''}" onclick="qsToggle('trip')">✈️ ${Q.tripId ? esc(tn.name) : 'Sin viaje'}</button>` : '')(S.data.trips.find(t => t.id === (Q.tripId || Q.trip0)) || tripNow(Q.date))}
     </div></div>`);
 }
 const qsDescIn = v => { if (Q) Q.desc = v; };
@@ -214,15 +266,16 @@ function qsKey(k) {
   else if (k === '.') { if (!Q.amt.includes('.')) Q.amt = (Q.amt || '0') + '.'; }
   else if ((Q.amt + k).replace('.', '').length <= 10) Q.amt = (Q.amt === '0' ? '' : Q.amt) + k;
   navigator.vibrate?.(5);
-  $('qsAmt').textContent = shown();
+  $('qsAmt').textContent = shown(); qsConv();
 }
-function qsAdd(n) { if (!Q) return; Q.amt = String(Math.round((Number(Q.amt || 0) + n) * 100) / 100); $('qsAmt').textContent = shown(); navigator.vibrate?.(5); }
+function qsAdd(n) { if (!Q) return; Q.amt = String(Math.round((Number(Q.amt || 0) + n) * 100) / 100); $('qsAmt').textContent = shown(); qsConv(); navigator.vibrate?.(5); }
 function qsToggle(what) {
   const p = partnerUid();
   if (what === 'paid' && p) { Q.paidBy = Q.paidBy === uid() ? p : uid(); Q.setPaid = true; }
   if (what === 'split') { Q.split = { half: 'full', full: 'none', none: 'half' }[Q.split]; keepSplit(Q.split); Q.setSplit = true; }
-  if (what === 'date') { Q.date = Q.date === todayKey() ? shiftKey(todayKey(), -1) : Q.date === shiftKey(todayKey(), -1) ? shiftKey(todayKey(), -2) : todayKey(); if (!Q.setTrip) Q.tripId = tripNow(Q.date)?.id || null; }
-  if (what === 'trip') { Q.tripId = Q.tripId ? null : tripNow(Q.date)?.id || null; Q.setTrip = true; }
+  if (what === 'date') { Q.date = Q.date === todayKey() ? shiftKey(todayKey(), -1) : Q.date === shiftKey(todayKey(), -1) ? shiftKey(todayKey(), -2) : todayKey(); if (!Q.setTrip) { Q.tripId = tripNow(Q.date)?.id || null; qsFollowCur(); } }
+  if (what === 'trip') { Q.tripId = Q.tripId ? null : Q.trip0 || tripNow(Q.date)?.id || null; Q.setTrip = true; qsFollowCur(); }
+  if (what === 'cur') { const l = qsCurs(); Q.cur = l[(l.indexOf(Q.cur) + 1) % l.length]; Q.setCur = true; qsRate(); }
   paintQuick();
 }
 function qsMore() {
@@ -230,22 +283,79 @@ function qsMore() {
     <button class="link" onclick="qsBack()">← Volver</button></div>`);
 }
 const qsBack = () => paintQuick();
-function qsFreq(i) { const e = frequent()[i]; if (!e) return; Q.amt = String(e.amount); Q.desc = e.desc; qsSave(e.cat); }
-function qsRepeat() { const e = lastMine(); if (!e) return; Q.amt = String(e.amount); Q.desc = e.desc || ''; Q.paidBy = e.paidBy; Q.split = e.split || 'half'; qsSave(e.cat); }
-function qsSave(cat) {
-  const amount = Math.round(Number(Q?.amt || 0) * 100) / 100;
+function qsFreq(i) { const e = frequent()[i]; if (!e) return; qsLike(e); Q.desc = e.desc; qsSave(e.cat); }
+// Repetir un gasto: mismo monto en la moneda en que se anotó (con el tipo de cambio de ahora)
+function qsLike(e) { Q.amt = String(e.orig?.amount ?? e.amount); Q.cur = e.orig?.cur || home(); qsRate(); }
+function qsRepeat() { const e = lastMine(); if (!e) return; qsLike(e); Q.desc = e.desc || ''; Q.paidBy = e.paidBy; Q.split = e.split || 'half'; qsSave(e.cat); }
+const qsLater = () => qsSave('📦', true);
+function qsSave(cat, later) {
+  if (!Q) return warn('qsSave sin hoja abierta', 'gastos');
+  let amount = Math.round(Number(Q.amt || 0) * 100) / 100, orig = null;
   if (!(amount > 0)) { toast('Escribe el monto primero'); $('qsAmt')?.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 220 }); return; }
+  if (Q.cur !== home()) {
+    if (!(Q.rate > 0)) { warn('Anotar sin tipo de cambio', 'gastos', { cur: Q.cur }); return toast(Q.rateErr ? 'Escribe el tipo de cambio (arriba, bajo el monto)' : 'Buscando el tipo de cambio, un segundo…'); }
+    orig = { cur: Q.cur, amount, rate: Q.rate }; amount = Math.round(amount * Q.rate * 100) / 100;
+  }
   const o = outing(), r = newRef('expenses'), before = weekState();
   // ⛽ con el carro configurado (car.js): por defecto lo paga el dueño del carro y no se divide, salvo que lo cambiaran aquí
   const car = cat === '⛽' && S.data.car?.find(d => d.id === 'cfg');
   if (car) { if (!Q.setPaid) Q.paidBy = car.owner || car.by || Q.paidBy; if (!Q.setSplit) Q.split = 'none'; }
-  const data = { desc: (Q.desc || '').trim() || catOf(cat)[1], amount, paidBy: Q.paidBy, split: Q.split, cat, date: Q.date, tripId: Q.tripId || null, createdAt: Date.now(), by: uid(), quick: true, ...(Q.items?.length ? { items: Q.items } : {}),
+  const data = { desc: (Q.desc || '').trim() || (later ? PEND : catOf(cat)[1]), amount, paidBy: Q.paidBy, split: Q.split, cat, date: Q.date, tripId: Q.tripId || null, createdAt: Date.now(), by: uid(), quick: true, ...(Q.items?.length ? { items: Q.items } : {}), ...(orig ? { orig } : {}), ...(later ? { pending: true } : {}),
     ...(o ? { outing: o.oid, outName: o.name } : {}), ...(car ? { car: { k: 'gas' } } : {}) };
   write(setDoc(r, data)); markActive();
   closeSheet(); Q = null; navigator.vibrate?.(12);
-  undoBar(`Anotado ${fmtMoney(amount)} en ${catOf(cat)[1]}${o ? ' · ' + o.name : ''}${car ? ` · pagó ${data.paidBy === uid() ? 'tú' : nameOf(data.paidBy)}` : ''} · ${debtTxt(data.split, data.paidBy, amount)}`, () => write(deleteDoc(r)), { undoneMsg: 'Listo, no se anotó' });
+  const amtTxt = orig ? `${fmtCur(orig.amount, orig.cur)} (${fmtMoney(amount)})` : fmtMoney(amount);
+  undoBar(later ? `🕓 ${amtTxt} guardado: lo completas después` : `Anotado ${amtTxt} en ${catOf(cat)[1]}${o ? ' · ' + o.name : ''}${car ? ` · pagó ${data.paidBy === uid() ? 'tú' : nameOf(data.paidBy)}` : ''} · ${debtTxt(data.split, data.paidBy, amount)}`, () => write(deleteDoc(r)), { undoneMsg: 'Listo, no se anotó' });
   setTimeout(() => afterSpend(data, before), 600);
 }
+/* ---------- «Anotar después»: gastos de los que solo se guardó el monto (pending: true) ----------
+   Se completan uno tras otro: en qué, quién pagó, cómo se divide y un toque en la categoría. Cualquiera de los dos puede. */
+const PEND = 'Por completar';
+const pendings = () => spends().filter(e => e.pending).sort((a, b) => a.createdAt - b.createdAt);
+export function pendBanner() {
+  const l = pendings(); if (!l.length) return '';
+  return `<button class="btn ghost" onclick="openPend()">🕓 ${l.length} ${l.length === 1 ? 'gasto' : 'gastos'} por completar · ${fmtMoney(l.reduce((s, e) => s + e.amount, 0))}</button>`;
+}
+let P = null; // { id, desc, paidBy, split, seen: los ya vistos en esta pasada }
+function openPend() { P = { seen: new Set() }; nextPend(); }
+function nextPend() {
+  const e = pendings().find(x => !P.seen.has(x.id));
+  if (!e) { const n = pendings().filter(x => !P.done?.has(x.id)).length; P = null; closeSheet(); return toast(n ? `${n === 1 ? 'Queda' : 'Quedan'} ${n} por completar` : '✓ Todo completo'); }
+  P.id = e.id; P.desc = e.desc === PEND ? '' : e.desc; P.paidBy = e.paidBy; P.split = e.split || 'half'; paintPend();
+}
+function paintPend() {
+  const e = pendings().find(x => x.id === P.id), left = pendings().filter(x => !P.seen.has(x.id)).length, d = new Date(e.createdAt);
+  const t = S.data.trips.find(x => x.id === e.tripId), day = dayKey(d) === e.date ? ` a las ${d.toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' })}` : '';
+  openSheet(`<div class="stack qs" style="gap:10px"><div class="row"><span class="label">🕓 Por completar</span>${left > 1 ? `<span class="tiny muted">quedan ${left}</span>` : ''}</div>
+    <div class="qs-amt">${esc(fmtOrig(e))}</div>
+    <p class="tiny muted center" style="margin:-6px 0 0">${e.orig ? `≈ ${fmtMoney(e.amount)} · ` : ''}${e.date === todayKey() ? 'Hoy' : fmtShort(parseDate(e.date))}${day} · lo anotó ${esc(nameOf(e.by))}${t ? ` · ${esc(t.name)}` : ''}</p>
+    <input id="pdDesc" maxlength="60" placeholder="¿En qué fue? (opcional)" aria-label="Descripción" value="${esc(P.desc)}" oninput="pendDesc(this.value)">
+    <div class="qs-opts"><button class="chip" onclick="pendToggle('paid')">💳 Pagó ${P.paidBy === uid() ? 'yo' : esc(nameOf(P.paidBy))}</button>
+      <button class="chip" onclick="pendToggle('split')">➗ ${esc(debtTxt(P.split, P.paidBy, 0))}</button></div>
+    <p class="tiny muted center" style="margin:0">Toca la categoría y queda completo</p>
+    <div class="qs-cats">${EXPENSE_CATS.map(([c, l]) => `<button class="btn ghost" onclick="pendSave('${c}')">${c}<small>${l}</small></button>`).join('')}</div>
+    <div class="row"><button class="link danger" onclick="pendDel()">Borrar</button><button class="link" onclick="pendSkip()">Dejar para después</button></div></div>`);
+}
+const pendDesc = v => { if (P) P.desc = v; };
+function pendToggle(what) {
+  const p = partnerUid(); if (!P) return;
+  if (!pendings().some(x => x.id === P.id)) return pendSkip();
+  if (what === 'paid' && p) P.paidBy = P.paidBy === uid() ? p : uid();
+  if (what === 'split') P.split = { half: 'full', full: 'none', none: 'half' }[P.split];
+  paintPend();
+}
+function pendSkip() { if (!P) return; P.seen.add(P.id); nextPend(); }
+function pendSave(cat) {
+  if (!P) return;
+  const e = pendings().find(x => x.id === P.id), before = weekState();
+  if (e) {
+    const nu = { desc: P.desc.trim() || catOf(cat)[1], cat, paidBy: P.paidBy, split: P.split };
+    write(updateDoc(ref('expenses', e.id), { ...nu, pending: deleteField() })); markActive(); navigator.vibrate?.(12);
+    setTimeout(() => afterSpend({ ...e, ...nu }, before), 600);
+  } else toast('Ese ya estaba completo');
+  (P.done ||= new Set()).add(P.id); pendSkip();
+}
+function pendDel() { if (!P) return; const id = P.id; (P.done ||= new Set()).add(id); softDelete('expenses', id, 'el gasto'); pendSkip(); }
 // Un gasto anotado desde Mi plata (plata.js, 1.77.0): lo pagó uno mismo. Se suma al lote «b» para que quede en los dos lados
 // o en ninguno. Igual que «Anotar rápido»: se suma al viaje o la salida en curso y revisa el presupuesto de la semana.
 export function spendFromPlata(b, { desc, amount, split, cat, date }) {
@@ -371,7 +481,7 @@ function saveExpense() {
   const o = outing(), cat = $('exCat').value;
   if (!editingEx) keepSplit($('exSplit').value);
   if (editingEx && S.data.expenses.some(e => e.id === editingEx)) {
-    write(updateDoc(ref('expenses', editingEx), { orig: orig || deleteField(), items: its, desc, amount: Math.round(amount * 100) / 100, paidBy: $('exPaid').value, split: $('exSplit').value, cat, date: $('exDate').value || todayKey(), tripId: $('exTrip')?.value || null }));
+    write(updateDoc(ref('expenses', editingEx), { orig: orig || deleteField(), pending: deleteField(), items: its, desc, amount: Math.round(amount * 100) / 100, paidBy: $('exPaid').value, split: $('exSplit').value, cat, date: $('exDate').value || todayKey(), tripId: $('exTrip')?.value || null }));
     editingEx = null; closeSheet(); return toast('Cambios guardados');
   }
   write(setDoc(newRef('expenses'), {
@@ -529,8 +639,8 @@ export function moneyShortcut() {
   const run = () => {
     if ($('lockScreen') || !S.me || !document.body.classList.contains('in')) { if (++tries < 240) setTimeout(run, 400); return; }
     if (bank != null) {
-      const b = parseBank(bank), mine = S.settings.currency || 'USD';
-      quickSpend({ amount: b.amount, desc: b.place, note: b.amount ? `Del aviso del banco${b.currency && b.currency !== mine ? ` (venía en ${b.currency}: revisa el monto)` : ''}` : 'No encontré el monto en el aviso: escríbelo' });
+      const b = parseBank(bank), sure = ['CRC', 'USD'].includes(home()); // con otra moneda en Ajustes, «$» puede ser la suya
+      quickSpend({ amount: b.amount, desc: b.place, cur: b.amount ? (sure && b.currency) || home() : undefined, note: b.amount ? `Del aviso del banco${!sure && b.currency && b.currency !== home() ? ` (venía en ${b.currency}: revisa el monto)` : ''}` : 'No encontré el monto en el aviso: escríbelo' });
     } else quickSpend({ amount: amt });
   };
   setTimeout(run, 300);
@@ -576,12 +686,23 @@ function bankTry() {
 }
 function bankTryOpen() { const b = parseBank($('bankTry').value); quickSpend({ amount: b.amount, desc: b.place, note: 'Prueba del aviso del banco' }); }
 
-// Botón flotante mientras hay una salida en curso: en cualquier pantalla, un toque y a anotar (muestra el total)
+// Botón flotante mientras hay una salida en curso o están de viaje: en cualquier pantalla, un toque y a anotar (muestra el
+// total de la salida o lo de hoy). El del viaje sale y se va solo con las fechas, y cada uno lo puede esconder en su teléfono
+// (💸 del viaje); en los juegos y la mascota no sale (.trip en styles.css).
+export const tripFabOff = id => { try { return localStorage.getItem('futari-tripfab') === id; } catch { return false; } };
+function tripFab(id) { try { tripFabOff(id) ? localStorage.removeItem('futari-tripfab') : localStorage.setItem('futari-tripfab', id); } catch {} syncOutFab(); window.tripTab?.('money'); }
 function syncOutFab() {
-  const o = outing(); let el = $('outFab');
-  if (!o || !S.me) { el?.remove(); return; }
-  const total = spends().filter(e => e.outing === o.oid).reduce((s, e) => s + e.amount, 0), over = o.limit && total > o.limit;
+  const o = outing(), t = o ? null : tripNow(); let el = $('outFab');
+  if (!S.me || !o && (!t || tripFabOff(t.id))) { el?.remove(); return; }
   if (!el) { el = document.createElement('button'); el.id = 'outFab'; el.className = 'out-fab'; el.onclick = () => quickSpend(); document.body.appendChild(el); }
+  el.classList.toggle('trip', !!t);
+  if (t) {
+    const hoy = spends().filter(e => e.tripId === t.id && e.date === todayKey()).reduce((s, e) => s + e.amount, 0);
+    el.classList.remove('over'); el.setAttribute('aria-label', `Anotar un gasto en ${t.name}`);
+    el.innerHTML = `<span class="out-fab-ic">＋</span><span class="out-fab-txt"><b>Anotar</b><small>✈️ hoy ${fmtMoney(hoy)}</small></span>`;
+    return;
+  }
+  const total = spends().filter(e => e.outing === o.oid).reduce((s, e) => s + e.amount, 0), over = o.limit && total > o.limit;
   el.classList.toggle('over', !!over);
   el.setAttribute('aria-label', `Anotar un gasto en ${o.name}`);
   el.innerHTML = `<span class="out-fab-ic">＋</span><span class="out-fab-txt"><b>Anotar</b><small>🎉 ${fmtMoney(total)}${o.limit ? ` de ${fmtMoney(o.limit)}` : ''}</small></span>`;
@@ -604,7 +725,8 @@ async function syncOutNotif() {
       actions: [{ action: 'gasto', title: '＋ Anotar gasto' }], data: { url: './?open=gasto' } });
   } catch (e) { console.warn('outing notif', e); }
 }
-on('expenses trips money', () => { render(); rollWeek(); syncOutFab(); syncOutNotif(); });
-expose({ exConv, exCurChange, exRateTyped, editExpense, mvFilter, openExpense, saveExpense, settleUp, delExpense, quickSpend, qsKey, qsAdd, qsToggle, qsMore, qsBack, qsFreq, qsRepeat, qsSave, qsDescIn,
+on('expenses trips money', () => { render(); rollWeek(); syncOutFab(); syncOutNotif(); preRate(); });
+addEventListener('visibilitychange', () => { if (!document.hidden && S.me) { syncOutFab(); preRate(); } }); // pudo cambiar el día
+expose({ exConv, exCurChange, exRateTyped, editExpense, mvFilter, openExpense, saveExpense, settleUp, delExpense, quickSpend, qsKey, qsAdd, qsToggle, qsMore, qsBack, qsFreq, qsRepeat, qsSave, qsDescIn, qsLater, qsRateTyped, openPend, pendDesc, pendToggle, pendSkip, pendSave, pendDel, tripFab,
   startOuting, saveOuting, endOuting, budgetSheet, saveBudget, goalSheet, saveGoal, goalAdd, saveGoalAdd, goalStar, goalDel,
   bankTutorial, copyBankUrl, bankTry, bankTryOpen });

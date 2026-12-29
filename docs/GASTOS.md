@@ -34,7 +34,22 @@ Pantalla completa desde el ícono 📈 de arriba en Gastos (entre 📖 y «+ Gas
 - Gastos frecuentes (misma descripción, categoría y monto ≥ 2 veces en 120 días), «Repetir el último» y botones
   +1.000 / +5.000 / +10.000 (+1/+5/+10 si la moneda no es colones). «⋯ Más» abre todas las categorías.
 - Categorías rápidas: 🍽️ Comida, 🎬 Salidas, 🎉 Fiestas (nueva en `EXPENSE_CATS`), 🛒 Súper, 📦 Otro.
-- El formulario completo de antes (`openExpense`) sigue para viajes y detalles («Con más detalle»).
+- El formulario completo de antes (`openExpense`) sigue para detalles («Con más detalle»).
+
+## De viaje (1.78.0)
+
+Mientras hay un viaje en curso (`tripNow`: hoy entre `start` y `end`):
+- **Moneda del destino:** «Anotar rápido» abre en `trips.currency` y muestra abajo cuánto es en la de Ajustes. Se guarda
+  convertido (`amount`) con lo escrito en `orig { cur, amount, rate }`. El chip 💱 cambia entre la del viaje, la de Ajustes y
+  dólares. Tipo de cambio: el de hoy; si no hay internet, el último guardado (o el del último gasto en esa moneda); si no hay
+  ninguno, se escribe a mano. `preRate` lo deja guardado desde una semana antes de salir. Un monto que ya viene puesto
+  (cancha, `?gasto=`) está en la moneda de Ajustes; el del banco, en la que diga el aviso (se convierte).
+- **Botón flotante** «＋ Anotar · ✈️ hoy ₡…» en todas las pantallas (menos juegos, mascota y apps aparte). Sale y se va solo
+  con las fechas; se puede esconder en ese teléfono desde 💸 del viaje (`futari-tripfab`). Una salida en curso tiene prioridad.
+- **«🕓 Anotar después»:** guarda solo el monto con `pending: true` (📦, «Por completar»). Ya cuenta en totales y balance.
+  Se completan uno tras otro en `openPend()` (desde «Hoy», Gastos o 💸 del viaje); los puede completar cualquiera de los dos.
+  Guardarlo desde el formulario completo también lo da por completo.
+- Ideas que quedaron para después: repaso de la noche, varios gastos en una frase, efectivo en bolsa y leer la factura.
 
 ## Salida en curso (`money/out`)
 

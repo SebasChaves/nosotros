@@ -2,7 +2,7 @@
 import { setDoc, updateDoc, deleteDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { $, S, db, esc, icon, paint, expose, toast, openSheet, closeSheet, write, ref, newRef, loadPhotos,
          parseDate, daysBetween, todayKey, today, dayKey, fmtShort, fmtMoney, nameOf, partnerUid, avatar, plural, uid, ask, celebrate, warn } from './core.js';
-import { parseAmount, rateFor } from './money.js';
+import { parseAmount, rateFor, fmtCur } from './money.js';
 import { parseStay } from './stay-parse.js';
 
 let compare = { stays: false, flights: false };
@@ -123,7 +123,6 @@ export function renderStays(t) {
       : '<div class="glass center muted small">Aún no guardan opciones. Busquen arriba, o peguen el correo de confirmación de Airbnb en «Guardar opción» y se llena solo.</div>'}`);
   loadPhotos($('tripBody'));
 }
-const fmtCur = (n, c) => { try { return new Intl.NumberFormat('es', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 }).format(n); } catch { return `${n} ${c}`; } };
 
 // Hoja para guardar o editar. `prefill`: texto compartido desde la app de Airbnb (Android).
 let sheetTrip = null, stayOrig = null, pasteTimer = null;
