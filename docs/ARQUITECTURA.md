@@ -153,7 +153,7 @@ evento `change`, así que no hace falta hacer nada extra.
 - **Diseño «Mosaico»** (1.80.0): `prefs.skin` = `mosaico`. Bloques de color en Inicio, Más y Calendario, y listas sin tarjeta en Gastos,
   Momentos y Súper (bloque al final de `styles.css`). **Solo lo tiene el dueño** hasta dárselo a la pareja en Administración → Pruebas
   (`features.mosaico`, `canSkin()` en settings.js); si se quita, quien lo tenía vuelve a «El de siempre». Respeta el acento: los
-  bloques usan `--tile` (fondo) y `--on` (letra), con `--on1/--on2/--on3` calculadas por contraste en `applyAccent` (`inkOn`).
+  bloques usan `--tile` (fondo) y `--on` (letra), con `--on1/--on2/--on3` calculadas por contraste en `applyAccent` (`inkOn`). El segundo color es `--m2` (tono suave de `--g1`), no `--g2`: el amarillo con rojo parecía McDonald's.
   Dentro de un bloque se redefinen `--text`, `--muted`, `--soft`…, así que lo de adentro se adapta solo. En Momentos usa `.m-date`,
   que en los otros diseños no se ve. Cada diseño descarga su letra (`SKIN_FONTS`); uno nuevo va también en la lista de `index.html`.
 - **Diseño «Scrapbook»** (1.35.0): `prefs.skin` `album-scrap` | `clasico` (el de siempre, predeterminado) →

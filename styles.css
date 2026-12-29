@@ -2128,6 +2128,10 @@ body[data-skin="mosaico"][data-theme="light"] {
   --bg: #F3F2F6; --glass: #FFFFFF; --glass-2: #ECEAF1; --line: #DEDBE4; --panel: #FFFFFF; --field: #F0EEF4; --soft: #F0EEF4;
   --bar: #FFFFFF; --shade: rgba(243, 242, 246, .9); --text: #17151C; --muted: #5E5A68; --ink: color-mix(in srgb, var(--g1) 42%, #17151C);
 }
+/* Segundo color de los bloques: un tono suave del acento. No se usa --g2 porque en varios acentos (y en Navidad) es amarillo, y
+   junto al rojo o rosado parecía McDonald's (1.80.1) */
+body[data-skin="mosaico"] { --m2: color-mix(in srgb, var(--g1) 34%, #1F1F24); --onm2: #F6F5F7; }
+body[data-skin="mosaico"][data-theme="light"] { --m2: color-mix(in srgb, var(--g1) 24%, #FFFFFF); --onm2: #17151C; }
 body.xmas[data-skin="mosaico"] { --on1: #FFFFFF !important; --on2: #2A0A0E !important; --on3: #FFFFFF !important; --on-grad: #FFFFFF !important; }
 body[data-skin="mosaico"] #bgfx { background: var(--bg) !important; }
 html:has(body[data-skin="mosaico"]) { background: #121215; }
@@ -2140,7 +2144,7 @@ body[data-skin="mosaico"] :is(#s-home .h2:not(.with-bg):not(.hl-vert), #s-home .
   --soft: color-mix(in srgb, var(--on) 11%, transparent); --glass-2: color-mix(in srgb, var(--on) 14%, transparent); --field: color-mix(in srgb, var(--on) 11%, transparent); --ink: var(--on);
 }
 body[data-skin="mosaico"] { --tile: var(--g1); --on: var(--on1, var(--on-grad)); }
-body[data-skin="mosaico"] .hub-item.now { --tile: var(--g2); --on: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] .hub-item.now { --tile: var(--m2); --on: var(--onm2); }
 body[data-skin="mosaico"] :is(.h2, .hero, .hub-item.now, #s-money > .money-card) .btn:not(.ghost) { background: var(--on); color: var(--tile); }
 
 /* Los iconitos de color no se distinguen sobre un bloque: ahí van del color de la letra */
@@ -2214,7 +2218,7 @@ body[data-skin="mosaico"] .quick .badge-ic.pi-badge svg.pi { color: var(--on); -
 body[data-skin="mosaico"] #moreBody .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 body[data-skin="mosaico"] #moreBody .tile { min-height: 98px; padding: 12px 10px; border-radius: 22px; gap: 8px; justify-content: space-between; }
 body[data-skin="mosaico"] #moreBody .more-group ~ .tiles { --tile: var(--g1); --on: var(--on1, var(--on-grad)); }
-body[data-skin="mosaico"] #moreBody .tiles[data-g="1"] { --tile: var(--g2); --on: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] #moreBody .tiles[data-g="1"] { --tile: var(--m2); --on: var(--onm2); }
 body[data-skin="mosaico"] #moreBody .tiles[data-g="2"] { --tile: var(--g3); --on: var(--on3, var(--on-grad)); }
 body[data-skin="mosaico"] #moreBody .tiles[data-g="0"] { --tile: var(--g1); --on: var(--on1, var(--on-grad)); }
 body[data-skin="mosaico"] #moreBody .tile b:not(.dot) { font-size: 12.5px; line-height: 1.2; letter-spacing: -.2px; hyphens: auto; overflow-wrap: break-word; }
@@ -2228,7 +2232,7 @@ body[data-skin="mosaico"] #moreBody .tile .badge-ic.pi-badge svg.pi { width: 28p
 body[data-skin="mosaico"] .cal { gap: 5px; }
 body[data-skin="mosaico"] .cal button { border: 0; border-radius: 14px; background: var(--soft); font-weight: 700; }
 body[data-skin="mosaico"] .cal button.out { background: none; color: var(--muted); font-weight: 500; }
-body[data-skin="mosaico"] .cal button:not(.out):has(.dots > *) { background: var(--g2); color: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] .cal button:not(.out):has(.dots > *) { background: var(--m2); color: var(--onm2); }
 body[data-skin="mosaico"] .cal button:not(.out):has(.dots > .plan) { background: var(--g1); color: var(--on1, var(--on-grad)); }
 body[data-skin="mosaico"] .cal button:not(.out) .dots i { background: currentColor; }
 body[data-skin="mosaico"] .cal button.today { box-shadow: inset 0 0 0 2.5px var(--text); }
@@ -2247,7 +2251,7 @@ body[data-skin="mosaico"] #s-money .bars .progress i { background: var(--g3); }
 .m-date { display: none; }
 body[data-skin="mosaico"] .moment { display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 12px; background: none; border-radius: 0; overflow: visible; margin-bottom: 8px; }
 body[data-skin="mosaico"] .moment .m-date { display: block; grid-row: 1 / span 2; width: 50px; height: 58px; box-sizing: border-box; padding-top: 9px; border-radius: 18px; text-align: center; background: var(--g1); color: var(--on1, var(--on-grad)); font-size: 22px; line-height: 23px; font-weight: 800; }
-body[data-skin="mosaico"] .moment:nth-of-type(even) .m-date { background: var(--g2); color: var(--on2, var(--on-grad)); }
+body[data-skin="mosaico"] .moment:nth-of-type(even) .m-date { background: var(--m2); color: var(--onm2); }
 body[data-skin="mosaico"] .m-date small { display: block; font-size: 13px; line-height: 16px; font-weight: 500; }
 body[data-skin="mosaico"] .moment > img { grid-column: 2; border-radius: 22px; }
 body[data-skin="mosaico"] .moment > .body { grid-column: 2; padding: 10px 2px; }
